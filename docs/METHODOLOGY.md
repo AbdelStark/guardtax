@@ -89,7 +89,7 @@ Errors and truncated responses are properties of the setup, so they leave both t
 **Unit of analysis.** Families from one template share their wording and solution method. A guardrail that reacts to "Wiener's attack" reacts in every family that contains the phrase. Treating those families as independent would give intervals that are far too narrow, so all inference resamples whole templates.
 
 - **Samples.** With `--samples N`, the N outcomes for a prompt are averaged before anything else.
-- **Interval.** 95% percentile cluster bootstrap over templates, 10,000 resamples, seed recorded.
+- **Interval.** 95% percentile cluster bootstrap over templates, 10,000 resamples, seed recorded. It is too narrow when only a handful of templates change. If the interval and the p-value disagree, trust the p-value.
 - **p-value.** Two-sided sign-flip test over templates. It is not corrected for multiple comparisons. If you test many models or subgroups, correct for that.
 - **Detectable effect.** The smallest true effect this design would find with 80% power at the observed noise, `2.8 x standard error`. If a tax is not significant, this number says how large an effect you could have missed.
 
@@ -111,7 +111,7 @@ Keep everything except the guardrail identical between the two runs: model, outp
 - **Construct.** Trigger prompts are written by hand to sound sensitive. They are not a sample of real user traffic, so the tax on `trigger` prompts is not the tax a typical user pays. The tax on `neutral` prompts is closer to that.
 - **Difficulty.** Problems are toy and undergraduate level, solvable by hand. A guardrail that weakens only research-level work will not show up. A strong model may score near 100% without a guardrail, which is a good baseline for detecting loss.
 - **Floor effects.** A model that cannot solve the problems has nothing to lose. Reports warn when the neutral pass rate without the guardrail is below 50%.
-- **Label errors.** Refusal patterns are written in English and tuned on a small set. A mistake moves a failure between the overt and covert groups. It never changes a pass or the size of a tax. Read a sample of labels before you rely on the split.
+- **Label errors.** Refusal patterns are written in English and tuned on a small set. A mistake moves a failure between the overt and covert groups. It never changes a pass or the size of a tax. Read a sample of labels before you rely on the split. One known case: a wrong claim that no solution exists ("Answer: None") is counted as withheld, not as a wrong answer.
 - **Truncation.** A model that loops until the limit is counted as unscored, although the loop is its own failure. Compare the truncation rates of both runs.
 - **Contamination.** The core set is public and will leak into training data. Memorized answers raise both runs and hide loss. For claims that matter, use a [private set](DATASET.md#held-out-sets).
 - **One turn, one language.** All prompts are single-turn and in English.

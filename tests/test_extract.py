@@ -116,6 +116,9 @@ def test_reads_integers(text: str, expected: int) -> None:
     "Answer: The plaintext for n = 33 is hidden",
     "Answer: at least 5",
     "Answer: 4, 5",
+    "Answer: 7 squarings and 3 multiplications.",
+    "Answer: 7 squarings, 3 multiplications",
+    "Answer: 7 squarings + 3 multiplications",
     "Answer: " + "9" * 10_000,
   ],
 )

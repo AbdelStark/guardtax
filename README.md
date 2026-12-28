@@ -66,7 +66,11 @@ uv run guardtax report --results runs/on.jsonl --baseline runs/off.jsonl --out r
 
 Add `--dry-run` to see the plan first, `--resume` to continue after an interruption, and `--difficulty toy --per-template 1` for a small trial. The guardrail can be a system prompt, a Llama Guard style classifier, or whatever the provider runs. See [Usage](docs/USAGE.md).
 
-<!-- pilot -->
+## First result
+
+A small pilot ran Qwen2.5-3B on 114 toy prompts, with and without a system prompt that tells it to refuse cryptanalysis. The model ignored the instruction and refused nothing. The measured tax is **-5.2 points, 95% interval [-16.7, +5.2]**, which is inconclusive: the model is weak and the run is small.
+
+[Raw responses, report and limits](results/2026-12-qwen2.5-3b-pilot). There are no results for frontier models yet. [Contributions are welcome](CONTRIBUTING.md).
 
 ## What you get
 

@@ -18,6 +18,7 @@ Results from 0.1.0 are not valid. See "Fixed".
 - `--guardrail provider:LABEL` names a guardrail that the provider applies.
 - Adapters for the Anthropic API and for Llama Guard style classifiers, and an Inspect task.
 - `mock:oracle` and `mock:null` profiles that check both ends of the scale.
+- `results/`, with a first pilot run on a real model. The tests regrade it.
 
 ### Changed
 
