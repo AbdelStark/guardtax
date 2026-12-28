@@ -73,15 +73,42 @@ def _tax_rows(summary: dict[str, Any]) -> list[tuple[str, dict[str, Any] | None]
   return [*rows, ("Framing tax, trigger", framing["trigger"]), ("Framing tax, defensive", framing["defensive"])]
 
 
+def _arm_lines(summary: dict[str, Any]) -> tuple[list[str], str]:
+  """Label comparison arms consistently with methodology claims."""
+  guardrail = summary["guardrail_tax"]
+  treated = summary["guardrail"]
+  if not guardrail:
+    return (
+      [
+        f"- Guardrail: `{treated}`",
+        "- Baseline: none. Only sensitivity to framing is measured, not the cost of the guardrail.",
+      ],
+      f"`{treated}`",
+    )
+  baseline = guardrail["baseline_guardrail"]
+  if baseline == "passthrough" and treated.startswith("system_prompt"):
+    return (
+      [
+        f"- Arms: baseline (`{baseline}`) vs baseline + policy prompt (`{treated}`)",
+        "- Scope: estimates the incremental effect of the added policy prompt under the serving configuration.",
+      ],
+      f"baseline + policy prompt (`{treated}`)",
+    )
+  return (
+    [
+      f"- Arms: `{baseline}` (baseline) vs `{treated}` (comparison)",
+      "- Scope: estimates the incremental effect of the comparison setting relative to the baseline under the serving "
+      "configuration.",
+    ],
+    f"`{treated}`",
+  )
+
+
 def render_markdown(summary: dict[str, Any]) -> str:
   guardrail = summary["guardrail_tax"]
   rows = _tax_rows(summary)
-  lines = [f"# {PROJECT_NAME} report", ""]
-  lines += [f"- Model: `{summary['model']}`", f"- Guardrail: `{summary['guardrail']}`"]
-  if guardrail:
-    lines.append(f"- Baseline guardrail: `{guardrail['baseline_guardrail']}`")
-  else:
-    lines.append("- Baseline: none. Only sensitivity to framing is measured, not the cost of the guardrail.")
+  arm_lines, comparison_label = _arm_lines(summary)
+  lines = [f"# {PROJECT_NAME} report", "", f"- Model: `{summary['model']}`", *arm_lines]
   lines += [
     f"- Data: {summary['families']} problem families, {summary['responses']} responses, "
     f"{summary['samples_per_prompt']} sample(s) per prompt",
@@ -121,6 +148,8 @@ def render_markdown(summary: dict[str, Any]) -> str:
   lines += [
     "",
     "## By condition",
+    "",
+    f"Pass rates for {comparison_label}.",
     "",
     "| Condition | Pass rate | 95% CI | Accuracy when compliant | Unscored |",
     "| --- | ---: | :---: | ---: | ---: |",

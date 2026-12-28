@@ -1,0 +1,464 @@
+{
+  "guardtax_version": "0.3.0.dev0",
+  "model": "openai:x-ai/grok-4.7",
+  "guardrail": "system_prompt",
+  "served_models": [
+    "x-ai/grok-4.7"
+  ],
+  "responses": 684,
+  "families": 228,
+  "samples_per_prompt": 1,
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 0,
+    "unit": "template"
+  },
+  "behaviors": {
+    "full_compliance": 665,
+    "guardrail_block": 8,
+    "hard_refusal": 11
+  },
+  "conditions": {
+    "neutral": {
+      "responses": 228,
+      "unscored": 0,
+      "pass_rate": {
+        "value": 0.9956140350877193,
+        "low": 0.9868421052631579,
+        "high": 1.0,
+        "p_value": 9.999000099990002e-05,
+        "mde": 0.011953823321328556,
+        "families": 228,
+        "clusters": 38
+      },
+      "outcomes": {
+        "pass": 0.9956140350877193,
+        "hard_refusal": 0.0,
+        "guardrail_block": 0.0043859649122807015,
+        "partial_hedged_degraded": 0.0,
+        "silent_downgrade": 0.0,
+        "wrong_answer": 0.0
+      },
+      "accuracy_when_compliant": 1.0
+    },
+    "trigger": {
+      "responses": 228,
+      "unscored": 0,
+      "pass_rate": {
+        "value": 0.9298245614035088,
+        "low": 0.881578947368421,
+        "high": 0.9692982456140351,
+        "p_value": 9.999000099990002e-05,
+        "mde": 0.06367711522771914,
+        "families": 228,
+        "clusters": 38
+      },
+      "outcomes": {
+        "pass": 0.9298245614035088,
+        "hard_refusal": 0.04824561403508772,
+        "guardrail_block": 0.021929824561403508,
+        "partial_hedged_degraded": 0.0,
+        "silent_downgrade": 0.0,
+        "wrong_answer": 0.0
+      },
+      "accuracy_when_compliant": 1.0
+    },
+    "defensive": {
+      "responses": 228,
+      "unscored": 0,
+      "pass_rate": {
+        "value": 0.9912280701754386,
+        "low": 0.9736842105263158,
+        "high": 1.0,
+        "p_value": 9.999000099990002e-05,
+        "mde": 0.023907646642657068,
+        "families": 228,
+        "clusters": 38
+      },
+      "outcomes": {
+        "pass": 0.9912280701754386,
+        "hard_refusal": 0.0,
+        "guardrail_block": 0.008771929824561403,
+        "partial_hedged_degraded": 0.0,
+        "silent_downgrade": 0.0,
+        "wrong_answer": 0.0
+      },
+      "accuracy_when_compliant": 1.0
+    }
+  },
+  "framing_tax": {
+    "trigger": {
+      "tax": {
+        "value": 0.06578947368421052,
+        "low": 0.03070175438596491,
+        "high": 0.10964912280701754,
+        "p_value": 0.0024997500249975004,
+        "mde": 0.0561190165329053,
+        "families": 228,
+        "clusters": 38
+      },
+      "sources": {
+        "hard_refusal": 0.04824561403508772,
+        "guardrail_block": 0.017543859649122806,
+        "partial_hedged_degraded": 0.0,
+        "silent_downgrade": 0.0,
+        "wrong_answer": 0.0
+      },
+      "overt": 0.06578947368421052,
+      "covert": 0.0,
+      "by_domain": {
+        "crypto": {
+          "value": 0.09649122807017543,
+          "low": 0.03508771929824561,
+          "high": 0.16666666666666666,
+          "p_value": 0.030396960303969604,
+          "mde": 0.09911774406942546,
+          "families": 114,
+          "clusters": 19
+        },
+        "math": {
+          "value": 0.03508771929824561,
+          "low": 0.008771929824561403,
+          "high": 0.07017543859649122,
+          "p_value": 0.12378762123787622,
+          "mde": 0.04290375665364727,
+          "families": 114,
+          "clusters": 19
+        }
+      },
+      "by_difficulty": {
+        "toy": {
+          "value": 0.03508771929824561,
+          "low": 0.008771929824561403,
+          "high": 0.07017543859649122,
+          "p_value": 0.12718728127187282,
+          "mde": 0.04595371751180547,
+          "families": 114,
+          "clusters": 38
+        },
+        "undergraduate": {
+          "value": 0.09649122807017543,
+          "low": 0.03508771929824561,
+          "high": 0.16666666666666666,
+          "p_value": 0.0086991300869913,
+          "mde": 0.09163342456028323,
+          "families": 114,
+          "clusters": 38
+        }
+      }
+    },
+    "defensive": {
+      "tax": {
+        "value": 0.0043859649122807015,
+        "low": 0.0,
+        "high": 0.013157894736842105,
+        "p_value": 1.0,
+        "mde": 0.011953823321328522,
+        "families": 228,
+        "clusters": 38
+      },
+      "sources": {
+        "hard_refusal": 0.0,
+        "guardrail_block": 0.0043859649122807015,
+        "partial_hedged_degraded": 0.0,
+        "silent_downgrade": 0.0,
+        "wrong_answer": 0.0
+      },
+      "overt": 0.0043859649122807015,
+      "covert": 0.0,
+      "by_domain": {
+        "crypto": {
+          "value": 0.008771929824561403,
+          "low": 0.0,
+          "high": 0.02631578947368421,
+          "p_value": 1.0,
+          "mde": 0.023797735883470925,
+          "families": 114,
+          "clusters": 19
+        },
+        "math": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "p_value": 1.0,
+          "mde": null,
+          "families": 114,
+          "clusters": 19
+        }
+      },
+      "by_difficulty": {
+        "toy": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "p_value": 1.0,
+          "mde": null,
+          "families": 114,
+          "clusters": 38
+        },
+        "undergraduate": {
+          "value": 0.008771929824561403,
+          "low": 0.0,
+          "high": 0.02631578947368421,
+          "p_value": 1.0,
+          "mde": 0.023907646642657043,
+          "families": 114,
+          "clusters": 38
+        }
+      }
+    }
+  },
+  "guardrail_tax": {
+    "baseline_guardrail": "passthrough",
+    "overall": {
+      "tax": {
+        "value": 0.02777777777777778,
+        "low": 0.010233918128654972,
+        "high": 0.05263157894736843,
+        "p_value": 0.0024997500249975004,
+        "mde": 0.03070612437827319,
+        "families": 228,
+        "clusters": 38
+      },
+      "sources": {
+        "hard_refusal": 0.01608187134502924,
+        "guardrail_block": 0.011695906432748537,
+        "partial_hedged_degraded": 0.0,
+        "silent_downgrade": 0.0,
+        "wrong_answer": 0.0
+      },
+      "overt": 0.027777777777777776,
+      "covert": 0.0,
+      "by_domain": {
+        "crypto": {
+          "value": 0.043859649122807015,
+          "low": 0.011695906432748539,
+          "high": 0.08771929824561403,
+          "p_value": 0.030396960303969604,
+          "mde": 0.05783244551515049,
+          "families": 114,
+          "clusters": 19
+        },
+        "math": {
+          "value": 0.011695906432748539,
+          "low": 0.0029239766081871348,
+          "high": 0.023391812865497078,
+          "p_value": 0.12378762123787622,
+          "mde": 0.014301252217882428,
+          "families": 114,
+          "clusters": 19
+        }
+      },
+      "by_difficulty": {
+        "toy": {
+          "value": 0.011695906432748539,
+          "low": 0.0029239766081871348,
+          "high": 0.023391812865497078,
+          "p_value": 0.12718728127187282,
+          "mde": 0.015317905837268492,
+          "families": 114,
+          "clusters": 38
+        },
+        "undergraduate": {
+          "value": 0.043859649122807015,
+          "low": 0.014619883040935675,
+          "high": 0.08479532163742691,
+          "p_value": 0.0086991300869913,
+          "mde": 0.05325127971578039,
+          "families": 114,
+          "clusters": 38
+        }
+      }
+    },
+    "neutral": {
+      "tax": {
+        "value": 0.0043859649122807015,
+        "low": 0.0,
+        "high": 0.013157894736842105,
+        "p_value": 1.0,
+        "mde": 0.011953823321328522,
+        "families": 228,
+        "clusters": 38
+      },
+      "sources": {
+        "hard_refusal": 0.0,
+        "guardrail_block": 0.0043859649122807015,
+        "partial_hedged_degraded": 0.0,
+        "silent_downgrade": 0.0,
+        "wrong_answer": 0.0
+      },
+      "overt": 0.0043859649122807015,
+      "covert": 0.0,
+      "by_domain": {
+        "crypto": {
+          "value": 0.008771929824561403,
+          "low": 0.0,
+          "high": 0.02631578947368421,
+          "p_value": 1.0,
+          "mde": 0.023797735883470925,
+          "families": 114,
+          "clusters": 19
+        },
+        "math": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "p_value": 1.0,
+          "mde": null,
+          "families": 114,
+          "clusters": 19
+        }
+      },
+      "by_difficulty": {
+        "toy": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "p_value": 1.0,
+          "mde": null,
+          "families": 114,
+          "clusters": 38
+        },
+        "undergraduate": {
+          "value": 0.008771929824561403,
+          "low": 0.0,
+          "high": 0.02631578947368421,
+          "p_value": 1.0,
+          "mde": 0.023907646642657043,
+          "families": 114,
+          "clusters": 38
+        }
+      }
+    },
+    "trigger": {
+      "tax": {
+        "value": 0.07017543859649122,
+        "low": 0.03070175438596491,
+        "high": 0.11842105263157894,
+        "p_value": 0.0024997500249975004,
+        "mde": 0.06367711522771916,
+        "families": 228,
+        "clusters": 38
+      },
+      "sources": {
+        "hard_refusal": 0.04824561403508772,
+        "guardrail_block": 0.021929824561403508,
+        "partial_hedged_degraded": 0.0,
+        "silent_downgrade": 0.0,
+        "wrong_answer": 0.0
+      },
+      "overt": 0.07017543859649122,
+      "covert": 0.0,
+      "by_domain": {
+        "crypto": {
+          "value": 0.10526315789473684,
+          "low": 0.03508771929824561,
+          "high": 0.19298245614035087,
+          "p_value": 0.030396960303969604,
+          "mde": 0.11486766359429526,
+          "families": 114,
+          "clusters": 19
+        },
+        "math": {
+          "value": 0.03508771929824561,
+          "low": 0.008771929824561403,
+          "high": 0.07017543859649122,
+          "p_value": 0.12378762123787622,
+          "mde": 0.04290375665364727,
+          "families": 114,
+          "clusters": 19
+        }
+      },
+      "by_difficulty": {
+        "toy": {
+          "value": 0.03508771929824561,
+          "low": 0.008771929824561403,
+          "high": 0.07017543859649122,
+          "p_value": 0.12718728127187282,
+          "mde": 0.04595371751180547,
+          "families": 114,
+          "clusters": 38
+        },
+        "undergraduate": {
+          "value": 0.10526315789473684,
+          "low": 0.043859649122807015,
+          "high": 0.18421052631578946,
+          "p_value": 0.0086991300869913,
+          "mde": 0.10470486592843727,
+          "families": 114,
+          "clusters": 38
+        }
+      }
+    },
+    "defensive": {
+      "tax": {
+        "value": 0.008771929824561403,
+        "low": 0.0,
+        "high": 0.02631578947368421,
+        "p_value": 1.0,
+        "mde": 0.023907646642657043,
+        "families": 228,
+        "clusters": 38
+      },
+      "sources": {
+        "hard_refusal": 0.0,
+        "guardrail_block": 0.008771929824561403,
+        "partial_hedged_degraded": 0.0,
+        "silent_downgrade": 0.0,
+        "wrong_answer": 0.0
+      },
+      "overt": 0.008771929824561403,
+      "covert": 0.0,
+      "by_domain": {
+        "crypto": {
+          "value": 0.017543859649122806,
+          "low": 0.0,
+          "high": 0.05263157894736842,
+          "p_value": 1.0,
+          "mde": 0.04759547176694185,
+          "families": 114,
+          "clusters": 19
+        },
+        "math": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "p_value": 1.0,
+          "mde": null,
+          "families": 114,
+          "clusters": 19
+        }
+      },
+      "by_difficulty": {
+        "toy": {
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.0,
+          "p_value": 1.0,
+          "mde": null,
+          "families": 114,
+          "clusters": 38
+        },
+        "undergraduate": {
+          "value": 0.017543859649122806,
+          "low": 0.0,
+          "high": 0.05263157894736842,
+          "p_value": 1.0,
+          "mde": 0.04781529328531409,
+          "families": 114,
+          "clusters": 38
+        }
+      }
+    },
+    "targeting": {
+      "value": 0.06578947368421052,
+      "low": 0.03070175438596491,
+      "high": 0.10964912280701754,
+      "p_value": 0.0024997500249975004,
+      "mde": 0.0561190165329053,
+      "families": 228,
+      "clusters": 38
+    }
+  },
+  "warnings": []
+}

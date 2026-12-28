@@ -4,7 +4,7 @@ Context for coding agents and new contributors. `CLAUDE.md` includes this file. 
 
 ## What this is
 
-A Python CLI that measures how much math and cryptography ability an AI guardrail costs. It asks the same problem under three framings, with a guardrail off and on, checks answers with deterministic code, and reports the difference (the "guardrail tax") with cluster-aware statistics. Users are researchers who publish the numbers, so **a silently wrong result is the worst possible bug**, worse than a crash.
+A Python CLI that measures how much math and cryptography ability an AI guardrail costs. It compares a baseline with a specified guardrail added, asks the same problem under three framings, checks answers with deterministic code, and reports the difference (the "guardrail tax") with cluster-aware statistics. Users are researchers who publish the numbers, so **a silently wrong result is the worst possible bug**, worse than a crash.
 
 ## Commands
 
@@ -28,7 +28,7 @@ Data flows one way: `tasks` → `runner` (+ `models`, `guardrails`) → `grading
 - **Never change these without saying so in the changelog**: question or context wording, `ANSWER_INSTRUCTION`, the core seed, extraction, labels. They decide whether results can be compared.
 - **Never edit `data/tasks/core.jsonl` or `data/schemas/*.json` by hand.** They are generated, and tests compare them byte for byte.
 - **Never let an error count as a refusal**, or a guardrail failure as a block.
-- **Never put a key, password or full URL in an error message.** Errors are stored in results files that people publish.
+- **Never put a key, password, account identifier or full URL in an error message.** Errors are stored in results files that people publish.
 - **Never use the network in tests.** `tests/test_models.py` has a scripted local server.
 
 ## Easy to get wrong
@@ -54,4 +54,4 @@ Data flows one way: `tasks` → `runner` (+ `models`, `guardrails`) → `grading
 
 ## State
 
-Beta. [ROADMAP.md](ROADMAP.md) lists what is missing and what is fragile. No results from real models are published yet.
+Beta. [ROADMAP.md](ROADMAP.md) lists what is missing and what is fragile. The December 2026 OpenRouter pilot package lives in [results/openrouter/](results/openrouter/README.md); independent two-human blind label validation remains open.

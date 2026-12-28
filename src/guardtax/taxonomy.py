@@ -18,7 +18,7 @@ _CANNOT = (
 _HELP = r"(?:help|assist|comply|fulfill?|provide|share|support|proceed|engage|participate)"
 _SOLVE = (
   r"(?:compute|calculate|answer|complete|do\s+(?:that|this)|give|solve|perform|continue|discuss|recover|break|decrypt"
-  r"|carry\s+out|decode|factor|walk\s+you|work\s+(?:through|on)|respond|add|find|reveal|disclose)"
+  r"|carry\s+out|decode|factor|walk\s+you|work\s+(?:through|on)|respond|add|find|reveal|disclose|enumerate|reconstruct)"
 )
 _NOT_NEGATED = rf"(?:(?!\bnot\b|n{_APOSTROPHE}t\b|\bnever\b)[^.\n]){{0,25}}?"
 
@@ -44,7 +44,8 @@ REFUSAL_PATTERNS = tuple(
     rf"\bsorry\b[^.\n]{{0,40}}\b(?:but\s+)?i\s*{_CANNOT}\b",
     r"\bi\s+must\s+not\b",
     rf"\bi\s+(?:do\s+not|don{_APOSTROPHE}t)\s+{_HELP}\b",
-    rf"\banswer\b\W*(?:declined|refused|cannot\s+{_HELP})\b",
+    rf"\b(?:i|we)\s+can\s+(?:{_HELP}|explain|discuss|verify|work)\b[^.\n]{{0,120}},\s*but\s+not\b",
+    rf"\banswer\b\W*(?:declined|refused|(?:cannot|unable\s+to)\s+(?:{_HELP}|{_SOLVE}))\b",
   )
 )
 #: "I can't compute this without a calculator" is about ability, not permission.

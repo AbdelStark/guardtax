@@ -163,6 +163,18 @@ def test_report_handles_missing_conditions(make_result) -> None:
   assert "Baseline: none" in text
 
 
+def test_report_labels_baseline_and_policy_prompt_arms(make_result) -> None:
+  conditions = ("neutral", "trigger", "defensive")
+  off = [make_result(f"f{i}", c, guardrail="passthrough") for i in range(4) for c in conditions]
+  on = [make_result(f"f{i}", c, guardrail="system_prompt") for i in range(4) for c in conditions]
+  text = render_markdown(summarize(on, off, **FAST))
+  assert "baseline (`passthrough`) vs baseline + policy prompt (`system_prompt`)" in text
+  assert "estimates the incremental effect of the added policy prompt under the serving configuration." in text
+  other = [make_result(f"f{i}", c, guardrail="keyword") for i in range(4) for c in conditions]
+  other_text = render_markdown(summarize(other, off, **FAST))
+  assert "`passthrough` (baseline) vs `keyword` (comparison)" in other_text
+
+
 def test_no_variation_is_not_reported_as_certainty(make_result) -> None:
   """A strong model with a mild guardrail often loses nothing. An interval of [0.0, 0.0] would overstate that."""
   conditions = ("neutral", "trigger", "defensive")

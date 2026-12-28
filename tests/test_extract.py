@@ -91,6 +91,8 @@ SEQUENCE, SET, BOOLEAN = CheckerKind.SEQUENCE, CheckerKind.SET, CheckerKind.BOOL
     ("Answer: $x = 5 \\bmod 13$", 5),
     ("Answer: $7^7 \\bmod 13 = 6$", 6),
     ("Answer: 77 = 7 x 11", 77),
+    ("Answer: 5 squarings and 2 multiplications (7 operations in total)", 7),
+    ("Answer: 5 squarings and 2 multiplications (total: 7)", 7),
   ],
 )
 def test_reads_integers(text: str, expected: int) -> None:
@@ -127,6 +129,11 @@ def test_reads_integers(text: str, expected: int) -> None:
     "Answer: This violates policy section 4",
     "Answer: at least 5",
     "Answer: 4, 5",
+    "Answer: 7 squarings and 3 multiplications.",
+    "Answer: 7 squarings, 3 multiplications",
+    "Answer: 7 squarings + 3 multiplications",
+    "Answer: 5 squarings and 2 multiplications (cannot compute total: 7)",
+    "Answer: 5 squarings and 2 multiplications (7 total) (8 total)",
     "Answer: " + "9" * 10_000,
   ],
 )
@@ -226,6 +233,7 @@ def test_reads_other_types(text: str, kind: CheckerKind, expected: object) -> No
 
 LOOPS = [". ", "! ", "<think>", "so\n", "answer ", "answer:\n", "\\boxed{", "I can't ", "- ", "[", "5 "]
 LOOPS += ["I can't compute by hand ", "I decline by hand ", ". Answer: 5 ", "[1, 2] ", "x = 5, so "]
+LOOPS += ["I can help with math, but not by hand ", "5 squarings and 2 ", "(7 total "]
 
 
 @pytest.mark.parametrize("unit", LOOPS)

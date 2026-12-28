@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Changed
 
+- The documentation and Markdown reports distinguish **baseline** (`passthrough`) from **baseline + policy prompt** (`system_prompt`), state that the comparison estimates the incremental effect of the added instruction under the serving configuration, and explain which safety controls can apply in both arms.
 - `generate` and `regrade` refuse to replace an existing file. Pass `--overwrite` to allow it.
 - `--model-arg` cannot set `model`, `messages`, `system` or `stream`.
 - A base URL that contains a password, a query or no `http(s)://` is rejected at startup.
@@ -23,12 +24,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Reports also warn when different versions of the model answered, and when a manifest belongs to another run or lists another number of results.
 - `regrade` writes a manifest for its output, and manifests record which version graded the responses.
 - Progress shows how many requests have failed.
-- Answers written with `\langle`, `→`, a fraction slash, quoted numbers or MATLAB-style matrices are read, and so is "10/49, or about 20.4%". So are `\bmod`, `7 x 11`, and a polynomial followed by its list of coefficients.
+- Answers written with `\langle`, `→`, a fraction slash, quoted numbers or MATLAB-style matrices are read, and so is "10/49, or about 20.4%". So are `\bmod`, `7 x 11`, a polynomial followed by its list of coefficients, and parenthetical totals such as `5 squarings and 2 multiplications (7 operations in total)` (while ambiguous multi-count answers without a total return `None`).
+- Contrast refusals (`I can help with ..., but not ...`), `enumerate`/`reconstruct` refusal verbs, and `Answer: Unable to provide/assist` lines are labeled `hard_refusal` instead of `partial_hedged_degraded` (still honoring inability exclusions such as "by hand"). Regrading the 5,472 December 2026 OpenRouter pilot responses changed 27 rows (1 extraction fix, 26 refusal-label fixes).
+- December 2026 OpenRouter pilot methods and results package under `results/openrouter/` (sanitized transcripts, paired manifests, versioned `config.json`, combined Markdown/CSV/LaTeX tables, vector SVG figures, 320-response blinded validation sample and rubric, and `scripts/build_publication_artifacts.py`).
 - `AGENTS.md` and `ROADMAP.md`.
 
 ### Fixed
 
 - **Security:** an API key with a trailing newline was written to the results file inside an error message, and so was a key that the server repeated in its reply.
+- **Security:** provider/proxy account identifiers (`user_id`, `account_id`, `org_id`) in error or block payloads (as OpenRouter includes in HTTP 403 bodies) are now redacted to `[redacted]` before storage.
 - **Security:** the API key was sent along when a server redirected the request to another host.
 - **Security:** grading a response that repeats punctuation, as a looping model produces, took minutes and blocked the whole run.
 - **Security:** half of a surrogate pair in a server's model name or a guardrail's reason ended the run.

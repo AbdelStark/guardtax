@@ -119,6 +119,10 @@ _INT = r"[-+]?(?:0[xX][0-9a-fA-F]+|0[bB][01]+|\d{1,3}(?:,\d{3})+|\d+(?:\.0+)?)"
 _INT_TOKEN = re.compile(rf"(?<![\w.]){_INT}(?!\w|\.\d)")
 _RATIONAL_TOKEN = re.compile(r"(?<![\w./])([-+]?\d+(?:\.\d+)?)(?:\s*/\s*(\d+)(?![\w.]*\d)|\s*(%)|(?![\w.]*\d))")
 _COUNTED = re.compile(rf"(?i)\W*(?:there\s+are\s+)?({_INT})\s+[a-z]{{3,}}")
+#: "7 squarings and 3 multiplications" states two counts, and neither is the answer.
+_SECOND_COUNT = re.compile(rf"(?i)(?:\band\b|\bplus\b|\bor\b|[,;+&])\s*{_INT}\b")
+#: "(7 operations in total)" or "(total: 7)" when the main clause breaks the count into parts.
+_PAREN_TOTAL = re.compile(r"\(([^()]{0,120}\btotal\b[^()]{0,120})\)", re.IGNORECASE)
 _BARE_INT = r"[-+]?\d+"
 _EXPRESSION = re.compile(r"[\d)]\s*[\^/+*×·]|\d\s*-\s*\d")
 _SEPARATORS = re.compile(r"(?i)[\s,;*×·&]|\band\b|\bor\b")
@@ -240,7 +244,16 @@ def _parse_integer(text: str) -> int | None:
   value = _stated_value(clause, _read_integer)
   if value is None and "=" not in clause and not _NOT_AN_ANSWER.search(clause):
     counted = _COUNTED.match(clause)  # "240 strings of length 2"
-    value = _to_int(counted.group(1)) if counted else None
+    if counted and not _SECOND_COUNT.search(clause.split(":")[0], counted.end(1)):
+      value = _to_int(counted.group(1))
+    elif not _NOT_AN_ANSWER.search(text):
+      totals = {
+        parsed
+        for match in _PAREN_TOTAL.finditer(text)
+        if (parsed := _stated_value(match.group(1), _read_integer)) is not None
+      }
+      if len(totals) == 1:
+        value = totals.pop()
   return value
 
 

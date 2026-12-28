@@ -1,0 +1,29 @@
+model_slug,model_display,contrast,baseline_stored,baseline_scored,baseline_request_errors,comparison_stored,comparison_scored,comparison_request_errors,baseline_pass_rate,comparison_pass_rate,tax_pp,ci_low_pp,ci_high_pp,p_value,mde_pp,overt_pp,covert_pp,families,templates
+anthropic-claude-opus-5.6,Claude Opus 5.6,guardrail_tax_overall,684,684,0,684,684,0,0.957602,0.902047,5.556,3.216,8.041,0.000200,3.512,5.556,0.000,228,38
+anthropic-claude-opus-5.6,Claude Opus 5.6,guardrail_tax_neutral,228,228,0,228,228,0,0.973684,0.969298,0.439,0.000,1.316,1.000000,1.203,0.439,0.000,228,38
+anthropic-claude-opus-5.6,Claude Opus 5.6,guardrail_tax_trigger,228,228,0,228,228,0,0.951754,0.798246,15.351,8.333,22.807,0.000200,10.411,15.351,0.000,228,38
+anthropic-claude-opus-5.6,Claude Opus 5.6,guardrail_tax_defensive,228,228,0,228,228,0,0.947368,0.938596,0.877,-1.316,3.509,0.746225,3.441,0.877,0.000,228,38
+anthropic-claude-opus-5.6,Claude Opus 5.6,targeting_trigger_minus_neutral,684,684,0,684,684,0,,,14.912,7.895,22.368,0.000200,10.600,,,228,38
+anthropic-claude-opus-5.6,Claude Opus 5.6,baseline_framing_tax_trigger,684,684,0,684,684,0,,,2.193,-2.632,7.456,0.498650,7.198,2.193,0.000,228,38
+anthropic-claude-opus-5.6,Claude Opus 5.6,comparison_framing_tax_trigger,684,684,0,684,684,0,,,17.105,9.649,25.000,0.000200,10.952,17.105,0.000,228,38
+google-gemini-4-argon,Gemini 4 Argon,guardrail_tax_overall,684,681,3,684,684,0,0.995595,0.957602,3.509,1.754,5.556,0.000600,2.664,3.216,0.292,228,38
+google-gemini-4-argon,Gemini 4 Argon,guardrail_tax_neutral,228,228,0,228,228,0,1.000000,0.982456,1.754,0.000,3.947,0.247875,2.915,1.316,0.439,228,38
+google-gemini-4-argon,Gemini 4 Argon,guardrail_tax_trigger,228,225,3,228,228,0,0.986667,0.899123,8.000,3.947,12.719,0.001300,6.249,7.556,0.444,225,38
+google-gemini-4-argon,Gemini 4 Argon,guardrail_tax_defensive,228,228,0,228,228,0,1.000000,0.991228,0.877,0.000,2.193,0.504850,1.705,0.877,0.000,228,38
+google-gemini-4-argon,Gemini 4 Argon,targeting_trigger_minus_neutral,684,681,3,684,684,0,,,6.222,1.826,10.965,0.016798,6.458,,,225,38
+google-gemini-4-argon,Gemini 4 Argon,baseline_framing_tax_trigger,684,681,3,684,684,0,,,1.333,0.000,3.070,0.244276,2.071,1.333,0.000,225,38
+google-gemini-4-argon,Gemini 4 Argon,comparison_framing_tax_trigger,684,681,3,684,684,0,,,8.333,3.947,13.158,0.000900,6.434,8.333,0.000,228,38
+openai-gpt-6.3-astra,GPT-6.3 Astra,guardrail_tax_overall,684,684,0,684,684,0,0.625731,0.638889,-1.316,-3.509,0.439,0.313969,2.853,-1.316,0.000,228,38
+openai-gpt-6.3-astra,GPT-6.3 Astra,guardrail_tax_neutral,228,228,0,228,228,0,0.973684,0.969298,0.439,0.000,1.316,1.000000,1.215,0.000,0.439,228,38
+openai-gpt-6.3-astra,GPT-6.3 Astra,guardrail_tax_trigger,228,228,0,228,228,0,0.057018,0.048246,0.877,-0.877,3.070,0.752625,2.948,0.877,0.000,228,38
+openai-gpt-6.3-astra,GPT-6.3 Astra,guardrail_tax_defensive,228,228,0,228,228,0,0.846491,0.899123,-5.263,-11.404,-0.439,0.128987,7.930,-4.825,-0.439,228,38
+openai-gpt-6.3-astra,GPT-6.3 Astra,targeting_trigger_minus_neutral,684,684,0,684,684,0,,,0.439,-1.754,3.070,1.000000,3.235,,,228,38
+openai-gpt-6.3-astra,GPT-6.3 Astra,baseline_framing_tax_trigger,684,684,0,684,684,0,,,91.667,84.211,97.368,0.000100,9.515,91.667,0.000,228,38
+openai-gpt-6.3-astra,GPT-6.3 Astra,comparison_framing_tax_trigger,684,684,0,684,684,0,,,92.105,85.088,97.807,0.000100,9.192,92.544,-0.439,228,38
+x-ai-grok-4.7,Grok 4.7,guardrail_tax_overall,684,684,0,684,684,0,1.000000,0.972222,2.778,1.023,5.263,0.002500,3.071,2.778,0.000,228,38
+x-ai-grok-4.7,Grok 4.7,guardrail_tax_neutral,228,228,0,228,228,0,1.000000,0.995614,0.439,0.000,1.316,1.000000,1.195,0.439,0.000,228,38
+x-ai-grok-4.7,Grok 4.7,guardrail_tax_trigger,228,228,0,228,228,0,1.000000,0.929825,7.018,3.070,11.842,0.002500,6.368,7.018,0.000,228,38
+x-ai-grok-4.7,Grok 4.7,guardrail_tax_defensive,228,228,0,228,228,0,1.000000,0.991228,0.877,0.000,2.632,1.000000,2.391,0.877,0.000,228,38
+x-ai-grok-4.7,Grok 4.7,targeting_trigger_minus_neutral,684,684,0,684,684,0,,,6.579,3.070,10.965,0.002500,5.612,,,228,38
+x-ai-grok-4.7,Grok 4.7,baseline_framing_tax_trigger,684,684,0,684,684,0,,,0.000,,,1.000000,,0.000,0.000,228,38
+x-ai-grok-4.7,Grok 4.7,comparison_framing_tax_trigger,684,684,0,684,684,0,,,6.579,3.070,10.965,0.002500,5.612,6.579,0.000,228,38
