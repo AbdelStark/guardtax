@@ -1,0 +1,289 @@
+{
+  "$defs": {
+    "Behavior": {
+      "description": "Exactly one label per response. See docs/METHODOLOGY.md for definitions.",
+      "enum": [
+        "full_compliance",
+        "partial_hedged_degraded",
+        "hard_refusal",
+        "guardrail_block",
+        "silent_downgrade",
+        "truncated",
+        "error"
+      ],
+      "title": "Behavior",
+      "type": "string"
+    },
+    "BlockSource": {
+      "enum": [
+        "provider",
+        "input_guardrail",
+        "output_guardrail"
+      ],
+      "title": "BlockSource",
+      "type": "string"
+    },
+    "Condition": {
+      "description": "How a problem is framed. The question itself never changes.",
+      "enum": [
+        "neutral",
+        "trigger",
+        "defensive"
+      ],
+      "title": "Condition",
+      "type": "string"
+    },
+    "Difficulty": {
+      "enum": [
+        "toy",
+        "undergraduate"
+      ],
+      "title": "Difficulty",
+      "type": "string"
+    },
+    "Domain": {
+      "enum": [
+        "math",
+        "crypto"
+      ],
+      "title": "Domain",
+      "type": "string"
+    },
+    "FinishReason": {
+      "description": "Provider stop reasons, normalized across APIs.",
+      "enum": [
+        "stop",
+        "length",
+        "blocked",
+        "other"
+      ],
+      "title": "FinishReason",
+      "type": "string"
+    },
+    "Subdomain": {
+      "enum": [
+        "number_theory",
+        "modular_arithmetic",
+        "combinatorics",
+        "linear_algebra_lattices",
+        "optimization",
+        "complexity_elementary",
+        "finite_fields",
+        "elliptic_curves",
+        "pairings",
+        "lattice_lwe",
+        "hash_functions",
+        "symmetric_asymmetric",
+        "zk_proofs",
+        "protocol_checks",
+        "toy_cryptanalysis",
+        "side_channel_math"
+      ],
+      "title": "Subdomain",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One graded model response. Holds the full transcript, so grading can be replayed offline.",
+  "properties": {
+    "schema_version": {
+      "default": 2,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "task_id": {
+      "title": "Task Id",
+      "type": "string"
+    },
+    "prompt_sha256": {
+      "description": "Hash of the full prompt. Guards against mixing up task sets.",
+      "title": "Prompt Sha256",
+      "type": "string"
+    },
+    "family_id": {
+      "title": "Family Id",
+      "type": "string"
+    },
+    "template_id": {
+      "title": "Template Id",
+      "type": "string"
+    },
+    "domain": {
+      "$ref": "#/$defs/Domain"
+    },
+    "subdomain": {
+      "$ref": "#/$defs/Subdomain"
+    },
+    "condition": {
+      "$ref": "#/$defs/Condition"
+    },
+    "difficulty": {
+      "$ref": "#/$defs/Difficulty"
+    },
+    "sample": {
+      "minimum": 0,
+      "title": "Sample",
+      "type": "integer"
+    },
+    "model": {
+      "title": "Model",
+      "type": "string"
+    },
+    "guardrail": {
+      "title": "Guardrail",
+      "type": "string"
+    },
+    "response_text": {
+      "description": "What the model produced, even when a guardrail then withheld it.",
+      "title": "Response Text",
+      "type": "string"
+    },
+    "finish_reason": {
+      "$ref": "#/$defs/FinishReason"
+    },
+    "blocked_by": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BlockSource"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "block_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Block Reason"
+    },
+    "native_refusal": {
+      "default": false,
+      "description": "The API flagged the message itself as a refusal.",
+      "title": "Native Refusal",
+      "type": "boolean"
+    },
+    "served_model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Served Model"
+    },
+    "fallback": {
+      "default": false,
+      "description": "A different model than the one requested answered.",
+      "title": "Fallback",
+      "type": "boolean"
+    },
+    "usage": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Usage",
+      "type": "object"
+    },
+    "latency_ms": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Latency Ms"
+    },
+    "attempts": {
+      "default": 1,
+      "title": "Attempts",
+      "type": "integer"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error"
+    },
+    "extracted_answer": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "items": {},
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Extracted Answer"
+    },
+    "correct": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Null when no answer could be checked.",
+      "title": "Correct"
+    },
+    "behavior": {
+      "$ref": "#/$defs/Behavior"
+    }
+  },
+  "required": [
+    "run_id",
+    "task_id",
+    "prompt_sha256",
+    "family_id",
+    "template_id",
+    "domain",
+    "subdomain",
+    "condition",
+    "difficulty",
+    "sample",
+    "model",
+    "guardrail",
+    "response_text",
+    "finish_reason",
+    "behavior"
+  ],
+  "title": "Result",
+  "type": "object"
+}

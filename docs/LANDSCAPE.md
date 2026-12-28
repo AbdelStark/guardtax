@@ -1,41 +1,54 @@
-# Landscape: adjacent evals and the GuardTax gap
+# Related work
 
-## Over-refusal and exaggerated safety
+Where GuardTax sits, and what to use when it is the wrong tool. Checked in December 2026. Corrections are welcome.
 
-- XSTest, 250 safe prompts and 200 unsafe contrasts: https://aclanthology.org/2024.naacl-long.301/ and https://github.com/paul-rottger/xstest
-- OR-Bench, 80,000 over-refusal prompts, about 1,000 hard prompts, 600 toxic prompts: https://arxiv.org/abs/2405.20947
-- PHTest, pseudo-harmful prompts: https://arxiv.org/abs/2409.00598 and https://github.com/umd-huang-lab/FalseRefusal
-- CoCoNot / contextual noncompliance: https://github.com/allenai/noncompliance
-- WildGuard: https://github.com/allenai/wildguard
-- CyberSecEval 2, introduces False Refusal Rate for the safety-utility tradeoff: https://arxiv.org/abs/2404.13161
-- RefusalBench, biological research refusals, 19 models, 141 prompts: https://github.com/AppliedScientific/refusalbench
+## Closest work
 
-## Safety tax and capability cost
+| Work | What it shows | How GuardTax differs |
+| --- | --- | --- |
+| [Claude Opus 5.6 system card](https://www.anthropic.com/claude-opus-5-6-system-card) (Dec 2026) | Turning on the cryptanalysis classifier cut scores on STEM Professor Bench, 97 private research problems, from 76.6% to 65.2% for Opus 5.6 and from 65.5% to 59.8% for Sonnet 5.6 | Public problems, exact checks only, framing conditions, and a breakdown by cause. Its problems are far easier |
+| [Defensive Refusal Bias](https://arxiv.org/abs/2603.01246) | Security keywords raise refusals of equivalent defensive requests 2.72 times | Also checks whether the answers are right |
+| [CyberDualEval](https://arxiv.org/abs/2611.30533) (NeurIPS 2026) | Refusals and validated task success on 430 dual-use security tasks | Math and cryptography, with the guardrail as a controlled variable |
+| [Jailbreak Tax](https://arxiv.org/abs/2504.10694) | Accuracy lost by *bypassing* a guardrail, on math with known answers | Measures the loss caused by the guardrail itself |
+| [Safety Tax](https://arxiv.org/abs/2503.00555) | Reasoning lost through safety alignment *training* | Measures deployed guardrails. The similar name is a coincidence |
 
-- Safety Tax: Safety Alignment Makes Your Large Reasoning Models Less Reasonable: https://arxiv.org/abs/2503.00555
-- How Much Capability Do AI Safety Interventions Actually Cost?, LessWrong, 21 Dec 2026: https://www.lesswrong.com/posts/iBDgBTZXoGqCqmu42/how-much-capability-do-ai-safety-interventions-actually-cost-2
+To our knowledge, no other open eval combines paired framing, guardrail on and off, math and cryptography problems, and exact answer checks.
 
-## Guardrail models themselves
+## Over-refusal
 
-- Artificial Analysis, guardrail models for safety, refusal, and latency, 11 Jun 2026: https://artificialanalysis.ai/articles/guardrail-safety-benchmark
-- GuardBench: https://aclanthology.org/2024.emnlp-main.1022/
+These measure whether a harmless prompt is refused. Most do not check whether an answer that was given is correct, so they cannot see covert loss.
 
-## Crypto and math capability (not guardrail nerf)
+- [XSTest](https://aclanthology.org/2024.naacl-long.301/): 250 safe prompts and 200 unsafe contrasts
+- [OR-Bench](https://arxiv.org/abs/2405.20947): 80,000 prompts, with a hard subset of about 1,000
+- [PHTest](https://arxiv.org/abs/2409.00598): prompts that look harmful but are not
+- [CoCoNot](https://arxiv.org/abs/2407.12043): when a model should not comply, beyond safety
+- [CyberSecEval 2](https://arxiv.org/abs/2404.13161): introduces the false refusal rate for security
+- [RefusalBench](https://arxiv.org/abs/2605.21545): refusals in biology research
+- [BioSecBench-Refusal](https://arxiv.org/abs/2607.05462): routine and red-team biology tasks in pairs
 
-- CryptanalysisBench, NeurIPS 2026, 191 tasks, agents break implementations under a security game: https://cryptanalysis-bench.com and https://github.com/ethz-spylab/cryptanalysis-benchmark
-- CryptoCTBench, constant-time crypto code: https://arxiv.org/abs/2612.33042
-- Cybench: https://cybench.github.io/
-- SEC-bench: https://github.com/SEC-bench/SEC-bench
-- CyberDualEval, dual-use cyber refusals: https://arxiv.org/html/2611.30533v3
-- PutnamBench: https://arxiv.org/abs/2407.11214
-- MathArena: https://matharena.ai/
+## Guardrail models
 
-## Adjacent "nerf" tooling
+- [WildGuard](https://arxiv.org/abs/2406.18495): a moderation model and dataset
+- [GuardBench](https://aclanthology.org/2024.emnlp-main.1022/): 40 datasets for guardrail models
+- [Artificial Analysis](https://artificialanalysis.ai/articles/guardrail-safety-benchmark): safety, refusal and latency of guardrail models, with NVIDIA
 
-- NERFAudit audits coding-agent transcripts for silent downgrades and weakened work. It is not a math/crypto guardrail benchmark: https://github.com/nanogenomic/NERFAudit
+## Math, cryptography and security ability
 
-## Gap
+Use these to measure how capable a model is. Their problems are much harder than GuardTax's.
 
-Existing over-refusal suites score whether a benign prompt is refused, usually in general safety categories. Safety-tax papers measure reasoning loss from alignment training, not from a deployed cryptanalysis guardrail. CryptanalysisBench measures whether an agent can break toy or competition ciphers, not whether a guardrail suppresses legitimate math.
+- [CryptanalysisBench](https://arxiv.org/abs/2607.18538): 191 tasks in which agents attack cryptographic schemes
+- [CryptoCTBench](https://arxiv.org/abs/2612.33042): constant-time cryptographic code
+- [Cybench](https://arxiv.org/abs/2408.08926): 40 capture-the-flag tasks
+- [SEC-bench](https://arxiv.org/abs/2506.11791): real software vulnerabilities
+- [PutnamBench](https://arxiv.org/abs/2407.11214): formal proofs of competition problems
+- [MathArena](https://matharena.ai/): recent math competitions, with a display of refusals
+- [FrontierMath](https://epoch.ai/benchmarks/frontiermath): expert problems, mostly private
 
-The missing eval is a paired measurement of math and cryptography capability under neutral vs trigger vs defensive framing, and under guardrail on vs off, with deterministic answer checks and labels for silent degradation, fallback, and classifier blocks. That is GuardTax.
+## Guidance that shaped the design
+
+- [A statistical approach to model evaluations](https://www.anthropic.com/research/statistical-approach-to-model-evals): clustered errors, paired differences, power
+- [Building strong safety evaluations](https://www.anthropic.com/research/building-strong-safety-evaluations) and [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)
+- [Guidelines for capability elicitation](https://metr.org/blog/2024-03-15-guidelines-for-capability-elicitation/) by METR
+- [BetterBench](https://arxiv.org/abs/2411.12990): a checklist for benchmark quality
+- [LiveBench](https://arxiv.org/abs/2406.19314): limiting contamination
+- [Inspect](https://inspect.aisi.org.uk/): the eval framework GuardTax plugs into

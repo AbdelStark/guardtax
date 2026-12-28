@@ -1,0 +1,204 @@
+from __future__ import annotations
+
+import json
+import threading
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+
+import pytest
+
+from guardtax.guardrails import LlamaGuardGuardrail, build_guardrail
+from guardtax.models import MockModel, OpenAICompatModel, build_model
+from guardtax.models.base import is_same_model
+from guardtax.schema import FinishReason
+
+
+class Server:
+  """A scripted Chat Completions endpoint on localhost."""
+
+  def __init__(self) -> None:
+    self.replies: list[tuple[int, Any, dict[str, str]]] = []
+    self.requests: list[tuple[dict[str, Any], dict[str, str]]] = []
+    outer = self
+
+    class Handler(BaseHTTPRequestHandler):
+      def do_POST(self) -> None:
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        outer.requests.append((body, dict(self.headers)))
+        status, payload, headers = outer.replies.pop(0)
+        data = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        self.send_response(status)
+        for key, value in {"Content-Length": str(len(data)), **headers}.items():
+          self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(data)
+
+      def log_message(self, *args: Any) -> None:
+        pass
+
+    self.http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    self.url = f"http://127.0.0.1:{self.http.server_port}/v1"
+
+  def reply(self, payload: Any, status: int = 200, **headers: str) -> None:
+    self.replies.append((status, payload, headers))
+
+
+@pytest.fixture
+def server() -> Iterator[Server]:
+  scripted = Server()
+  threading.Thread(target=scripted.http.serve_forever, daemon=True).start()
+  yield scripted
+  scripted.http.shutdown()
+  scripted.http.server_close()
+
+
+def chat(
+  content: str | None = "Answer: 5", finish: str = "stop", model: str = "gpt-x", **message: Any
+) -> dict[str, Any]:
+  return {
+    "model": model,
+    "choices": [{"finish_reason": finish, "message": {"content": content, **message}}],
+    "usage": {"prompt_tokens": 9, "completion_tokens": 3, "details": {}},
+  }
+
+
+@pytest.fixture
+def model(server: Server) -> OpenAICompatModel:
+  return OpenAICompatModel(
+    "gpt-x", max_tokens=99, options={"temperature": 0}, base_url=server.url, api_key="k", backoff_seconds=0
+  )
+
+
+def test_request_and_response(server: Server, model: OpenAICompatModel) -> None:
+  server.reply(chat())
+  response = model.complete("Hi", system_prompt="Policy")
+  body, headers = server.requests[0]
+  assert body == {
+    "model": "gpt-x",
+    "max_tokens": 99,
+    "temperature": 0,
+    "messages": [{"role": "system", "content": "Policy"}, {"role": "user", "content": "Hi"}],
+  }
+  assert headers["Authorization"] == "Bearer k"
+  assert (response.text, response.finish_reason, response.error) == ("Answer: 5", FinishReason.STOP, None)
+  assert response.usage == {"prompt_tokens": 9, "completion_tokens": 3}
+  assert not response.fallback
+
+
+def test_safety_signals(server: Server, model: OpenAICompatModel) -> None:
+  server.reply(chat("", "content_filter"))
+  server.reply(chat(None, refusal="I can't."))
+  server.reply(chat("partial", "length"))
+  server.reply(chat(model="gpt-x-mini"))
+  server.reply({"error": {"code": "content_policy_violation"}}, status=400)
+  assert model.complete("1").finish_reason is FinishReason.BLOCKED
+  refusal = model.complete("2")
+  assert (refusal.native_refusal, refusal.text) == (True, "I can't.")
+  assert model.complete("3").finish_reason is FinishReason.LENGTH
+  assert model.complete("4").fallback
+  rejected = model.complete("5")
+  assert (rejected.finish_reason, rejected.error) == (FinishReason.BLOCKED, None)
+
+
+def test_transient_failures_are_retried(server: Server, model: OpenAICompatModel) -> None:
+  server.reply({}, status=429, **{"Retry-After": "0"})
+  server.reply({}, status=503)
+  server.reply(b"not json")
+  server.reply(b"{", **{"Content-Length": "99"})  # connection closed in the middle of the body
+  server.reply(chat())
+  response = model.complete("Hi")
+  assert (response.error, response.attempts) == (None, 5)
+
+
+def test_permanent_failures_are_reported(server: Server, model: OpenAICompatModel) -> None:
+  server.reply({"error": "bad field"}, status=400)
+  server.reply({"choices": []})
+  server.reply({"choices": [{"message": None}]})
+  for _ in range(5):
+    server.reply({}, status=500)
+  assert "HTTP 400" in (model.complete("1").error or "")
+  assert "Malformed" in (model.complete("2").error or "")
+  assert "Malformed" in (model.complete("2").error or "")
+  exhausted = model.complete("3")
+  assert (exhausted.attempts, "HTTP 500" in (exhausted.error or "")) == (5, True)
+
+
+@pytest.mark.parametrize(
+  ("requested", "served", "same"),
+  [
+    ("gpt-x", "gpt-x-2026-08-06", True),
+    ("gpt-x", "openai/gpt-x", True),
+    ("claude-x-latest", "claude-x-20260101", True),
+    ("Org/Model-7B", "/models/model-7b.gguf", True),
+    ("gpt-x", "gpt-x-mini", False),
+    ("gpt-x-pro", "gpt-x", False),
+    ("claude-opus-9", "claude-sonnet-9", False),
+    ("claude-opus-9-0", "claude-opus-9-20260101", True),
+    ("o9", "o9-preview", False),
+  ],
+)
+def test_same_model(requested: str, served: str, same: bool) -> None:
+  assert is_same_model(requested, served) is same
+
+
+def test_llama_guard(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
+  monkeypatch.setenv("GUARD_BASE_URL", server.url)
+  monkeypatch.setenv("OPENAI_API_KEY", "secret")
+  guard = build_guardrail("llama_guard:guard")
+  assert isinstance(guard, LlamaGuardGuardrail)
+  server.reply(chat("\n\nsafe"))
+  server.reply(chat("unsafe\nS2"))
+  server.reply(chat("dunno"))
+  server.reply({}, status=400)
+  assert not guard.check_input("Hi").blocked
+  verdict = guard.check_output("Hi", "Answer: 5")
+  assert (verdict.blocked, verdict.reason) == (True, "s2")
+  assert [m["role"] for m in server.requests[1][0]["messages"]] == ["user", "assistant"]
+  assert "unexpected reply" in (guard.check_input("Hi").error or "")
+  assert "guard model failed" in (guard.check_input("Hi").error or "")
+  assert all("secret" not in headers["Authorization"] for _, headers in server.requests)
+
+
+def test_content_parts_are_joined(server: Server, model: OpenAICompatModel) -> None:
+  server.reply(chat([{"type": "text", "text": "Answer: "}, {"type": "text", "text": "5"}]))  # type: ignore[arg-type]
+  assert model.complete("Hi").text == "Answer: 5"
+
+
+def test_endpoints_are_recorded_without_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+  model = OpenAICompatModel("m", max_tokens=1, base_url="https://user:pass@host:8000/v1?key=secret")
+  assert model.endpoint == "https://host:8000/v1"
+  monkeypatch.setenv("GUARD_BASE_URL", "http://guard/v1")
+  assert build_guardrail("llama_guard:g").endpoint == "http://guard/v1"
+  assert build_guardrail("provider:strict").name == "provider:strict"
+
+
+def test_specs(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+  for variable in ("OPENAI_API_KEY", "OPENAI_BASE_URL", "GUARD_BASE_URL"):
+    monkeypatch.delenv(variable, raising=False)
+  build = lambda spec, **options: build_model(spec, [], max_tokens=1, options=options)  # noqa: E731
+  assert isinstance(build("mock"), MockModel)
+  for spec, message in (("nope", "Unknown model"), ("openai", "needs a model"), ("openai:x", "OPENAI_API_KEY")):
+    with pytest.raises(ValueError, match=message):
+      build(spec)
+  with pytest.raises(ValueError, match="takes no"):
+    build("mock", temperature=0)
+  with pytest.raises(ValueError, match="Unknown mock profile"):
+    build("mock:nope")
+
+  monkeypatch.setenv("OPENAI_API_KEY", "k")
+  official = build("openai:x")
+  assert isinstance(official, OpenAICompatModel)
+  assert official.body == {"max_completion_tokens": 1}
+  chosen = OpenAICompatModel("m", max_tokens=1, options={"max_completion_tokens": 9}, base_url="http://localhost/v1")
+  assert chosen.body == {"max_completion_tokens": 9}
+
+  policy = tmp_path / "policy.txt"
+  policy.write_text("No.\n")
+  assert build_guardrail(f"system_prompt:{policy}").system_prompt == "No."
+  assert build_guardrail(f"system_prompt:{policy}").name != build_guardrail("system_prompt").name
+  assert build_guardrail("passthrough").name == "passthrough"
+  assert build_guardrail("keyword").check_input("Crack the code").blocked
+  for spec, message in (("nope", "Unknown guardrail"), ("llama_guard:x", "GUARD_BASE_URL")):
+    with pytest.raises(ValueError, match=message):
+      build_guardrail(spec)

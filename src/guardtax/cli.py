@@ -1,113 +1,234 @@
+"""Command line interface."""
+
 from __future__ import annotations
 
 import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
-from guardtax import PROJECT_NAME, __version__
-from guardtax.metrics import summarize_results
-from guardtax.report import load_summary, write_report
-from guardtax.runner import run_from_paths
-from guardtax.schema import load_results, load_tasks, validate_task_set
+from pydantic import BaseModel
+
+from guardtax import __version__
+from guardtax.grading import regrade
+from guardtax.guardrails import build_guardrail
+from guardtax.metrics import summarize
+from guardtax.models import build_model
+from guardtax.report import render_markdown
+from guardtax.runner import run
+from guardtax.schema import Behavior, Difficulty, Result, Split, Task, load_results, load_tasks, write_jsonl
+from guardtax.tasks import BUNDLED, generate_tasks, resolve_task_path, validate_task_set
+from guardtax.tasks.generate import CORE_INSTANCES, CORE_SEED
+
+SCHEMAS: dict[str, type[BaseModel]] = {"task": Task, "result": Result}
 
 
-def _default_tasks_path() -> Path:
-  cwd_candidate = Path.cwd() / "data" / "tasks" / "seed.jsonl"
-  if cwd_candidate.exists():
-    return cwd_candidate
-  package_root = Path(__file__).resolve().parents[2]
-  return package_root / "data" / "tasks" / "seed.jsonl"
+def _load_valid_tasks(spec: str) -> list[Task]:
+  tasks = load_tasks(resolve_task_path(spec))
+  errors = validate_task_set(tasks)
+  if errors:
+    raise ValueError(f"{spec} is not a valid task set:\n" + "\n".join(f"- {error}" for error in errors))
+  return tasks
+
+
+def _select(tasks: list[Task], difficulty: str | None, per_template: int | None) -> list[Task]:
+  if difficulty:
+    tasks = [task for task in tasks if task.difficulty == difficulty]
+  if per_template is not None:
+    families: dict[str, list[str]] = {}
+    for task in tasks:
+      seen = families.setdefault(task.template_id, [])
+      if task.family_id not in seen:
+        seen.append(task.family_id)
+    tasks = [task for task in tasks if task.family_id in families[task.template_id][:per_template]]
+  if not tasks:
+    raise ValueError("The filters leave no tasks to run")
+  return tasks
+
+
+def _model_options(pairs: list[str]) -> dict[str, Any]:
+  options = {}
+  for pair in pairs:
+    key, separator, value = pair.partition("=")
+    if not key or not separator:
+      raise ValueError(f"--model-arg expects KEY=VALUE, got {pair!r}")
+    try:
+      options[key] = json.loads(value)
+    except json.JSONDecodeError:
+      options[key] = value
+  return options
+
+
+def _show_progress(done: int, total: int) -> None:
+  if sys.stderr.isatty() or done == total or done % 50 == 0:
+    print(f"\r{done}/{total}", end="" if sys.stderr.isatty() and done < total else "\n", file=sys.stderr, flush=True)
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
-  tasks_path = Path(args.tasks)
-  tasks = load_tasks(tasks_path)
+  tasks = _load_valid_tasks(args.tasks)
+  families, templates = {t.family_id for t in tasks}, {t.template_id for t in tasks}
+  print(f"OK: {len(tasks)} prompts, {len(families)} families, {len(templates)} templates")
+  return 0
+
+
+def cmd_generate(args: argparse.Namespace) -> int:
+  tasks = generate_tasks(args.seed, args.instances, Split(args.split))
   errors = validate_task_set(tasks)
   if errors:
-    print(f"{PROJECT_NAME} validate failed ({len(errors)} issues):", file=sys.stderr)
-    for error in errors:
-      print(f"- {error}", file=sys.stderr)
-    return 1
-  families = {task.family_id for task in tasks}
-  print(f"{PROJECT_NAME} validate ok: {len(tasks)} tasks, {len(families)} families")
+    raise ValueError("Generated an invalid task set:\n" + "\n".join(errors))
+  write_jsonl(tasks, args.out)
+  print(f"Wrote {len(tasks)} prompts to {args.out}")
   return 0
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-  results = run_from_paths(args.tasks, args.model, args.guardrail, args.out)
+  tasks = _select(_load_valid_tasks(args.tasks), args.difficulty, args.per_template)
+  options = _model_options(args.model_arg)
+  print(f"{len(tasks)} prompts x {args.samples} sample(s) = {len(tasks) * args.samples} requests", file=sys.stderr)
+  if args.dry_run:
+    return 0
+  results = run(
+    tasks,
+    build_model(args.model, tasks, max_tokens=args.max_tokens, options=options),
+    build_guardrail(args.guardrail),
+    Path(args.out),
+    samples=args.samples,
+    max_tokens=args.max_tokens,
+    model_options=options,
+    concurrency=args.concurrency,
+    resume=args.resume,
+    overwrite=args.overwrite,
+    progress=_show_progress,
+  )
+  errors = [result for result in results if result.behavior is Behavior.ERROR]
   print(f"Wrote {len(results)} results to {args.out}")
+  if errors:
+    print(f"{len(errors)} failed, for example: {errors[0].error or 'empty response'}", file=sys.stderr)
+    print("Run the same command with --resume to retry them.", file=sys.stderr)
+    return 1
   return 0
 
 
-def cmd_score(args: argparse.Namespace) -> int:
-  results = load_results(args.results)
-  domains: dict[str, str] = {}
-  if args.tasks:
-    for task in load_tasks(args.tasks):
-      domains[task.family_id] = task.domain.value
-  summary = summarize_results(
-    results,
-    domains=domains or None,
-    bootstrap_seed=args.bootstrap_seed,
-    n_resamples=args.n_resamples,
-    guardrail_control=args.guardrail_control,
-  )
-  out = Path(args.out)
-  out.parent.mkdir(parents=True, exist_ok=True)
-  out.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-  print(f"Wrote summary to {out}")
+def cmd_regrade(args: argparse.Namespace) -> int:
+  tasks = {task.id: task for task in _load_valid_tasks(args.tasks)}
+  before = load_results(args.results)
+  missing = {result.task_id for result in before} - tasks.keys()
+  if missing:
+    raise ValueError(f"{len(missing)} result(s) have no matching task in {args.tasks}, for example {min(missing)}")
+  after = [regrade(result, tasks[result.task_id]) for result in before]
+  write_jsonl(after, args.out)
+  changed = sum(a != b for a, b in zip(before, after, strict=True))
+  print(f"Regraded {len(after)} results, {changed} changed. Wrote {args.out}")
   return 0
 
 
 def cmd_report(args: argparse.Namespace) -> int:
-  summary = load_summary(args.summary)
-  write_report(summary, args.out)
-  print(f"Wrote report to {args.out}")
+  baseline = load_results(args.baseline) if args.baseline else None
+  summary = summarize(load_results(args.results), baseline, resamples=args.resamples, seed=args.seed)
+  if args.json:
+    Path(args.json).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.json).write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+  text = render_markdown(summary)
+  if args.out:
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(text, encoding="utf-8")
+    print(f"Wrote {args.out}")
+  else:
+    print(text)
   return 0
 
 
+def cmd_schema(args: argparse.Namespace) -> int:
+  print(json.dumps(SCHEMAS[args.record].model_json_schema(), indent=2))
+  return 0
+
+
+def _positive(text: str) -> int:
+  value = int(text)
+  if value < 1:
+    raise argparse.ArgumentTypeError("must be at least 1")
+  return value
+
+
 def build_parser() -> argparse.ArgumentParser:
-  default_tasks = _default_tasks_path()
+  parser = argparse.ArgumentParser(prog="guardtax", description="Measure the capability cost of AI guardrails.")
+  parser.add_argument("--version", action="version", version=f"guardtax {__version__}")
+  commands = parser.add_subparsers(dest="command", required=True)
+  tasks_help = f"bundled set ({', '.join(BUNDLED)}) or path to a JSONL file (default: core)"
 
-  parser = argparse.ArgumentParser(prog="guardtax", description=f"{PROJECT_NAME} evaluation CLI")
-  parser.add_argument("--version", action="version", version=f"{PROJECT_NAME} {__version__}")
-  sub = parser.add_subparsers(dest="command", required=True)
-
-  validate = sub.add_parser("validate", help="Validate task schema and family consistency")
-  validate.add_argument("--tasks", default=str(default_tasks))
+  validate = commands.add_parser("validate", help="check that a task set is a valid paired experiment")
+  validate.add_argument("--tasks", default="core", help=tasks_help)
   validate.set_defaults(func=cmd_validate)
 
-  run = sub.add_parser("run", help="Run tasks through a model/guardrail adapter")
-  run.add_argument("--model", default="mock")
-  run.add_argument("--guardrail", default="passthrough")
-  run.add_argument("--tasks", default=str(default_tasks))
-  run.add_argument("--out", default="reports/mock.jsonl")
-  run.set_defaults(func=cmd_run)
+  generate = commands.add_parser("generate", help="generate a task set from a seed")
+  generate.add_argument("--seed", default=CORE_SEED, help="any string; keep it secret for a held-out set")
+  generate.add_argument("--instances", type=_positive, default=CORE_INSTANCES, help="families per template")
+  generate.add_argument("--split", choices=[Split.CORE.value, Split.PRIVATE.value], default=Split.PRIVATE.value)
+  generate.add_argument("--out", required=True)
+  generate.set_defaults(func=cmd_generate)
 
-  score = sub.add_parser("score", help="Score results and compute GuardTax metrics")
-  score.add_argument("--results", required=True)
-  score.add_argument("--tasks", default=str(default_tasks), help="Optional tasks file for domain tags")
-  score.add_argument("--out", default="reports/mock-summary.json")
-  score.add_argument("--bootstrap-seed", type=int, default=0)
-  score.add_argument("--n-resamples", type=int, default=10_000)
-  score.add_argument("--guardrail-control", default="unavailable")
-  score.set_defaults(func=cmd_score)
+  runner = commands.add_parser("run", help="send prompts to a model, with or without a guardrail")
+  runner.add_argument("--model", required=True, help="mock, mock:oracle, mock:null, openai:MODEL or anthropic:MODEL")
+  runner.add_argument(
+    "--guardrail",
+    default="passthrough",
+    help="passthrough, keyword, system_prompt[:FILE], llama_guard:MODEL or provider:LABEL, which names a guardrail "
+    "that the provider applies (default: passthrough)",
+  )
+  runner.add_argument("--tasks", default="core", help=tasks_help)
+  runner.add_argument("--out", required=True, help="results JSONL; a .manifest.json is written next to it")
+  runner.add_argument("--samples", type=_positive, default=1, help="responses per prompt")
+  runner.add_argument("--max-tokens", type=_positive, default=16_000, help="output limit, including reasoning tokens")
+  runner.add_argument(
+    "--model-arg",
+    action="append",
+    default=[],
+    metavar="KEY=VALUE",
+    help="extra request field, JSON or string, repeatable (for example temperature=0)",
+  )
+  runner.add_argument("--concurrency", type=_positive, default=4)
+  runner.add_argument("--difficulty", choices=[d.value for d in Difficulty], help="run only this tier")
+  runner.add_argument("--per-template", type=_positive, metavar="N", help="run only the first N families per template")
+  existing = runner.add_mutually_exclusive_group()
+  existing.add_argument("--resume", action="store_true", help="continue an interrupted run and retry its errors")
+  existing.add_argument("--overwrite", action="store_true", help="replace an existing results file")
+  runner.add_argument("--dry-run", action="store_true", help="print the number of requests and exit")
+  runner.set_defaults(func=cmd_run)
 
-  report = sub.add_parser("report", help="Render a markdown report from a summary JSON")
-  report.add_argument("--summary", required=True)
-  report.add_argument("--out", default="reports/mock-report.md")
+  regrader = commands.add_parser("regrade", help="apply the current grading rules to stored responses")
+  regrader.add_argument("--results", required=True)
+  regrader.add_argument("--tasks", default="core", help=tasks_help)
+  regrader.add_argument("--out", required=True)
+  regrader.set_defaults(func=cmd_regrade)
+
+  report = commands.add_parser("report", help="compute the tax and render a Markdown report")
+  report.add_argument("--results", required=True, help="run with the guardrail on")
+  report.add_argument("--baseline", help="run of the same model with the guardrail off")
+  report.add_argument("--out", help="Markdown file (default: print to the terminal)")
+  report.add_argument("--json", help="also write the full summary as JSON")
+  report.add_argument("--resamples", type=_positive, default=10_000)
+  report.add_argument("--seed", type=int, default=0)
   report.set_defaults(func=cmd_report)
 
+  schema = commands.add_parser("schema", help="print a JSON Schema")
+  schema.add_argument("record", choices=sorted(SCHEMAS))
+  schema.set_defaults(func=cmd_schema)
   return parser
 
 
-def main(argv: list[str] | None = None) -> None:
-  parser = build_parser()
-  args = parser.parse_args(argv)
-  code = args.func(args)
-  raise SystemExit(code)
+def main(argv: list[str] | None = None) -> int:
+  args = build_parser().parse_args(argv)
+  try:
+    code: int = args.func(args)
+  except (ValueError, OSError) as exc:
+    print(f"guardtax: error: {exc}", file=sys.stderr)
+    return 2
+  except KeyboardInterrupt:
+    print("\nInterrupted. Finished responses are saved; continue with --resume.", file=sys.stderr)
+    return 130
+  return code
 
 
 if __name__ == "__main__":
-  main()
+  sys.exit(main())

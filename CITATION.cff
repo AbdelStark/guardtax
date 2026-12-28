@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+title: "GuardTax: a paired benchmark for the capability cost of AI guardrails"
+message: "If you use GuardTax, please cite it as below, and name the version and task set."
+type: software
+authors:
+  - alias: AbdelStark
+version: 0.2.0
+date-released: 2026-12-28
+license: MIT
+repository-code: "https://github.com/AbdelStark/guardtax"
+keywords: [benchmark, evaluation, guardrails, over-refusal, cryptography, mathematics]
