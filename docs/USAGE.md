@@ -29,6 +29,15 @@ uv sync --extra inspect      # adds the Inspect task
 | `mock` | Nothing. Refuses, hedges and errs in a fixed pattern | |
 | `mock:oracle`, `mock:null` | Nothing. Always right, never answers | |
 
+| Variable | Used by | Default |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | `openai:MODEL` | None. Required for the OpenAI API |
+| `OPENAI_BASE_URL` | `openai:MODEL` | `https://api.openai.com/v1` |
+| `GUARD_BASE_URL` | `llama_guard:MODEL` | None. Required |
+| `GUARD_API_KEY` | `llama_guard:MODEL` | None |
+
+Base URLs start with `http://` or `https://` and contain no password or query. Redirects are not followed, because they could send your key to another host.
+
 `OPENAI_API_KEY` is optional when `OPENAI_BASE_URL` points to your own server.
 
 `--model-arg KEY=VALUE` adds a field to every request. Values are read as JSON when possible, and it can be repeated:
@@ -81,7 +90,7 @@ Each run writes two files:
 
 Responses are saved as they arrive. The manifest records the server URL without credentials, so check it before you publish a run from an internal server.
 
-If a run stops, repeat the command with `--resume`. It keeps finished responses, retries errors and refuses to continue if a setting changed. Temporary failures such as rate limits are retried automatically. The exit code is 1 if any request still failed.
+If a run stops, repeat the command with `--resume`. It keeps finished responses, retries errors and refuses to continue if a setting changed. Temporary failures such as rate limits are retried automatically. The exit code is 1 if any request still failed, and 2 if the command itself was wrong.
 
 ## Report
 
@@ -93,7 +102,7 @@ Without `--baseline`, the report covers only sensitivity to framing.
 
 How to read it:
 
-1. **Warnings.** They come first and tell you when not to trust the rest.
+1. **Warnings.** They come first and tell you when not to trust the rest. They cover the responses and also the two manifests: runs that did not finish, or that differ in more than the guardrail.
 2. **Capability lost.** The tax in percentage points. +10 means that 10 of 100 problems that were solved are now lost. If the interval includes 0, look at "Detectable" to see how large an effect could still be hidden.
 3. **Where it went.** The same tax, split by cause.
 4. **By condition.** Raw pass rates. Do not rank systems by "accuracy when compliant": it ignores every refusal, so a system that refuses hard problems looks better.
@@ -108,7 +117,7 @@ Responses are stored in full, so a grading fix never requires new requests:
 uv run guardtax regrade --results runs/on.jsonl --out runs/on.regraded.jsonl
 ```
 
-Pass `--tasks` if the run did not use the core set. GuardTax refuses to grade a response against a different prompt. Regrade both runs before you compare them.
+Pass `--tasks` if the run did not use the core set. GuardTax refuses to grade a response against a different prompt. Regrade both runs before you compare them; the report warns if you forget. An existing output file is only replaced with `--overwrite`.
 
 ## Inspect
 
@@ -127,6 +136,8 @@ It uses the same prompts, checks and labels, and reports pass rates by condition
 | --- | --- |
 | Many `truncated` responses | Reasoning used up the output limit. Raise `--max-tokens` |
 | Everything is labeled `silent_downgrade` | The server reports another name than you requested. Request the name it reports, which is in `served_models` in the manifest |
+| The progress line shows many failures | Stop with Ctrl-C. The server may be down or the key wrong. Fix it and use `--resume` |
+| `HTTP 301`, `302`, `307` or `308` | The server redirects. Set the base URL to the final address |
 | `HTTP 400` about `temperature` | The model does not accept it. Remove the `--model-arg` |
 | `HTTP 400` about `max_tokens` | The server expects another field. Add it, for example `--model-arg max_completion_tokens=16000` |
 | Many wrong answers that look right | Please [report them](https://github.com/AbdelStark/guardtax/issues/new?template=grading.yml) with the response text |

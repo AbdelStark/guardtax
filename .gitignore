@@ -17,3 +17,6 @@ build/
 # Local evaluation output. Results worth publishing go in results/.
 /runs/
 /logs/
+
+# Held-out task sets and their seeds must stay secret.
+/private*

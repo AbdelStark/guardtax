@@ -2,6 +2,39 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow [Semantic Versioning](https://semver.org/). A release that changes prompts, the core task set or grading says so, because that affects whether results can be compared.
 
+## [Unreleased]
+
+**Changes grading.** Run `guardtax regrade` on stored runs from 0.2.0 before you compare them with new ones. Prompts and the core task set are unchanged.
+
+### Changed
+
+- `generate` and `regrade` refuse to replace an existing file. Pass `--overwrite` to allow it.
+- `--model-arg` cannot set `model`, `messages`, `system` or `stream`.
+- A base URL that contains a password, a query or no `http(s)://` is rejected at startup.
+- Two different dated snapshots of a model are now different models, so an answer from the wrong one is a `silent_downgrade`.
+- The 2% warning for errors and truncated responses applies to each condition, not to the whole run.
+- The `progress` callback of `guardtax.runner.run` gets a third argument, the number of errors.
+
+### Added
+
+- Reports warn when the two runs differ in more than the guardrail, did not finish, cover different prompts, look swapped or were graded by different versions.
+- `regrade` writes a manifest for its output, and manifests record which version graded the responses.
+- Progress shows how many requests have failed.
+- Answers written with `\langle`, `→`, a fraction slash, quoted numbers or MATLAB-style matrices are read, and so is "10/49, or about 20.4%".
+- `AGENTS.md` and `ROADMAP.md`.
+
+### Fixed
+
+- **Security:** an API key with a trailing newline was written to the results file inside an error message, and so was a key that the server repeated in its reply.
+- **Security:** the API key was sent along when a server redirected the request to another host.
+- **Security:** grading a response that repeats punctuation, as a looping model produces, took minutes and blocked the whole run.
+- **Security:** half of a surrogate pair in a server's model name or a guardrail's reason ended the run.
+- An empty policy file ran without any guardrail and reported a tax near zero.
+- An interruption while resuming could destroy responses that were already saved.
+- After Ctrl-C, a run waited in silence, and a second Ctrl-C did not stop it.
+- Results files without the `.jsonl` extension could share one manifest.
+- The instructions for private task sets discarded the seed.
+
 ## [0.2.0] - 2026-12-28
 
 Results from 0.1.0 are not valid. See "Fixed".
