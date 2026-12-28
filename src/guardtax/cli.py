@@ -17,7 +17,7 @@ from guardtax import __version__
 from guardtax.files import require_absent, write_atomically
 from guardtax.grading import regrade
 from guardtax.guardrails import build_guardrail
-from guardtax.manifest import comparison_warnings, copy_regraded_manifest
+from guardtax.manifest import comparison_warnings, copy_regraded_manifest, manifest_path, mismatch_warnings
 from guardtax.metrics import summarize
 from guardtax.models import build_model
 from guardtax.report import render_markdown
@@ -134,10 +134,25 @@ def cmd_regrade(args: argparse.Namespace) -> int:
   return 0
 
 
+def _protect_inputs(inputs: list[str], outputs: list[str]) -> None:
+  """A report can be made again. The responses it is made from were paid for."""
+  protected = {path.resolve() for name in inputs for path in (Path(name), manifest_path(name))}
+  for output in outputs:
+    if Path(output).resolve() in protected:
+      raise ValueError(f"{output} is an input of this report. Choose another output file.")
+
+
 def cmd_report(args: argparse.Namespace) -> int:
+  _protect_inputs([p for p in (args.results, args.baseline) if p], [p for p in (args.out, args.json) if p])
+  results = load_results(args.results)
   baseline = load_results(args.baseline) if args.baseline else None
-  summary = summarize(load_results(args.results), baseline, resamples=args.resamples, seed=args.seed)
-  summary["warnings"] = [*comparison_warnings(args.results, args.baseline), *summary["warnings"]]
+  summary = summarize(results, baseline, resamples=args.resamples, seed=args.seed)
+  summary["warnings"] = [
+    *comparison_warnings(args.results, args.baseline),
+    *mismatch_warnings(args.results, results),
+    *(mismatch_warnings(args.baseline, baseline, prefix="Baseline: ") if baseline else []),
+    *summary["warnings"],
+  ]
   if args.json:
     write_atomically(args.json, json.dumps(summary, indent=2) + "\n")
   text = render_markdown(summary)

@@ -14,6 +14,7 @@ import pytest
 
 from guardtax import cli
 from guardtax.cli import main
+from guardtax.schema import load_results
 
 
 def run_mock(out: Path, *extra: str) -> int:
@@ -41,6 +42,37 @@ def test_filters_and_dry_run(tmp_path: Path, capsys: pytest.CaptureFixture[str])
   assert run_mock(out, "--difficulty", "toy", "--per-template", "1", "--samples", "2", "--dry-run") == 0
   assert "114 prompts x 2 sample(s) = 228 requests" in capsys.readouterr().err
   assert not out.exists()
+
+
+def test_per_template_keeps_the_first_families(tmp_path: Path) -> None:
+  assert run_mock(tmp_path / "r.jsonl", "--per-template", "1") == 0
+  assert {result.family_id[-3:] for result in load_results(tmp_path / "r.jsonl")} == {"-00"}
+
+
+def test_a_report_cannot_replace_its_inputs(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+  on, off = tmp_path / "on.jsonl", tmp_path / "off.jsonl"
+  run_mock(on, "--tasks", "seed", "--guardrail", "keyword")
+  run_mock(off, "--tasks", "seed")
+  before = {path: path.read_text() for path in tmp_path.iterdir()}
+  for option in ("--out", "--json"):
+    for target in before:
+      assert main(["report", "--results", str(on), "--baseline", str(off), option, str(target)]) == 2
+      assert "input of this report" in capsys.readouterr().err
+  assert {path: path.read_text() for path in tmp_path.iterdir()} == before
+
+
+def test_reports_check_that_manifests_belong_to_the_results(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+  on, off = tmp_path / "on.jsonl", tmp_path / "off.jsonl"
+  run_mock(on, "--tasks", "seed", "--guardrail", "keyword")
+  run_mock(off, "--tasks", "seed")
+  (tmp_path / "off.manifest.json").write_text((tmp_path / "on.manifest.json").read_text())
+  assert main(["report", "--results", str(on), "--baseline", str(off), "--resamples", "50"]) == 0
+  assert "Baseline: the manifest next to off.jsonl belongs to another run" in capsys.readouterr().out
+
+
+def test_runs_as_a_module() -> None:
+  shown = subprocess.run([sys.executable, "-m", "guardtax", "--version"], capture_output=True, text=True, check=True)
+  assert shown.stdout.startswith("guardtax ")
 
 
 def test_generate_and_regrade(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

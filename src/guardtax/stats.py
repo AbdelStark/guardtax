@@ -16,6 +16,14 @@ from statistics import fmean, pstdev
 _MDE_MULTIPLIER = 1.96 + 0.84
 
 
+def unseen_share(clusters: int) -> float:
+  """The largest share of all similar clusters that could differ although none of ``clusters`` did, at 95% confidence.
+
+  A bootstrap cannot show this. Resampling identical values gives an interval without width, which looks like certainty.
+  """
+  return float(1 - 0.05 ** (1 / clusters))
+
+
 @dataclass(frozen=True)
 class Estimate:
   value: float
@@ -33,7 +41,8 @@ def cluster_estimate(
   """Mean of per-family values with a 95% cluster bootstrap interval and a cluster sign-flip p-value.
 
   ``mde`` is the smallest true effect this design would detect with 80% power, given the observed noise. It is ``None``
-  when every cluster agrees exactly, because then the data say nothing about noise.
+  when every cluster agrees exactly, because then the data say nothing about noise. The interval has no width in that
+  case and must not be read as certainty; see ``unseen_share``.
   """
   clusters: dict[Hashable, list[float]] = defaultdict(list)
   for cluster, value in observations:
