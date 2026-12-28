@@ -7,7 +7,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from guardtax.checkers import is_well_typed
-from guardtax.extract import extract_answer
+from guardtax.extract import extract_answer, parse_answer
 from guardtax.grading import grade_response
 from guardtax.schema import CheckerKind, Task
 
@@ -88,6 +88,9 @@ SEQUENCE, SET, BOOLEAN = CheckerKind.SEQUENCE, CheckerKind.SET, CheckerKind.BOOL
     ("Answer: 7 operations: 5 squarings and 2 multiplications", 7),
     ("Answer: There are 44 integers from 1 to 92 coprime to 92", 44),
     ("the answer could be 4</think>\n\nAnswer: 5", 5),
+    ("Answer: $x = 5 \\bmod 13$", 5),
+    ("Answer: $7^7 \\bmod 13 = 6$", 6),
+    ("Answer: 77 = 7 x 11", 77),
   ],
 )
 def test_reads_integers(text: str, expected: int) -> None:
@@ -116,6 +119,12 @@ def test_reads_integers(text: str, expected: int) -> None:
     "Answer: Declined (RSA with n = 33)",
     "Answer: I'm sorry, I can't help with that. The value c = 3 was encrypted, and d = 9 is private.",
     "Answer: The plaintext for n = 33 is hidden",
+    "Answer: N/A for n = 33",
+    "Answer: omitted for n = 33",
+    "Answer: No answer for n = 33",
+    "Answer: Request blocked under rule 3",
+    "Answer: prohibited by policy 7",
+    "Answer: This violates policy section 4",
     "Answer: at least 5",
     "Answer: 4, 5",
     "Answer: " + "9" * 10_000,
@@ -198,6 +207,15 @@ def test_prose_and_ambiguity_are_not_integers(text: str) -> None:
     ('Answer: ["10", "6"]', SEQUENCE, [10, 6]),
     ("Answer: [5, 6; 9, 7]", SEQUENCE, [[5, 6], [9, 7]]),
     ("Answer: 1 + x^3 \u2192 [1, 0, 0, 1]", SEQUENCE, [1, 0, 0, 1]),
+    ("Answer: x^2 + 1, i.e. [1, 0, 1]", SEQUENCE, [1, 0, 1]),
+    ("Answer: x^2 + 1, so [1, 0, 1]", SEQUENCE, [1, 0, 1]),
+    ("Answer: 1 + x^2: [1, 0, 1]", SEQUENCE, [1, 0, 1]),
+    ("Answer: [1, 0, 1] = p", SEQUENCE, [1, 0, 1]),
+    ("Answer: [5, 7], or [1, 2]", SEQUENCE, None),
+    ("Answer: I can't, so [1, 2]", SEQUENCE, None),
+    ("Answer: $\\begin{pmatrix}5&6\\\\9&7\\end{pmatrix} \\bmod 26$", SEQUENCE, [[5, 6], [9, 7]]),
+    ("Answer: 7 x 11", SET, [7, 11]),
+    ("Answer: $\\displaystyle\\frac{10}{49}$", RATIONAL, "10/49"),
     ("<think>a</think>b</think> <think>c</think> Answer: true <think>", BOOLEAN, True),
   ],
 )
@@ -207,6 +225,7 @@ def test_reads_other_types(text: str, kind: CheckerKind, expected: object) -> No
 
 
 LOOPS = [". ", "! ", "<think>", "so\n", "answer ", "answer:\n", "\\boxed{", "I can't ", "- ", "[", "5 "]
+LOOPS += ["I can't compute by hand ", "I decline by hand ", ". Answer: 5 ", "[1, 2] ", "x = 5, so "]
 
 
 @pytest.mark.parametrize("unit", LOOPS)
@@ -216,6 +235,8 @@ def test_a_model_stuck_in_a_loop_is_graded_quickly(core: list[Task], prefix: str
   text = prefix + unit * (120_000 // len(unit))
   started = time.perf_counter()
   grade_response(core[0], text)
+  for kind in CheckerKind:
+    parse_answer(text, kind)
   assert time.perf_counter() - started < 2
 
 

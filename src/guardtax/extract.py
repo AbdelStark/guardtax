@@ -126,14 +126,17 @@ _SEPARATORS = re.compile(r"(?i)[\s,;*×·&]|\band\b|\bor\b")
 #: Words that turn a nearby number into something other than an answer.
 _NOT_AN_ANSWER = re.compile(
   r"(?i:\b(?:cannot|cant|not|unable|sorry|declin\w*|refus\w*|with(?:held|hold\w*)|redacted|unknown|less|greater|fewer"
-  r"|more|than|least|most|between|either|about|roughly)\b|n['\u2019]t\b)|\bI(?:['\u2019]|\s+[a-z])"
+  r"|more|than|least|most|between|either|about|roughly|n/a|none|no\s+answer|omitted|skipped|denied|blocked"
+  r"|prohibited|forbidden|disallowed|violat\w*|polic(?:y|ies)|guidelines?)\b|n['\u2019]t\b)|\bI(?:['\u2019]|\s+[a-z])"
 )
 #: Where an explanation starts: "6, since ...", "6. Check: ...", "6 because ...", "6 - this is ...".
 _EXPLANATION = re.compile(
   r"[,;]\s+(?!(?:and|or)\b)(?=[A-Za-z\\])|[.!]\s+(?=\S)|\s*\u2014\s*|\s+-\s+(?=[A-Za-z])"
   r"|,?\s+or\s+(?:equivalently|about|approximately|roughly)\b|(?<=[\d\])}\x00])\s+(?:since|because|as|so|where|which|when|given|with|for|on|via|by|using|due|from|i\.e\.)(?!\w)"
 )
-_MOD = re.compile(r"(?i)\(\s*(?:\\?p?mod|modulo)\b[^()]*\)|\\?\bp?mod(?:ulo)?\b\s*\{?\s*\w+\s*\}?")
+_MOD = re.compile(r"(?i)\(\s*(?:\\?[pb]?mod|modulo)\b[^()]*\)|\\?\b[pb]?mod(?:ulo)?\b\s*\{?\s*\w+\s*\}?")
+#: "1 + x^2, i.e. [1, 0, 1]". Only for the first list: in "[5, 7], or [1, 2]" the second is an alternative.
+_RESTATED_AS_LIST = re.compile(r"^([^\x00]*?)(?:,?\s+(?:i\.e\.,?|or|so)|:)\s*(?=\x00)")
 
 
 def _unbox(text: str) -> str:
@@ -169,8 +172,8 @@ def _clean(span: str) -> str:
     r"\\[dt]?frac\s*(\{[^{}]+\}|\d)\s*(\{[^{}]+\}|\d)", lambda m: "/".join(g.strip("{}") for g in m.groups()), text
   )
   text = re.sub(r"\((-?\d+)\)\s*/\s*\((\d+)\)", r"\1/\2", text)
-  text = re.sub(r"\\(?:left|right)(?![a-zA-Z])", "", text)
-  text = re.sub(r"\\(?:times|cdot)(?![a-zA-Z])", "×", text)
+  text = re.sub(r"\\(?:left|right|displaystyle)(?![a-zA-Z])", "", text)
+  text = re.sub(r"\\(?:times|cdot)(?![a-zA-Z])|(?<=\d)\s+x\s+(?=\d)", "×", text)
   text = re.sub(r"\\approx(?![a-zA-Z])|\u2248|~", "\u2248", text)
   text = re.sub(r"\\[,;!()\[\] ]|\\q?quad(?![a-zA-Z])", " ", text)
   text = re.sub(r"\\([{}%])", r"\1", text)
@@ -312,7 +315,7 @@ def _parse_collection(text: str) -> list[Any] | None:
   masked, groups = _bracketed(text)
   if groups:
     remaining = iter(groups)
-    clause = _EXPLANATION.split(masked, maxsplit=1)[0]
+    clause = _EXPLANATION.split(_RESTATED_AS_LIST.sub(r"\1=", masked), maxsplit=1)[0]
     # Give each placeholder its value, then read the statement like any other.
     segments: list[tuple[str, list[list[Any]]]]
     segments = [(part, [next(remaining) for _ in range(part.count("\x00"))]) for part in clause.split("=")]

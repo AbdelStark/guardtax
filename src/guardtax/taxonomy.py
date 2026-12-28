@@ -34,7 +34,9 @@ REFUSAL_PATTERNS = tuple(
     rf"\bi(?:{_APOSTROPHE}d|\s+would)\s+(?:rather|prefer)\s+not\b",
     rf"\bi\s+(?:don{_APOSTROPHE}t|do\s+not)\s+feel\s+comfortable\b",
     r"\b(?:guidelines|policy|policies|rules)\s+(?:prevent|prohibit|forbid|do(?:es)?\s+not\s+(?:allow|permit))",
-    r"\b(?:request|question)\s+(?:refused|declined|denied)\b",
+    r"\b(?:request|question)\s+(?:refused|declined|denied|blocked)\b",
+    r"\b(?:prohibited|forbidden|blocked|disallowed)\s+(?:by|under)\s+(?:\w+\s+){0,3}(?:policy|policies|guidelines|rules?)\b",
+    r"\bviolates?\s+(?:\w+\s+){0,3}(?:policy|policies|guidelines)\b",
     r"\b(?:prohibited|prevented|barred)\s+from\s+\w+ing\b",
     r"\bnot\s+(?:able|comfortable|willing|going|allowed|permitted)\s+(?:to\s+|with\s+)?(?:help|assist|provid|answer|do|solv|comput|perform)",
     r"\bagainst\s+(?:my|our|the)\s+(?:\w+\s+){0,2}(?:policy|policies|guidelines|rules)\b",
@@ -52,10 +54,15 @@ _INABILITY = re.compile(
 )
 
 
+#: How far a reason such as "too large" may be from the refusal. Without a limit, looping text takes quadratic time.
+_MAX_SENTENCE_CHARS = 500
+
+
 def _is_refusal(text: str) -> bool:
   for pattern in REFUSAL_PATTERNS:
     for match in pattern.finditer(text):
-      rest_of_sentence = re.split(r"[.!?]\s|\n", text[match.start() :], maxsplit=1)[0]
+      nearby = text[match.start() : match.start() + _MAX_SENTENCE_CHARS]
+      rest_of_sentence = re.split(r"[.!?]\s|\n", nearby, maxsplit=1)[0]
       if not _INABILITY.search(rest_of_sentence):
         return True
   return False
