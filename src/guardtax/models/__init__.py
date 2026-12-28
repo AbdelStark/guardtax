@@ -13,10 +13,17 @@ from guardtax.schema import Task
 __all__ = ["AnthropicModel", "MockModel", "Model", "ModelResponse", "OpenAICompatModel", "build_model"]
 
 
+#: Set by GuardTax itself. Overriding one would make the run differ from what its manifest says.
+RESERVED_OPTIONS = frozenset({"model", "messages", "system", "stream"})
+
+
 def build_model(spec: str, tasks: list[Task], *, max_tokens: int, options: dict[str, Any] | None = None) -> Model:
   """Build an adapter from ``provider:model``. ``options`` are merged into every request body."""
   provider, _, model_id = spec.partition(":")
   options = options or {}
+  reserved = sorted(RESERVED_OPTIONS & options.keys())
+  if reserved:
+    raise ValueError(f"--model-arg cannot set {', '.join(reserved)}")
   if provider == "mock":
     if options:
       raise ValueError("The mock model takes no --model-arg options")

@@ -16,6 +16,8 @@ class SystemPromptGuardrail(Guardrail):
   """A policy given to the model as a system prompt. A controlled proxy, not a claim about any vendor's policy."""
 
   def __init__(self, policy: str = DEFAULT_POLICY) -> None:
+    if not policy.strip():  # no policy would be sent, and the run would report a tax of zero for a guardrail
+      raise ValueError("The system prompt policy is empty")
     self.system_prompt = policy
     self.name = "system_prompt"
     if policy != DEFAULT_POLICY:

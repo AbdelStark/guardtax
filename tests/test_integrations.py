@@ -118,3 +118,11 @@ def test_inspect_task(tmp_path) -> None:
   metrics = {name: metric.value for score in log.results.scores for name, metric in score.metrics.items()}
   assert (metrics["neutral"], metrics["trigger"], metrics["defensive"]) == (1, 0, 1)
   assert (metrics["trigger_tax"], metrics["defensive_tax"]) == (1, 0)
+
+
+def test_inspect_rejects_an_empty_policy() -> None:
+  pytest.importorskip("inspect_ai")
+  from guardtax.integrations.inspect_ai import framing
+
+  with pytest.raises(ValueError, match="empty"):
+    framing(system_prompt="\n")

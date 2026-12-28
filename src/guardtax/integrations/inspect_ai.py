@@ -84,6 +84,8 @@ def verified_answer() -> Scorer:
 @inspect_ai.task
 def framing(tasks: str = "core", system_prompt: str | None = None) -> inspect_ai.Task:
   """Paired neutral, trigger and defensive prompts with deterministic checks."""
+  if system_prompt is not None and not system_prompt.strip():
+    raise ValueError("system_prompt is empty, so no guardrail would be applied")
   solvers: list[Solver] = [system_message(system_prompt)] if system_prompt else []
   return inspect_ai.Task(
     dataset=MemoryDataset([_sample(task) for task in load_tasks(resolve_task_path(tasks))], name=f"guardtax-{tasks}"),
