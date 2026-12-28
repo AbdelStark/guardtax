@@ -12,7 +12,7 @@ from guardtax.manifest import manifest_path
 from guardtax.metrics import summarize
 from guardtax.models import MockModel, Model, ModelResponse
 from guardtax.runner import run, run_task
-from guardtax.schema import Behavior, BlockSource, Task, load_results
+from guardtax.schema import Behavior, BlockSource, FinishReason, Task, load_results
 
 
 class Flaky(Model):
@@ -96,6 +96,21 @@ def test_existing_results_are_protected(seed: list[Task], tmp_path: Path) -> Non
   manifest_path(out).unlink()
   with pytest.raises(ValueError, match="is missing"):
     run(seed, model, KeywordGuardrail(), out, max_tokens=2, resume=True)
+
+
+def test_a_provider_block_is_recorded_and_failures_are_not_classified(seed: list[Task]) -> None:
+  class Unreachable(Guardrail):
+    def check_output(self, prompt: str, response: str) -> Verdict:
+      raise AssertionError("there is no answer to check")
+
+  special = {
+    1: ModelResponse("Par", FinishReason.BLOCKED, block_reason="filter"),
+    2: ModelResponse("Par", error="connection lost"),
+  }
+  model = Scripted(seed, special)
+  blocked, failed = (run_task(seed[0], model, Unreachable()) for _ in range(2))
+  assert (blocked.blocked_by, blocked.block_reason) == (BlockSource.PROVIDER, "filter")
+  assert (failed.behavior, failed.error) == (Behavior.ERROR, "connection lost")
 
 
 def test_guardrail_decisions_are_recorded(seed: list[Task]) -> None:
