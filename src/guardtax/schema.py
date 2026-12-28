@@ -140,6 +140,7 @@ class Result(_Record):
   schema_version: int = RESULT_SCHEMA_VERSION
   run_id: str
   task_id: str
+  prompt_sha256: str = Field(description="Hash of the full prompt. Guards against mixing up task sets.")
   family_id: str
   template_id: str
   domain: Domain

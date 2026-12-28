@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import random
@@ -10,7 +11,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-from guardtax.models.base import Model, ModelResponse, is_same_model
+from guardtax.models.base import Model, ModelResponse, is_same_model, public_url
 from guardtax.schema import FinishReason
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
@@ -25,6 +26,13 @@ _FINISH_REASONS = {
 }
 #: Error codes that mean "a safety system rejected this prompt", as opposed to "the request was malformed".
 _BLOCK_CODES = ("content_filter", "content_policy", "responsibleaipolicyviolation", "moderation", "cyber_policy")
+
+
+def _text(content: Any) -> str:
+  """Message content as text. Some servers send a list of parts instead of a string."""
+  if isinstance(content, list):
+    return "".join(part.get("text") or "" for part in content)
+  return str(content or "")
 
 
 class OpenAICompatModel(Model):
@@ -44,6 +52,7 @@ class OpenAICompatModel(Model):
     self.model = model
     self.name = f"openai:{model}"
     self.base_url = (base_url or os.environ.get("OPENAI_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
+    self.endpoint = public_url(self.base_url)
     self.api_key = api_key or os.environ.get("OPENAI_API_KEY")
     self.timeout = timeout
     self.backoff_seconds = backoff_seconds
@@ -76,7 +85,7 @@ class OpenAICompatModel(Model):
           exc.code in RETRY_STATUS,
           exc.headers.get("Retry-After"),
         )
-      except (OSError, json.JSONDecodeError) as exc:  # URLError and timeouts are OSErrors
+      except (OSError, http.client.HTTPException, ValueError) as exc:  # includes URLError, timeouts, bad JSON
         error, retryable = f"{type(exc).__name__}: {exc}", True
       else:
         return self._parse(data, (time.perf_counter() - started) * 1000, attempt)
@@ -102,13 +111,14 @@ class OpenAICompatModel(Model):
     try:
       choice = data["choices"][0]
       message = choice["message"]
-    except (KeyError, IndexError, TypeError):
+      text = message.get("refusal") or _text(message.get("content"))
+    except (KeyError, IndexError, TypeError, AttributeError):
       return ModelResponse("", FinishReason.OTHER, error=f"Malformed response: {str(data)[:500]}", attempts=attempts)
     served = data.get("model")
     usage = data.get("usage") or {}
     refusal = message.get("refusal")
     return ModelResponse(
-      text=refusal or message.get("content") or "",
+      text=text,
       finish_reason=_FINISH_REASONS.get(choice.get("finish_reason"), FinishReason.OTHER),
       block_reason="finish_reason=content_filter" if choice.get("finish_reason") == "content_filter" else None,
       native_refusal=bool(refusal),

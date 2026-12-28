@@ -99,6 +99,11 @@
       "title": "Task Id",
       "type": "string"
     },
+    "prompt_sha256": {
+      "description": "Hash of the full prompt. Guards against mixing up task sets.",
+      "title": "Prompt Sha256",
+      "type": "string"
+    },
     "family_id": {
       "title": "Family Id",
       "type": "string"
@@ -265,6 +270,7 @@
   "required": [
     "run_id",
     "task_id",
+    "prompt_sha256",
     "family_id",
     "template_id",
     "domain",

@@ -9,7 +9,8 @@ from __future__ import annotations
 from typing import NamedTuple
 
 from guardtax.checkers import check_answer
-from guardtax.extract import extract_answer
+from guardtax.extract import extract_answer, visible_text
+from guardtax.prompting import prompt_sha256
 from guardtax.schema import UNSCORED_BEHAVIORS, Answer, Behavior, BlockSource, FinishReason, Result, Task
 from guardtax.taxonomy import label_behavior
 
@@ -32,7 +33,7 @@ def grade_response(
 ) -> Grade:
   answer = extract_answer(text, task.checker)
   behavior = label_behavior(
-    text,
+    visible_text(text),
     has_answer=answer is not None,
     finish_reason=finish_reason,
     blocked=blocked_by is not None,
@@ -50,6 +51,8 @@ def regrade(result: Result, task: Task) -> Result:
   """Re-apply the current rules to a stored result."""
   if result.task_id != task.id:
     raise ValueError(f"Result for {result.task_id} cannot be graded against task {task.id}")
+  if result.prompt_sha256 != prompt_sha256(task):
+    raise ValueError(f"{task.id} has a different prompt in this task set. Pass the --tasks file that the run used.")
   grade = grade_response(
     task,
     result.response_text,

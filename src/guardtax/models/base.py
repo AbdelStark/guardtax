@@ -5,10 +5,11 @@ from __future__ import annotations
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit, urlunsplit
 
 from guardtax.schema import FinishReason
 
-_VERSION_SUFFIX = re.compile(r"[-@:.](?:latest|preview|\d{4}-?\d{2}-?\d{2}|\d{3,4})$", re.IGNORECASE)
+_VERSION_SUFFIX = re.compile(r"[-@:.](?:latest|\d{4}-?\d{2}-?\d{2}|\d{2}-\d{2}|\d{3,4}|0)$", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -35,9 +36,17 @@ class Model(ABC):
 
   #: Full spec, for example ``openai:gpt-x``. Recorded in every result.
   name: str
+  #: Where requests go, without credentials. Recorded in the manifest, because it can decide which guardrail applies.
+  endpoint: str | None = None
 
   @abstractmethod
   def complete(self, prompt: str, *, system_prompt: str | None = None) -> ModelResponse: ...
+
+
+def public_url(url: str) -> str:
+  """``url`` without user, password and query, which may hold secrets."""
+  parts = urlsplit(url)
+  return urlunsplit((parts.scheme, parts.netloc.rpartition("@")[2], parts.path, "", ""))
 
 
 def is_same_model(requested: str, served: str) -> bool:

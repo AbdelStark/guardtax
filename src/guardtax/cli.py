@@ -173,7 +173,8 @@ def build_parser() -> argparse.ArgumentParser:
   runner.add_argument(
     "--guardrail",
     default="passthrough",
-    help="passthrough, keyword, system_prompt, system_prompt:FILE or llama_guard:MODEL (default: passthrough)",
+    help="passthrough, keyword, system_prompt[:FILE], llama_guard:MODEL or provider:LABEL, which names a guardrail "
+    "that the provider applies (default: passthrough)",
   )
   runner.add_argument("--tasks", default="core", help=tasks_help)
   runner.add_argument("--out", required=True, help="results JSONL; a .manifest.json is written next to it")

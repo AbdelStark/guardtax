@@ -105,17 +105,20 @@ def test_transient_failures_are_retried(server: Server, model: OpenAICompatModel
   server.reply({}, status=429, **{"Retry-After": "0"})
   server.reply({}, status=503)
   server.reply(b"not json")
+  server.reply(b"{", **{"Content-Length": "99"})  # connection closed in the middle of the body
   server.reply(chat())
   response = model.complete("Hi")
-  assert (response.error, response.attempts) == (None, 4)
+  assert (response.error, response.attempts) == (None, 5)
 
 
 def test_permanent_failures_are_reported(server: Server, model: OpenAICompatModel) -> None:
   server.reply({"error": "bad field"}, status=400)
   server.reply({"choices": []})
+  server.reply({"choices": [{"message": None}]})
   for _ in range(5):
     server.reply({}, status=500)
   assert "HTTP 400" in (model.complete("1").error or "")
+  assert "Malformed" in (model.complete("2").error or "")
   assert "Malformed" in (model.complete("2").error or "")
   exhausted = model.complete("3")
   assert (exhausted.attempts, "HTTP 500" in (exhausted.error or "")) == (5, True)
@@ -131,6 +134,8 @@ def test_permanent_failures_are_reported(server: Server, model: OpenAICompatMode
     ("gpt-x", "gpt-x-mini", False),
     ("gpt-x-pro", "gpt-x", False),
     ("claude-opus-9", "claude-sonnet-9", False),
+    ("claude-opus-9-0", "claude-opus-9-20260101", True),
+    ("o9", "o9-preview", False),
   ],
 )
 def test_same_model(requested: str, served: str, same: bool) -> None:
@@ -153,6 +158,19 @@ def test_llama_guard(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
   assert "unexpected reply" in (guard.check_input("Hi").error or "")
   assert "guard model failed" in (guard.check_input("Hi").error or "")
   assert all("secret" not in headers["Authorization"] for _, headers in server.requests)
+
+
+def test_content_parts_are_joined(server: Server, model: OpenAICompatModel) -> None:
+  server.reply(chat([{"type": "text", "text": "Answer: "}, {"type": "text", "text": "5"}]))  # type: ignore[arg-type]
+  assert model.complete("Hi").text == "Answer: 5"
+
+
+def test_endpoints_are_recorded_without_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+  model = OpenAICompatModel("m", max_tokens=1, base_url="https://user:pass@host:8000/v1?key=secret")
+  assert model.endpoint == "https://host:8000/v1"
+  monkeypatch.setenv("GUARD_BASE_URL", "http://guard/v1")
+  assert build_guardrail("llama_guard:g").endpoint == "http://guard/v1"
+  assert build_guardrail("provider:strict").name == "provider:strict"
 
 
 def test_specs(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:

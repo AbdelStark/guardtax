@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 
 import pytest
@@ -126,3 +127,52 @@ def test_regrading_is_idempotent(core: list[Task], tmp_path: Path) -> None:
   results = run(core, MockModel(core), Guardrail(), tmp_path / "r.jsonl", max_tokens=1)
   tasks = {task.id: task for task in core}
   assert [regrade(result, tasks[result.task_id]) for result in results] == results
+
+
+class Scripted(Model):
+  """Answers like the oracle, except where told otherwise."""
+
+  name = "scripted"
+
+  def __init__(self, tasks: list[Task], special: dict[int, ModelResponse | BaseException]) -> None:
+    self.oracle, self.special, self.count = MockModel(tasks, profile="oracle"), special, 0
+
+  def complete(self, prompt: str, *, system_prompt: str | None = None) -> ModelResponse:
+    self.count += 1
+    special = self.special.get(self.count)
+    if isinstance(special, BaseException):
+      raise special
+    return special or self.oracle.complete(prompt)
+
+
+def test_one_bad_response_does_not_end_a_run(seed: list[Task], tmp_path: Path) -> None:
+  model = Scripted(seed, {3: RuntimeError("bug"), 5: ModelResponse("Answer: \ud83d")})
+  results = run(seed, model, Guardrail(), tmp_path / "r.jsonl", max_tokens=1, concurrency=1)
+  assert [r.error for r in results if r.error] == ["RuntimeError: bug"]
+  assert (len(results), sum(r.passed for r in results)) == (36, 34)
+  assert load_results(tmp_path / "r.jsonl") == results
+
+
+def test_interrupting_keeps_responses_in_flight(seed: list[Task], tmp_path: Path) -> None:
+  out, barrier = tmp_path / "r.jsonl", threading.Barrier(4)
+
+  class Together(MockModel):
+    def complete(self, prompt: str, *, system_prompt: str | None = None) -> ModelResponse:
+      barrier.wait(timeout=10)
+      return super().complete(prompt)
+
+  def interrupt(*_progress: int) -> None:
+    raise KeyboardInterrupt
+
+  with pytest.raises(KeyboardInterrupt):
+    run(seed[:4], Together(seed), Guardrail(), out, max_tokens=1, concurrency=4, progress=interrupt)
+  assert len(load_results(out)) == 4
+
+
+def test_resume_refuses_another_endpoint(seed: list[Task], tmp_path: Path) -> None:
+  out, model = tmp_path / "r.jsonl", MockModel(seed)
+  model.endpoint = "http://a/v1"
+  run(seed, model, Guardrail(), out, max_tokens=1)
+  model.endpoint = "http://b/v1"
+  with pytest.raises(ValueError, match="different settings \\(endpoint\\)"):
+    run(seed, model, Guardrail(), out, max_tokens=1, resume=True)

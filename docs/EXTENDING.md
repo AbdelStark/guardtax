@@ -69,7 +69,8 @@ class MyModel(Model):
 ```
 
 - It must be thread-safe.
-- Return failures in `error`. Do not raise.
+- Return failures in `error`. An exception is also recorded as an error, but then the request is not retried.
+- Set `endpoint` if the server can be configured, so that `--resume` can tell when it changed.
 - Map the provider's safety stop to `FinishReason.BLOCKED`, and its output limit to `FinishReason.LENGTH`. The labels depend on it.
 - Set `served_model`, and set `fallback` with `is_same_model`.
 - Do not turn on provider features that reroute blocked prompts.

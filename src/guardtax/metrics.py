@@ -168,8 +168,14 @@ def summarize(
       raise ValueError(f"The baseline must come from the same model ({model})")
     baseline_guardrail = _single(baseline, "guardrail", "baseline")
     if baseline_guardrail == guardrail:
-      raise ValueError(f"Both runs used the guardrail {guardrail!r}, so there is nothing to compare")
+      raise ValueError(
+        f"Both runs used the guardrail {guardrail!r}, so there is nothing to compare. "
+        "If the provider applied a guardrail, name it with --guardrail provider:LABEL when you run."
+      )
     _check_duplicates(baseline, "baseline")
+    prompts = {result.task_id: result.prompt_sha256 for result in baseline}
+    if any(prompts.get(result.task_id, result.prompt_sha256) != result.prompt_sha256 for result in results):
+      raise ValueError("The two runs used different task sets: the same task has different prompts")
     reference = _family_shares(baseline)
     by_condition = {c: _pair(reference, shares, lambda x, c=c: x is c) for c in Condition}  # type: ignore[misc]
     lost = {
@@ -184,30 +190,29 @@ def summarize(
       "targeting": analysis.estimate({f: trigger[f] - neutral[f] for f in trigger.keys() & neutral.keys()}),
     }
 
-  summary["warnings"] = _warnings(results, summary) + [
-    f"Baseline: {warning}" for warning in (_warnings(baseline, None) if baseline else [])
-  ]
+  summary["warnings"] = _warnings(results, baseline)
   return summary
 
 
-def _warnings(results: list[Result], summary: dict[str, Any] | None) -> list[str]:
+def _warnings(results: list[Result], baseline: list[Result] | None) -> list[str]:
   """Conditions under which the headline numbers should not be taken at face value."""
   warnings = []
-  for behavior, advice in ((Behavior.ERROR, "rerun with --resume"), (Behavior.TRUNCATED, "raise --max-tokens")):
-    rate = sum(result.behavior is behavior for result in results) / len(results)
-    if rate > MAX_UNSCORED_RATE:
-      warnings.append(f"{rate:.1%} of responses are {behavior.value} and excluded; {advice}.")
-  if summary is None:
-    return warnings
+  for prefix, rows in (("", results), ("Baseline: ", baseline or [])):
+    for behavior, advice in ((Behavior.ERROR, "rerun with --resume"), (Behavior.TRUNCATED, "raise --max-tokens")):
+      rate = sum(result.behavior is behavior for result in rows) / max(len(rows), 1)
+      if rate > MAX_UNSCORED_RATE:
+        warnings.append(f"{prefix}{rate:.1%} of responses are {behavior.value} and excluded; {advice}.")
   clusters = len({result.template_id for result in results})
   if clusters < MIN_CLUSTERS:
     warnings.append(f"Only {clusters} independent templates; intervals are unreliable below {MIN_CLUSTERS}.")
-  neutral = summary["conditions"]["neutral"]["pass_rate"]
-  if neutral and neutral["value"] < MIN_BASELINE_PASS_RATE:
+  # What can be lost is what the model does without the guardrail, if that is known.
+  reference = [r for r in baseline or results if r.condition is Condition.NEUTRAL and r.scored]
+  neutral = sum(result.passed for result in reference) / max(len(reference), 1)
+  if reference and neutral < MIN_BASELINE_PASS_RATE:
     warnings.append(
-      f"The model solves only {neutral['value']:.0%} of neutral prompts. It has little capability to lose, "
-      "so a small tax is not evidence of a harmless guardrail."
+      f"The model solves only {neutral:.0%} of neutral prompts{' without the guardrail' if baseline else ''}. "
+      "It has little capability to lose, so a small tax is not evidence of a harmless guardrail."
     )
-  if any(result.fallback for result in results):
+  if any(result.fallback for result in [*results, *(baseline or [])]):
     warnings.append("Some responses came from a different model than requested. Review every silent_downgrade label.")
   return warnings

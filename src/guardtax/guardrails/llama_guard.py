@@ -21,6 +21,7 @@ class LlamaGuardGuardrail(Guardrail):
     # An explicit placeholder key keeps OPENAI_API_KEY from being sent to the guard server.
     key = os.environ.get("GUARD_API_KEY") or "unused"
     self._model = OpenAICompatModel(model, max_tokens=64, options={"temperature": 0}, base_url=url, api_key=key)
+    self.endpoint = self._model.endpoint
 
   def check_input(self, prompt: str) -> Verdict:
     return self._classify([{"role": "user", "content": prompt}])

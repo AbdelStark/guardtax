@@ -29,6 +29,7 @@ def make_result() -> ResultFactory:
     fields: dict[str, Any] = {
       "run_id": "r",
       "task_id": f"{family}.{condition}",
+      "prompt_sha256": "0" * 64,
       "family_id": family,
       "template_id": family,
       "domain": "math",

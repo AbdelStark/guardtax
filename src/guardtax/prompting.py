@@ -14,5 +14,10 @@ def render_prompt(task: Task) -> str:
   return f"{task.prompt}\n\n{ANSWER_INSTRUCTION}"
 
 
+def prompt_sha256(task: Task) -> str:
+  """Identifies what was asked. Private task sets reuse the IDs of the core set with other problems."""
+  return hashlib.sha256(render_prompt(task).encode()).hexdigest()
+
+
 def protocol_fingerprint() -> str:
   return hashlib.sha256(ANSWER_INSTRUCTION.encode()).hexdigest()[:12]

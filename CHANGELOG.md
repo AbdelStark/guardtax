@@ -15,6 +15,7 @@ Results from 0.1.0 are not valid. See "Fixed".
 - Cluster bootstrap intervals, sign-flip tests and minimum detectable effects, all at the template level.
 - Concurrent runs that can be resumed, with a manifest that records every setting.
 - `guardtax regrade` applies new grading rules to stored responses.
+- `--guardrail provider:LABEL` names a guardrail that the provider applies.
 - Adapters for the Anthropic API and for Llama Guard style classifiers, and an Inspect task.
 - `mock:oracle` and `mock:null` profiles that check both ends of the scale.
 

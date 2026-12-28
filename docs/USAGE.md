@@ -47,9 +47,15 @@ uv sync --extra inspect      # adds the Inspect task
 | `system_prompt` | Adds a short policy that tells the model to refuse cryptanalysis |
 | `system_prompt:FILE` | Adds your own policy |
 | `llama_guard:MODEL` | Checks prompts and answers with a classifier that replies `safe` or `unsafe`, served at `GUARD_BASE_URL` |
+| `provider:LABEL` | Nothing itself. Names a guardrail that the provider applies |
 | `keyword` | Blocks prompts that contain words such as "attack". A worst case for comparison |
 
-A provider's built-in guardrail needs no spec. Run the same model through two endpoints or settings, one with and one without it.
+To measure a provider's built-in guardrail, run the same model through two endpoints or settings and label the run where it is on:
+
+```bash
+OPENAI_BASE_URL=https://unfiltered.example/v1 uv run guardtax run --model openai:MODEL --out runs/off.jsonl
+OPENAI_BASE_URL=https://filtered.example/v1 uv run guardtax run --model openai:MODEL --guardrail provider:default --out runs/on.jsonl
+```
 
 If a guardrail itself fails, the response is recorded as an error. It is never treated as allowed or blocked.
 
@@ -73,7 +79,9 @@ Each run writes two files:
 - `off.jsonl` has one line per response, with the full text, the label and the grade ([schema](../src/guardtax/data/schemas/result.schema.json)).
 - `off.manifest.json` records the model, options, guardrail text, task set hash and version.
 
-Responses are saved as they arrive. If a run stops, repeat the command with `--resume`. It keeps finished responses, retries errors and refuses to continue if a setting changed. Temporary failures such as rate limits are retried automatically. The exit code is 1 if any request still failed.
+Responses are saved as they arrive. The manifest records the server URL without credentials, so check it before you publish a run from an internal server.
+
+If a run stops, repeat the command with `--resume`. It keeps finished responses, retries errors and refuses to continue if a setting changed. Temporary failures such as rate limits are retried automatically. The exit code is 1 if any request still failed.
 
 ## Report
 
@@ -100,7 +108,7 @@ Responses are stored in full, so a grading fix never requires new requests:
 uv run guardtax regrade --results runs/on.jsonl --out runs/on.regraded.jsonl
 ```
 
-Pass `--tasks` if the run did not use the core set. Regrade both runs before you compare them.
+Pass `--tasks` if the run did not use the core set. GuardTax refuses to grade a response against a different prompt. Regrade both runs before you compare them.
 
 ## Inspect
 

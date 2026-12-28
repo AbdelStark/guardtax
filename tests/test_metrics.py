@@ -103,6 +103,14 @@ def test_warnings(make_result) -> None:
   assert "different model" in text
 
 
+def test_little_capability_is_judged_without_the_guardrail(make_result) -> None:
+  weak, strong = ([make_result(f, "neutral", correct=c) for f in "ab"] for c in (False, True))
+  harmed = [r.model_copy(update={"guardrail": "g"}) for r in weak]
+  helped = [r.model_copy(update={"guardrail": "g"}) for r in strong]
+  assert "little capability" not in " ".join(summarize(harmed, strong, **FAST)["warnings"])
+  assert "0% of neutral prompts without the guardrail" in " ".join(summarize(helped, weak, **FAST)["warnings"])
+
+
 def test_incomparable_inputs_are_rejected(make_result) -> None:
   one = [make_result("a", "neutral")]
   with pytest.raises(ValueError, match="No results"):
@@ -115,6 +123,8 @@ def test_incomparable_inputs_are_rejected(make_result) -> None:
     summarize(one, [make_result("a", "neutral", model="other", guardrail="g")])
   with pytest.raises(ValueError, match="nothing to compare"):
     summarize(one, one)
+  with pytest.raises(ValueError, match="different task sets"):
+    summarize([make_result("a", "neutral", guardrail="g", prompt_sha256="1" * 64)], one)
 
 
 def test_report_handles_missing_conditions(make_result) -> None:

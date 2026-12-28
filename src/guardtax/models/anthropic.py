@@ -5,13 +5,14 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from guardtax.models.base import Model, ModelResponse, is_same_model
+from guardtax.models.base import Model, ModelResponse, is_same_model, public_url
 from guardtax.schema import FinishReason
 
 _FINISH_REASONS = {
   "end_turn": FinishReason.STOP,
   "stop_sequence": FinishReason.STOP,
   "max_tokens": FinishReason.LENGTH,
+  "model_context_window_exceeded": FinishReason.LENGTH,
   "refusal": FinishReason.BLOCKED,
 }
 
@@ -33,6 +34,7 @@ class AnthropicModel(Model):
     self.model = model
     self.name = f"anthropic:{model}"
     self.client = client
+    self.endpoint = public_url(str(getattr(client, "base_url", ""))) or None
     self.request = {"model": model, "max_tokens": max_tokens, **(options or {})}
 
   def complete(self, prompt: str, *, system_prompt: str | None = None) -> ModelResponse:

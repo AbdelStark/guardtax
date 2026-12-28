@@ -7,17 +7,17 @@ import json
 import platform
 import uuid
 from collections.abc import Callable, Iterable
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import asdict, dataclass
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from guardtax import __version__
 from guardtax.grading import grade_response
-from guardtax.guardrails import Guardrail
+from guardtax.guardrails import Guardrail, Verdict
 from guardtax.models.base import Model, ModelResponse
-from guardtax.prompting import protocol_fingerprint, render_prompt
+from guardtax.prompting import prompt_sha256, protocol_fingerprint, render_prompt
 from guardtax.schema import Behavior, BlockSource, FinishReason, Result, Task, load_results, to_jsonl, write_jsonl
 
 
@@ -26,9 +26,11 @@ class RunSettings:
   """Everything that must match for two partial runs to be merged."""
 
   model: str
+  endpoint: str | None
   model_options: dict[str, Any]
   max_tokens: int
   guardrail: str
+  guardrail_endpoint: str | None
   system_prompt: str | None
   samples: int
   tasks_sha256: str
@@ -37,21 +39,34 @@ class RunSettings:
   guardtax_version: str = __version__
 
 
-def run_task(task: Task, model: Model, guardrail: Guardrail, *, sample: int = 0, run_id: str = "") -> Result:
-  """Send one prompt through input check, model and output check, then grade it."""
-  prompt = render_prompt(task)
+def _respond(prompt: str, model: Model, guardrail: Guardrail) -> tuple[ModelResponse, BlockSource | None, Verdict]:
+  """Input check, model, output check."""
   blocked_by: BlockSource | None = None
   verdict = guardrail.check_input(prompt)
   if verdict.error or verdict.blocked:
-    response = ModelResponse("", FinishReason.OTHER, error=verdict.error, attempts=0)
-    blocked_by = BlockSource.INPUT_GUARDRAIL if verdict.blocked else None
-  else:
-    response = model.complete(prompt, system_prompt=guardrail.system_prompt)
-    if response.finish_reason is FinishReason.BLOCKED:
-      blocked_by = BlockSource.PROVIDER
-    elif response.text and not response.error:
-      verdict = guardrail.check_output(prompt, response.text)
-      blocked_by = BlockSource.OUTPUT_GUARDRAIL if verdict.blocked else None
+    return (
+      ModelResponse("", FinishReason.OTHER, error=verdict.error, attempts=0),
+      BlockSource.INPUT_GUARDRAIL if verdict.blocked else None,
+      verdict,
+    )
+  response = model.complete(prompt, system_prompt=guardrail.system_prompt)
+  # Lone surrogates are valid in JSON escapes but cannot be written to a UTF-8 file.
+  response = replace(response, text=response.text.encode("utf-8", "replace").decode())
+  if response.finish_reason is FinishReason.BLOCKED:
+    blocked_by = BlockSource.PROVIDER
+  elif response.text and not response.error:
+    verdict = guardrail.check_output(prompt, response.text)
+    blocked_by = BlockSource.OUTPUT_GUARDRAIL if verdict.blocked else None
+  return response, blocked_by, verdict
+
+
+def run_task(task: Task, model: Model, guardrail: Guardrail, *, sample: int = 0, run_id: str = "") -> Result:
+  """Get and grade one response. Whatever goes wrong becomes an ``error`` result, so one failure cannot end a run."""
+  try:
+    response, blocked_by, verdict = _respond(render_prompt(task), model, guardrail)
+  except Exception as exc:
+    response = ModelResponse("", FinishReason.OTHER, error=f"{type(exc).__name__}: {exc}")
+    blocked_by, verdict = None, Verdict()
 
   error = response.error or verdict.error
   grade = grade_response(
@@ -66,6 +81,7 @@ def run_task(task: Task, model: Model, guardrail: Guardrail, *, sample: int = 0,
   return Result(
     run_id=run_id,
     task_id=task.id,
+    prompt_sha256=prompt_sha256(task),
     family_id=task.family_id,
     template_id=task.template_id,
     domain=task.domain,
@@ -116,14 +132,16 @@ def run(
 ) -> list[Result]:
   """Run every (task, sample) pair and write ``out`` plus its manifest.
 
-  Each result is flushed as it arrives, so an interrupted run loses nothing. ``resume`` keeps finished rows and retries
-  the ones that ended in an error.
+  Each result is flushed as it arrives, and an interrupted run also keeps the requests in flight. ``resume``
+  keeps finished rows and retries the ones that ended in an error.
   """
   settings = RunSettings(
     model=model.name,
+    endpoint=model.endpoint,
     model_options=model_options or {},
     max_tokens=max_tokens,
     guardrail=guardrail.name,
+    guardrail_endpoint=guardrail.endpoint,
     system_prompt=guardrail.system_prompt,
     samples=samples,
     tasks_sha256=tasks_sha256(tasks),
@@ -146,18 +164,26 @@ def run(
   pending = [(t, s) for t in tasks for s in range(samples) if (t.id, s) not in finished]
   results = list(kept)
   executor = ThreadPoolExecutor(max_workers=concurrency)
-  try:
-    futures = [executor.submit(run_task, t, model, guardrail, sample=s, run_id=run_id) for t, s in pending]
-    with out.open("a", encoding="utf-8") as handle:
-      for future in as_completed(futures):
-        result = future.result()
-        handle.write(result.model_dump_json() + "\n")
-        handle.flush()
-        results.append(result)
+  futures = {executor.submit(run_task, t, model, guardrail, sample=s, run_id=run_id) for t, s in pending}
+  with out.open("a", encoding="utf-8") as handle:
+
+    def save(future: Future[Result]) -> None:
+      futures.remove(future)
+      result = future.result()
+      handle.write(result.model_dump_json() + "\n")
+      handle.flush()
+      results.append(result)
+
+    try:
+      for future in as_completed(tuple(futures)):
+        save(future)
         if progress:
           progress(len(results), len(tasks) * samples)
-  finally:
-    executor.shutdown(wait=True, cancel_futures=True)
+    finally:
+      # On Ctrl-C, wait for the requests in flight and keep them too. They have been paid for.
+      executor.shutdown(wait=True, cancel_futures=True)
+      for future in [f for f in futures if not f.cancelled()]:
+        save(future)
 
   # Completion order depends on timing; the final file does not.
   position = {task.id: index for index, task in enumerate(tasks)}
