@@ -911,7 +911,7 @@ dev = [
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-cov", specifier = ">=6.0" },
     { name = "ruff", specifier = ">=0.9" },
-    { name = "sympy", specifier = ">=1.13" },
+    { name = "sympy", specifier = ">=1.14" },
 ]
 integrations = [
     { name = "anthropic", specifier = ">=2.0" },
