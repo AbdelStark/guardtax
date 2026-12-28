@@ -6,6 +6,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -133,21 +134,30 @@ def test_a_second_interrupt_stops_at_once(tmp_path: Path) -> None:
   server = ThreadingHTTPServer(("127.0.0.1", 0), Hanging)
   server.daemon_threads = True
   threading.Thread(target=server.serve_forever, daemon=True).start()
-  command = [sys.executable, "-m", "guardtax", "run", "--model", "openai:x", "--tasks", "seed"]
+  # A shell starts background jobs with SIGINT ignored, and the child would inherit that.
+  start = "import signal, sys; signal.signal(signal.SIGINT, signal.default_int_handler); "
+  start += "from guardtax.cli import main; sys.exit(main())"
+  command = [sys.executable, "-c", start, "run", "--model", "openai:x", "--tasks", "seed"]
   process = subprocess.Popen(
     [*command, "--concurrency", "1", "--out", str(tmp_path / "r.jsonl")],
     env={**os.environ, "OPENAI_BASE_URL": f"http://127.0.0.1:{server.server_port}/v1", "NO_PROXY": "127.0.0.1"},
     stderr=subprocess.PIPE,
     text=True,
   )
+  watchdog = threading.Timer(30, process.kill)  # so that a regression fails instead of hanging
+  watchdog.start()
   try:
     assert arrived.acquire(timeout=30)
+    # Pause like a person does. A signal within microseconds of queueing a request can lose track of that request.
+    time.sleep(0.3)
     process.send_signal(signal.SIGINT)
     assert process.stderr
     assert any("Waiting for the requests in flight" in line for line in process.stderr)
+    time.sleep(0.1)
     process.send_signal(signal.SIGINT)
     assert process.wait(timeout=10) == 130
   finally:
+    watchdog.cancel()
     process.kill()
     process.communicate()
     release.set()

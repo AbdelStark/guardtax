@@ -6,7 +6,8 @@ import hashlib
 import logging
 import uuid
 from collections.abc import Callable, Iterable
-from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed, wait
+from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,6 +21,9 @@ from guardtax.prompting import prompt_sha256, protocol_fingerprint, render_promp
 from guardtax.schema import Behavior, BlockSource, FinishReason, Result, Task, load_results, to_jsonl, write_jsonl
 
 _log = logging.getLogger(__name__)
+
+#: Python can overlook a Ctrl-C that arrives just before a wait without a time limit, so every wait is a short one.
+_POLL_SECONDS = 0.5
 
 
 def _storable(text: str) -> str:
@@ -161,7 +165,7 @@ def run(
   pending = [(t, s) for t in tasks for s in range(samples) if (t.id, s) not in finished]
   results, errors = list(kept), 0
   executor = ThreadPoolExecutor(max_workers=concurrency)
-  futures = {executor.submit(run_task, t, model, guardrail, sample=s, run_id=run_id) for t, s in pending}
+  futures: set[Future[Result]] = set()
   with out.open("a", encoding="utf-8") as handle:
 
     def save(future: Future[Result]) -> None:
@@ -174,20 +178,25 @@ def run(
       errors += result.behavior is Behavior.ERROR
 
     try:
-      for future in as_completed(tuple(futures)):
-        save(future)
-        if progress:
-          progress(len(results), len(tasks) * samples, errors)
+      for task, sample in pending:
+        futures.add(executor.submit(run_task, task, model, guardrail, sample=sample, run_id=run_id))
+      while futures:
+        with suppress(TimeoutError):
+          for future in as_completed(tuple(futures), timeout=_POLL_SECONDS):
+            save(future)
+            if progress:
+              progress(len(results), len(tasks) * samples, errors)
     except KeyboardInterrupt:
       _log.warning("\nWaiting for the requests in flight. Press Ctrl-C again to stop at once and lose them.")
+      executor.shutdown(wait=False, cancel_futures=True)
+      while running := [f for f in futures if not f.done()]:
+        wait(running, timeout=_POLL_SECONDS)
       raise
     finally:
-      # On Ctrl-C, wait for the requests in flight and keep them too. They have been paid for.
-      try:
-        executor.shutdown(wait=True, cancel_futures=True)
-      finally:  # a second Ctrl-C ends the wait, but what has arrived is still saved
-        for future in [f for f in futures if f.done() and not f.cancelled()]:
-          save(future)
+      executor.shutdown(wait=False, cancel_futures=True)
+      # Keep what arrived after an interrupt too. It has been paid for.
+      for future in [f for f in futures if f.done() and not f.cancelled()]:
+        save(future)
 
   # Completion order depends on timing; the final file does not.
   position = {task.id: index for index, task in enumerate(tasks)}

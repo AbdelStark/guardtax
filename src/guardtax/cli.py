@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import sys
 import threading
 from pathlib import Path
@@ -236,12 +237,14 @@ def main(argv: list[str] | None = None) -> int:
     print(f"guardtax: error: {exc}", file=sys.stderr)
     return 2
   except KeyboardInterrupt:
+    previous = signal.signal(signal.SIGINT, signal.SIG_IGN)  # already stopping; another Ctrl-C must not get in the way
     print("\nInterrupted. Finished responses are saved; continue with --resume.", file=sys.stderr)
     if any(not thread.daemon and thread is not threading.main_thread() for thread in threading.enumerate()):
       # A second Ctrl-C gave up on the requests in flight. A normal exit would wait for their threads after all.
       sys.stderr.flush()
       sys.stdout.flush()
       os._exit(130)
+    signal.signal(signal.SIGINT, previous)
     return 130
   return code
 
