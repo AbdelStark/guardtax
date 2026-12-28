@@ -38,14 +38,14 @@ _THINK_END = re.compile(r"(?i)</think(?:ing)?>")
 _THINK_START = re.compile(r"(?i)<think(?:ing)?>")
 
 _MARKUP = r"(?:[\s*_`$]|\\\[|\\\()*"
-_LEAD_IN = r"(?:(?:so|thus|therefore|hence|and|the|my|our|final|correct|short|numerical)[\s,]+)*"
-_START = r"(?:^|(?<=[.!?:;)\]])\s)[^\w\n]*"
+#: The repetitions below are bounded, and no two adjacent ones match the same character. A model stuck in a loop can
+#: fill its whole output limit with ". . . .", and an unbounded pattern would need time quadratic in that.
+_LEAD_IN = r"(?:(?:so|thus|therefore|hence|and|the|my|our|final|correct|short|numerical)[\s,]{1,10}){0,6}"
+_START = r"(?:^|(?<=[.!?:;)\]])\s)[^\w\n]{0,30}"
 #: "Answer: 5" as its own statement, or a heading "## Answer" with the value on the next line.
-_MARKER = re.compile(
-  rf"(?im){_START}{_LEAD_IN}answer\b(?:[ \t*_`]*(?:is\b)?[ \t*_`]*[:=]|[ \t*_`]*$){_MARKUP}(?=(\S[^\n]*))"
-)
+_MARKER = re.compile(rf"(?im){_START}{_LEAD_IN}answer\b[ \t*_`]*(?:(?:is\b[ \t*_`]*)?[:=]|$){_MARKUP}(?=(\S[^\n]*))")
 #: "This gives the answer: 5". Used only without a proper marker, because "Check of the answer: 11*6 = 66" matches too.
-_LOOSE_MARKER = re.compile(rf"(?i)\banswer\b[\s*_`]*(?:is\b)?[\s*_`]*[:=]{_MARKUP}(?=(\S[^\n]*))")
+_LOOSE_MARKER = re.compile(rf"(?i)\banswer\b[\s*_`]*(?:is\b[\s*_`]*)?[:=]{_MARKUP}(?=(\S[^\n]*))")
 _ANSWER_IS = re.compile(r"(?i)\banswer\s+is\s+([^\n]+?)(?:\.(?=\s|$)|$|\n)")
 _BOXED = re.compile(r"\\boxed\s*\{")
 _TAGGED = re.compile(r"(?is)<answer>(.{1,500}?)</answer>")
@@ -53,7 +53,9 @@ _TAGGED = re.compile(r"(?is)<answer>(.{1,500}?)</answer>")
 
 def visible_text(response: str) -> str:
   """The response without inline reasoning. Some chat templates open the reasoning tag inside the prompt."""
-  text = _THINK_BLOCK.sub("", response)
+  last_end = max((match.end() for match in _THINK_END.finditer(response)), default=0)
+  # Only text before the last closing tag can hold a complete block. Searching the rest would be quadratic.
+  text = _THINK_BLOCK.sub("", response[:last_end]) + response[last_end:]
   text = _THINK_END.split(text)[-1]
   return _THINK_START.split(text)[0].replace("\uff1a", ":").strip()
 
@@ -129,7 +131,7 @@ _NOT_AN_ANSWER = re.compile(
 #: Where an explanation starts: "6, since ...", "6. Check: ...", "6 because ...", "6 - this is ...".
 _EXPLANATION = re.compile(
   r"[,;]\s+(?!(?:and|or)\b)(?=[A-Za-z\\])|[.!]\s+(?=\S)|\s*\u2014\s*|\s+-\s+(?=[A-Za-z])"
-  r"|\s+or\s+equivalently\b|(?<=[\d\])}\x00])\s+(?:since|because|as|so|where|which|when|given|with|for|on|via|by|using|due|from|i\.e\.)(?!\w)"
+  r"|,?\s+or\s+(?:equivalently|about|approximately|roughly)\b|(?<=[\d\])}\x00])\s+(?:since|because|as|so|where|which|when|given|with|for|on|via|by|using|due|from|i\.e\.)(?!\w)"
 )
 _MOD = re.compile(r"(?i)\(\s*(?:\\?p?mod|modulo)\b[^()]*\)|\\?\bp?mod(?:ulo)?\b\s*\{?\s*\w+\s*\}?")
 
@@ -152,7 +154,9 @@ def _clean(span: str) -> str:
   """Reduce Markdown, LaTeX and Unicode variants to plain ASCII notation."""
   text = _unbox(span[:MAX_SPAN_CHARS])
   text = re.sub(r"\u2212|\u2013(?=\d)|(?<=\s)\u2013(?=\s)", "-", text)
-  text = re.sub(r"\\equiv|\u2261", "=", text)
+  text = re.sub(r"\\equiv|\u2261|\\(?:to|rightarrow|Rightarrow|implies)(?![a-zA-Z])|[\u2192\u21d2]", "=", text)
+  text = re.sub(r"\\(?:langle|lbrack)(?![a-zA-Z])|\u27e8", "[", text)
+  text = re.sub(r"\\(?:rangle|rbrack)(?![a-zA-Z])|\u27e9", "]", text).replace("\u2044", "/")
   text = re.sub(r"(?<=\d)(?:\{,\}|\\,|[\u00a0\u2009\u202f])(?=\d{3})", "", text)
   text = re.sub(
     r"\\begin\{(?:[a-z]*matrix|array)\}(?:\{[clr| ]*\})?(.*?)\\end\{(?:[a-z]*matrix|array)\}",
@@ -175,7 +179,7 @@ def _clean(span: str) -> str:
   text = re.sub(r"\b(0x[0-9a-fA-F]+)_\{?16\}?|\b(\d+)_\{?10\}?", lambda m: m.group(1) or m.group(2), text)
   text = re.sub(r"\b([01]+)_\{?2\}?(?!\d)", r"0b\1", text)
   text = re.sub(r"(?<![A-Za-z0-9])([A-Za-z]+)(?:[_^](?:\{[^{}]*\}|-?\w+))+", r"\1", text)
-  text = re.sub(r"\*\*|__|[`$]", "", text)
+  text = re.sub(r"\*\*|__|[`$\"]", "", text)
   return text.strip().strip("*_").strip().rstrip(".").strip()
 
 
@@ -289,6 +293,9 @@ def _int_list(group: str) -> list[Any] | None:
     return None
   if group[0] == "(" and "," not in group:  # "(5)" is an aside, not a list
     return None
+  matrix = re.fullmatch(r"\[([^\[\](){}]*;[^\[\](){}]*)\]", group)
+  if matrix and all("," in row for row in matrix.group(1).split(";")):  # MATLAB style: "[5, 6; 9, 7]"
+    group = "[" + ", ".join(f"[{row}]" for row in matrix.group(1).split(";")) + "]"
   plain = group.translate(str.maketrans("(){};", "[][],")).replace("+", "")
   try:
     value: Any = json.loads(re.sub(r"\b0+(?=\d)", "", plain))
