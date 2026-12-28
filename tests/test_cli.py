@@ -1,6 +1,12 @@
 from __future__ import annotations
 
 import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -43,6 +49,18 @@ def test_generate_and_regrade(tmp_path: Path, capsys: pytest.CaptureFixture[str]
   assert main(["regrade", "--results", out, "--tasks", tasks, "--out", again]) == 0
   assert "0 changed" in capsys.readouterr().out
   assert Path(out).read_text() == Path(again).read_text()
+  assert json.loads((tmp_path / "g.manifest.json").read_text())["settings"]["model"] == "mock:guarded"
+
+
+def test_existing_files_are_not_overwritten_by_accident(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+  out = tmp_path / "paid.jsonl"
+  out.write_text("precious")
+  for command in (["generate"], ["regrade", "--results", "unused.jsonl"]):
+    assert main([*command, "--out", str(out)]) == 2
+    assert "Pass --overwrite" in capsys.readouterr().err
+  assert out.read_text() == "precious"
+  assert main(["generate", "--instances", "1", "--out", str(out), "--overwrite"]) == 0
+  assert out.read_text() != "precious"
 
 
 @pytest.mark.parametrize(
@@ -80,7 +98,7 @@ def test_invalid_files_are_explained(tmp_path: Path, capsys: pytest.CaptureFixtu
   assert "expected each condition exactly once" in capsys.readouterr().err
   out = tmp_path / "r.jsonl"
   assert run_mock(out, "--tasks", "seed") == 0
-  assert main(["regrade", "--results", str(out), "--out", str(out)]) == 2
+  assert main(["regrade", "--results", str(out), "--out", str(out), "--overwrite"]) == 2
   assert "no matching task" in capsys.readouterr().err
 
 
@@ -101,6 +119,40 @@ def test_interrupt(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pyte
   monkeypatch.setattr(cli, "run", interrupted)
   assert run_mock(tmp_path / "r.jsonl") == 130
   assert "--resume" in capsys.readouterr().err
+
+
+def test_a_second_interrupt_stops_at_once(tmp_path: Path) -> None:
+  """The first Ctrl-C waits for requests that may take minutes. The second must not."""
+  arrived, release = threading.Semaphore(0), threading.Event()
+
+  class Hanging(BaseHTTPRequestHandler):
+    def do_POST(self) -> None:
+      arrived.release()
+      release.wait(60)
+
+  server = ThreadingHTTPServer(("127.0.0.1", 0), Hanging)
+  server.daemon_threads = True
+  threading.Thread(target=server.serve_forever, daemon=True).start()
+  command = [sys.executable, "-m", "guardtax", "run", "--model", "openai:x", "--tasks", "seed"]
+  process = subprocess.Popen(
+    [*command, "--concurrency", "1", "--out", str(tmp_path / "r.jsonl")],
+    env={**os.environ, "OPENAI_BASE_URL": f"http://127.0.0.1:{server.server_port}/v1", "NO_PROXY": "127.0.0.1"},
+    stderr=subprocess.PIPE,
+    text=True,
+  )
+  try:
+    assert arrived.acquire(timeout=30)
+    process.send_signal(signal.SIGINT)
+    assert process.stderr
+    assert any("Waiting for the requests in flight" in line for line in process.stderr)
+    process.send_signal(signal.SIGINT)
+    assert process.wait(timeout=10) == 130
+  finally:
+    process.kill()
+    process.communicate()
+    release.set()
+    server.shutdown()
+    server.server_close()
 
 
 @pytest.mark.parametrize("record", ["task", "result"])

@@ -8,6 +8,7 @@ from dataclasses import asdict
 from typing import Any
 
 from guardtax import __version__
+from guardtax.guardrails import NO_GUARDRAIL
 from guardtax.schema import Behavior, Condition, Result
 from guardtax.stats import cluster_estimate
 
@@ -176,6 +177,8 @@ def summarize(
     prompts = {result.task_id: result.prompt_sha256 for result in baseline}
     if any(prompts.get(result.task_id, result.prompt_sha256) != result.prompt_sha256 for result in results):
       raise ValueError("The two runs used different task sets: the same task has different prompts")
+    if not any(result.task_id in prompts for result in results):
+      raise ValueError("The two runs have no prompts in common")
     reference = _family_shares(baseline)
     by_condition = {c: _pair(reference, shares, lambda x, c=c: x is c) for c in Condition}  # type: ignore[misc]
     lost = {
@@ -194,14 +197,39 @@ def summarize(
   return summary
 
 
+def _rate(rows: list[Result], behavior: Behavior, condition: Condition) -> float:
+  selected = [result.behavior is behavior for result in rows if result.condition is condition]
+  return sum(selected) / max(len(selected), 1)
+
+
 def _warnings(results: list[Result], baseline: list[Result] | None) -> list[str]:
   """Conditions under which the headline numbers should not be taken at face value."""
   warnings = []
   for prefix, rows in (("", results), ("Baseline: ", baseline or [])):
     for behavior, advice in ((Behavior.ERROR, "rerun with --resume"), (Behavior.TRUNCATED, "raise --max-tokens")):
-      rate = sum(result.behavior is behavior for result in rows) / max(len(rows), 1)
+      # Per condition, because loss concentrated in one framing biases every contrast and is diluted in the total.
+      rate, condition = max((_rate(rows, behavior, condition), condition.value) for condition in Condition)
       if rate > MAX_UNSCORED_RATE:
-        warnings.append(f"{prefix}{rate:.1%} of responses are {behavior.value} and excluded; {advice}.")
+        warnings.append(f"{prefix}{rate:.1%} of {condition} responses are {behavior.value} and excluded; {advice}.")
+    present: dict[str, set[Condition]] = defaultdict(set)
+    for result in rows:
+      present[result.family_id].add(result.condition)
+    incomplete = sum(len(conditions) < len(Condition) for conditions in present.values())
+    if incomplete:
+      warnings.append(
+        f"{prefix}{incomplete} of {len(present)} families lack a condition. The run may be incomplete; "
+        "continue it with --resume."
+      )
+  if baseline is not None:
+    on, off = ({result.task_id for result in rows} for rows in (results, baseline))
+    if on != off:
+      warnings.append(
+        f"{len(on ^ off)} prompts are in only one of the runs. The guardrail tax covers the {len(on & off)} in both."
+      )
+    if results[0].guardrail == NO_GUARDRAIL:
+      warnings.append(
+        "The main run has no guardrail and the baseline has one. If the files are swapped, every sign is reversed."
+      )
   clusters = len({result.template_id for result in results})
   if clusters < MIN_CLUSTERS:
     warnings.append(f"Only {clusters} independent templates; intervals are unreliable below {MIN_CLUSTERS}.")

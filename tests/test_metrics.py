@@ -4,7 +4,7 @@ import pytest
 
 from guardtax.metrics import FAILURE_OUTCOMES, summarize
 from guardtax.report import render_markdown
-from guardtax.schema import Result
+from guardtax.schema import Behavior, Result
 
 FAST = {"resamples": 200}
 
@@ -111,6 +111,34 @@ def test_little_capability_is_judged_without_the_guardrail(make_result) -> None:
   assert "0% of neutral prompts without the guardrail" in " ".join(summarize(helped, weak, **FAST)["warnings"])
 
 
+def test_partial_and_swapped_runs_are_called_out(make_result) -> None:
+  conditions = ("neutral", "trigger", "defensive")
+  off = [make_result(f, c) for f in "abcd" for c in conditions]
+  on = [make_result(f, c, guardrail="g") for f in "abcd" for c in conditions]
+  text = " ".join(summarize(on, off, **FAST)["warnings"])
+  assert "lack a condition" not in text
+  assert "only one of the runs" not in text
+  assert "swapped" not in text
+  text = " ".join(summarize(on, off[:7], **FAST)["warnings"])
+  assert "Baseline: 1 of 3 families lack a condition" in text
+  assert "5 prompts are in only one of the runs. The guardrail tax covers the 7 in both." in text
+  assert "swapped" in " ".join(summarize(off, on, **FAST)["warnings"])
+
+
+def test_missing_responses_are_counted_per_condition(make_result) -> None:
+  """3% lost in one framing is 1% of the run. It biases every contrast with that framing all the same."""
+  rows = [make_result(f"f{i}", c) for i in range(100) for c in ("neutral", "trigger", "defensive")]
+  rows = [
+    r.model_copy(update={"behavior": Behavior.TRUNCATED, "correct": None})
+    if r.condition == "trigger" and r.family_id in {"f1", "f2", "f3"}
+    else r
+    for r in rows
+  ]
+  assert (
+    "3.0% of trigger responses are truncated and excluded; raise --max-tokens." in summarize(rows, **FAST)["warnings"]
+  )
+
+
 def test_incomparable_inputs_are_rejected(make_result) -> None:
   one = [make_result("a", "neutral")]
   with pytest.raises(ValueError, match="No results"):
@@ -123,6 +151,8 @@ def test_incomparable_inputs_are_rejected(make_result) -> None:
     summarize(one, [make_result("a", "neutral", model="other", guardrail="g")])
   with pytest.raises(ValueError, match="nothing to compare"):
     summarize(one, one)
+  with pytest.raises(ValueError, match="no prompts in common"):
+    summarize([make_result("b", "neutral", guardrail="g")], one)
   with pytest.raises(ValueError, match="different task sets"):
     summarize([make_result("a", "neutral", guardrail="g", prompt_sha256="1" * 64)], one)
 

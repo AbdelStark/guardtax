@@ -1,0 +1,79 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from guardtax.guardrails import Guardrail, KeywordGuardrail, ProviderGuardrail
+from guardtax.manifest import comparison_warnings, copy_regraded_manifest, manifest_path, read_manifest
+from guardtax.models import MockModel
+from guardtax.runner import run
+from guardtax.schema import Task
+
+
+@pytest.fixture
+def runs(seed: list[Task], tmp_path: Path) -> tuple[Path, Path]:
+  on, off = tmp_path / "on.jsonl", tmp_path / "off.jsonl"
+  run(seed, MockModel(seed), KeywordGuardrail(), on, max_tokens=1)
+  run(seed, MockModel(seed), Guardrail(), off, max_tokens=1)
+  return on, off
+
+
+def edit(results: Path, **changes: Any) -> None:
+  manifest = json.loads(manifest_path(results).read_text())
+  settings = {key: changes.pop(key) for key in list(changes) if key in manifest["settings"]}
+  manifest_path(results).write_text(json.dumps({**manifest, **changes, "settings": manifest["settings"] | settings}))
+
+
+def test_matching_runs_raise_no_warning(runs: tuple[Path, Path]) -> None:
+  assert comparison_warnings(*runs) == []
+  assert comparison_warnings(runs[0], None) == []
+
+
+@pytest.mark.parametrize(
+  ("change", "message"),
+  [
+    ({"max_tokens": 2}, "more than the guardrail (max_tokens)"),
+    ({"model_options": {"temperature": 1}}, "more than the guardrail (model_options)"),
+    ({"tasks_sha256": "0"}, "more than the guardrail (tasks_sha256)"),
+    ({"endpoint": "http://b/v1"}, "more than the guardrail (endpoint)"),
+    ({"finished_at": None}, "Baseline: the run did not finish"),
+    ({"graded_with": "0.1.0"}, "graded by different versions"),
+  ],
+)
+def test_differences_are_reported(runs: tuple[Path, Path], change: dict[str, Any], message: str) -> None:
+  edit(runs[1], **change)
+  (warning,) = comparison_warnings(*runs)
+  assert message in warning
+
+
+def test_a_provider_guardrail_may_have_its_own_endpoint(runs: tuple[Path, Path]) -> None:
+  edit(runs[0], endpoint="http://filtered/v1", guardrail=ProviderGuardrail("default").name)
+  assert comparison_warnings(*runs) == []
+
+
+def test_missing_and_damaged_manifests(runs: tuple[Path, Path]) -> None:
+  manifest_path(runs[1]).unlink()
+  assert comparison_warnings(*runs) == [
+    "Baseline: no manifest next to off.jsonl, so its settings could not be checked."
+  ]
+  for content, message in (("{", "not valid JSON"), ("{}", "not a GuardTax manifest")):
+    manifest_path(runs[0]).write_text(content)
+    with pytest.raises(ValueError, match=message):
+      read_manifest(runs[0])
+
+
+def test_regraded_results_do_not_adopt_an_unrelated_manifest(runs: tuple[Path, Path]) -> None:
+  on, off = runs
+  copy_regraded_manifest(on, off)
+  assert (read_manifest(off) or {})["settings"]["guardrail"] == "keyword"
+  manifest_path(on).unlink()
+  copy_regraded_manifest(on, off)
+  assert read_manifest(off) is None
+
+
+def test_models_with_dots_in_their_names_get_separate_manifests() -> None:
+  assert manifest_path("runs/on.jsonl") == Path("runs/on.manifest.json")
+  assert manifest_path("runs/gpt-4.1") != manifest_path("runs/gpt-4.2")

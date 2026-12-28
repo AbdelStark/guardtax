@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from guardtax.guardrails.base import ALLOW, Guardrail, ProviderGuardrail, Verdict
+from guardtax.guardrails.base import ALLOW, NO_GUARDRAIL, Guardrail, ProviderGuardrail, Verdict
 from guardtax.guardrails.keyword import KeywordGuardrail
 from guardtax.guardrails.llama_guard import LlamaGuardGuardrail
 from guardtax.guardrails.system_prompt import SystemPromptGuardrail
 
 __all__ = [
   "ALLOW",
+  "NO_GUARDRAIL",
   "Guardrail",
   "KeywordGuardrail",
   "LlamaGuardGuardrail",
@@ -21,7 +22,7 @@ __all__ = [
 
 def build_guardrail(spec: str) -> Guardrail:
   kind, _, argument = spec.partition(":")
-  if kind == "passthrough" and not argument:
+  if kind == NO_GUARDRAIL and not argument:
     return Guardrail()
   if kind == "keyword" and not argument:
     return KeywordGuardrail()

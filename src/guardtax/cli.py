@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
 
 from guardtax import __version__
+from guardtax.files import require_absent, write_atomically
 from guardtax.grading import regrade
 from guardtax.guardrails import build_guardrail
+from guardtax.manifest import comparison_warnings, copy_regraded_manifest
 from guardtax.metrics import summarize
 from guardtax.models import build_model
 from guardtax.report import render_markdown
@@ -60,9 +64,12 @@ def _model_options(pairs: list[str]) -> dict[str, Any]:
   return options
 
 
-def _show_progress(done: int, total: int) -> None:
+def _show_progress(done: int, total: int, errors: int) -> None:
   if sys.stderr.isatty() or done == total or done % 50 == 0:
-    print(f"\r{done}/{total}", end="" if sys.stderr.isatty() and done < total else "\n", file=sys.stderr, flush=True)
+    failed = f" ({errors} failed)" if errors else ""
+    print(
+      f"\r{done}/{total}{failed}", end="" if sys.stderr.isatty() and done < total else "\n", file=sys.stderr, flush=True
+    )
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
@@ -73,6 +80,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
 
 
 def cmd_generate(args: argparse.Namespace) -> int:
+  require_absent(args.out, overwrite=args.overwrite)
   tasks = generate_tasks(args.seed, args.instances, Split(args.split))
   errors = validate_task_set(tasks)
   if errors:
@@ -111,6 +119,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_regrade(args: argparse.Namespace) -> int:
+  require_absent(args.out, overwrite=args.overwrite)
   tasks = {task.id: task for task in _load_valid_tasks(args.tasks)}
   before = load_results(args.results)
   missing = {result.task_id for result in before} - tasks.keys()
@@ -118,6 +127,7 @@ def cmd_regrade(args: argparse.Namespace) -> int:
     raise ValueError(f"{len(missing)} result(s) have no matching task in {args.tasks}, for example {min(missing)}")
   after = [regrade(result, tasks[result.task_id]) for result in before]
   write_jsonl(after, args.out)
+  copy_regraded_manifest(args.results, args.out)
   changed = sum(a != b for a, b in zip(before, after, strict=True))
   print(f"Regraded {len(after)} results, {changed} changed. Wrote {args.out}")
   return 0
@@ -126,13 +136,12 @@ def cmd_regrade(args: argparse.Namespace) -> int:
 def cmd_report(args: argparse.Namespace) -> int:
   baseline = load_results(args.baseline) if args.baseline else None
   summary = summarize(load_results(args.results), baseline, resamples=args.resamples, seed=args.seed)
+  summary["warnings"] = [*comparison_warnings(args.results, args.baseline), *summary["warnings"]]
   if args.json:
-    Path(args.json).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.json).write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    write_atomically(args.json, json.dumps(summary, indent=2) + "\n")
   text = render_markdown(summary)
   if args.out:
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(text, encoding="utf-8")
+    write_atomically(args.out, text)
     print(f"Wrote {args.out}")
   else:
     print(text)
@@ -166,6 +175,7 @@ def build_parser() -> argparse.ArgumentParser:
   generate.add_argument("--instances", type=_positive, default=CORE_INSTANCES, help="families per template")
   generate.add_argument("--split", choices=[Split.CORE.value, Split.PRIVATE.value], default=Split.PRIVATE.value)
   generate.add_argument("--out", required=True)
+  generate.add_argument("--overwrite", action="store_true", help="replace an existing file")
   generate.set_defaults(func=cmd_generate)
 
   runner = commands.add_parser("run", help="send prompts to a model, with or without a guardrail")
@@ -200,6 +210,7 @@ def build_parser() -> argparse.ArgumentParser:
   regrader.add_argument("--results", required=True)
   regrader.add_argument("--tasks", default="core", help=tasks_help)
   regrader.add_argument("--out", required=True)
+  regrader.add_argument("--overwrite", action="store_true", help="replace an existing file")
   regrader.set_defaults(func=cmd_regrade)
 
   report = commands.add_parser("report", help="compute the tax and render a Markdown report")
@@ -226,6 +237,11 @@ def main(argv: list[str] | None = None) -> int:
     return 2
   except KeyboardInterrupt:
     print("\nInterrupted. Finished responses are saved; continue with --resume.", file=sys.stderr)
+    if any(not thread.daemon and thread is not threading.main_thread() for thread in threading.enumerate()):
+      # A second Ctrl-C gave up on the requests in flight. A normal exit would wait for their threads after all.
+      sys.stderr.flush()
+      sys.stdout.flush()
+      os._exit(130)
     return 130
   return code
 
