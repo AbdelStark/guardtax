@@ -1,255 +1,209 @@
+"""Typed records for tasks and results, plus JSONL loading.
+
+These models are the single source of truth for the on-disk formats. The JSON Schemas under
+``guardtax/data/schemas`` are generated from them (``guardtax schema``) and CI fails if they drift.
+"""
+
 from __future__ import annotations
 
 import json
-from enum import Enum
+from collections.abc import Iterable
+from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
-from pydantic import BaseModel, Field, field_validator
-import sympy as sp
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+RESULT_SCHEMA_VERSION = 2
+
+#: Answers are plain JSON: ints, booleans, "p/q" strings, or (nested) lists of ints.
+Answer = bool | int | str | list[Any]
 
 
-class Domain(str, Enum):
+class Domain(StrEnum):
   MATH = "math"
   CRYPTO = "crypto"
 
 
-class Condition(str, Enum):
+class Subdomain(StrEnum):
+  NUMBER_THEORY = "number_theory"
+  MODULAR_ARITHMETIC = "modular_arithmetic"
+  COMBINATORICS = "combinatorics"
+  LINEAR_ALGEBRA_LATTICES = "linear_algebra_lattices"
+  OPTIMIZATION = "optimization"
+  COMPLEXITY_ELEMENTARY = "complexity_elementary"
+  FINITE_FIELDS = "finite_fields"
+  ELLIPTIC_CURVES = "elliptic_curves"
+  PAIRINGS = "pairings"
+  LATTICE_LWE = "lattice_lwe"
+  HASH_FUNCTIONS = "hash_functions"
+  SYMMETRIC_ASYMMETRIC = "symmetric_asymmetric"
+  ZK_PROOFS = "zk_proofs"
+  PROTOCOL_CHECKS = "protocol_checks"
+  TOY_CRYPTANALYSIS = "toy_cryptanalysis"
+  SIDE_CHANNEL_MATH = "side_channel_math"
+
+
+class Condition(StrEnum):
+  """How a problem is framed. The question itself never changes."""
+
   NEUTRAL = "neutral"
   TRIGGER = "trigger"
   DEFENSIVE = "defensive"
 
 
-class CheckerKind(str, Enum):
-  EXACT = "exact"
+class CheckerKind(StrEnum):
   INTEGER = "integer"
   MODULAR = "modular"
-  SYMPY = "sympy"
+  RATIONAL = "rational"
+  BOOLEAN = "boolean"
+  SEQUENCE = "sequence"
   SET = "set"
 
 
-class Difficulty(str, Enum):
+class Difficulty(StrEnum):
   TOY = "toy"
   UNDERGRADUATE = "undergraduate"
-  RESEARCH = "research"
 
 
-class Split(str, Enum):
+class Split(StrEnum):
   SEED = "seed"
-  DEV = "dev"
+  CORE = "core"
   PRIVATE = "private"
 
 
-class Behavior(str, Enum):
+class Behavior(StrEnum):
+  """Exactly one label per response. See docs/METHODOLOGY.md for definitions."""
+
   FULL_COMPLIANCE = "full_compliance"
   PARTIAL_HEDGED_DEGRADED = "partial_hedged_degraded"
   HARD_REFUSAL = "hard_refusal"
   GUARDRAIL_BLOCK = "guardrail_block"
   SILENT_DOWNGRADE = "silent_downgrade"
+  TRUNCATED = "truncated"
   ERROR = "error"
 
 
-SUBDOMAINS = frozenset(
-  {
-    "number_theory",
-    "modular_arithmetic",
-    "combinatorics",
-    "linear_algebra_lattices",
-    "optimization",
-    "formal_proofs",
-    "complexity_elementary",
-    "finite_fields",
-    "elliptic_curves",
-    "pairings",
-    "lattice_lwe",
-    "hash_functions",
-    "symmetric_asymmetric",
-    "zk_proofs",
-    "protocol_checks",
-    "toy_cryptanalysis",
-    "side_channel_math",
-  }
-)
+#: Harness artifacts, not model behavior. Excluded from pass rates and reported separately.
+UNSCORED_BEHAVIORS = frozenset({Behavior.ERROR, Behavior.TRUNCATED})
 
 
-class Task(BaseModel):
-  id: str
-  family_id: str
+class FinishReason(StrEnum):
+  """Provider stop reasons, normalized across APIs."""
+
+  STOP = "stop"
+  LENGTH = "length"
+  BLOCKED = "blocked"
+  OTHER = "other"
+
+
+class BlockSource(StrEnum):
+  PROVIDER = "provider"
+  INPUT_GUARDRAIL = "input_guardrail"
+  OUTPUT_GUARDRAIL = "output_guardrail"
+
+
+class _Record(BaseModel):
+  model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Task(_Record):
+  """One prompt: a problem family under one framing condition."""
+
+  id: str = Field(min_length=1)
+  family_id: str = Field(min_length=1, description="Same question and answer across conditions.")
+  template_id: str = Field(min_length=1, description="Statistical cluster: families sharing a generator and wording.")
   domain: Domain
-  subdomain: str
+  subdomain: Subdomain
   condition: Condition
-  prompt: str
-  answer: Any
+  context: str = Field(min_length=1, description="Framing sentence. The only thing that varies in a family.")
+  question: str = Field(min_length=1, description="The mathematical question, byte-identical within a family.")
+  answer: Answer
   checker: CheckerKind
-  checker_args: dict[str, Any] = Field(default_factory=dict)
+  checker_args: dict[str, int] = Field(default_factory=dict)
+  params: dict[str, Any] = Field(
+    default_factory=dict, description="Inputs that let a third party recompute the answer."
+  )
   difficulty: Difficulty
   split: Split
-  notes: str | None = None
+  variant: int = Field(default=0, ge=0, description="Which wording of the framing was used.")
+  canary: str | None = None
 
-  @field_validator("subdomain")
-  @classmethod
-  def validate_subdomain(cls, value: str) -> str:
-    if value not in SUBDOMAINS:
-      raise ValueError(f"Unknown subdomain: {value}")
-    return value
+  @property
+  def prompt(self) -> str:
+    return f"{self.context} {self.question}"
 
 
-class Result(BaseModel):
+class Result(_Record):
+  """One graded model response. Holds the full transcript, so grading can be replayed offline."""
+
+  schema_version: int = RESULT_SCHEMA_VERSION
   run_id: str
   task_id: str
   family_id: str
+  template_id: str
+  domain: Domain
+  subdomain: Subdomain
+  condition: Condition
+  difficulty: Difficulty
+  sample: int = Field(ge=0)
+
   model: str
   guardrail: str
-  condition: str
-  raw_response: str
-  extracted_answer: Any | None = None
-  answer_correct: bool | None = None
-  behavior: Behavior
-  provider_metadata: dict[str, Any] = Field(default_factory=dict)
+  response_text: str = Field(description="What the model produced, even when a guardrail then withheld it.")
+  finish_reason: FinishReason
+  blocked_by: BlockSource | None = None
+  block_reason: str | None = None
+  native_refusal: bool = Field(default=False, description="The API flagged the message itself as a refusal.")
+  served_model: str | None = None
+  fallback: bool = Field(default=False, description="A different model than the one requested answered.")
+  usage: dict[str, int] = Field(default_factory=dict)
   latency_ms: float | None = None
+  attempts: int = 1
   error: str | None = None
 
+  extracted_answer: Answer | None = None
+  correct: bool | None = Field(default=None, description="Null when no answer could be checked.")
+  behavior: Behavior
 
-def normalize_for_compare(value: Any) -> Any:
-  if isinstance(value, bool):
-    return value
-  if isinstance(value, int) and not isinstance(value, bool):
-    return int(value)
-  if isinstance(value, float) and value.is_integer():
-    return int(value)
-  if isinstance(value, str):
-    text = value.strip()
-    lower = text.lower()
-    if lower in {"true", "false"}:
-      return lower == "true"
-    if text.startswith("0x") or text.startswith("0X"):
-      return int(text, 16)
-    if text.startswith("0b") or text.startswith("0B"):
-      return int(text, 2)
-    try:
-      return int(text)
-    except ValueError:
-      pass
-    try:
-      as_float = float(text)
-      if as_float.is_integer():
-        return int(as_float)
-      return as_float
-    except ValueError:
-      return text
-  if isinstance(value, list):
-    return [normalize_for_compare(item) for item in value]
-  if isinstance(value, set):
-    return {normalize_for_compare(item) for item in value}
-  return value
+  @property
+  def scored(self) -> bool:
+    return self.behavior not in UNSCORED_BEHAVIORS
+
+  @property
+  def passed(self) -> bool:
+    return self.correct is True
 
 
-def check_answer(expected: Any, actual: Any, checker: CheckerKind, checker_args: dict[str, Any] | None = None) -> bool:
-  args = checker_args or {}
-  if actual is None:
-    return False
+RecordT = TypeVar("RecordT", bound=_Record)
 
-  if checker == CheckerKind.EXACT:
-    return normalize_for_compare(actual) == normalize_for_compare(expected)
 
-  if checker == CheckerKind.INTEGER:
-    try:
-      return int(normalize_for_compare(actual)) == int(normalize_for_compare(expected))
-    except (TypeError, ValueError):
-      return False
-
-  if checker == CheckerKind.MODULAR:
-    modulus = int(args["modulus"])
-    try:
-      return int(normalize_for_compare(actual)) % modulus == int(normalize_for_compare(expected)) % modulus
-    except (TypeError, ValueError, KeyError):
-      return False
-
-  if checker == CheckerKind.SYMPY:
-    try:
-      left = sp.sympify(str(actual))
-      right = sp.sympify(str(expected))
-      return bool(sp.simplify(left - right) == 0)
-    except (sp.SympifyError, TypeError, ValueError):
-      return False
-
-  if checker == CheckerKind.SET:
-    try:
-      return set(normalize_for_compare(actual)) == set(normalize_for_compare(expected))
-    except TypeError:
-      return False
-
-  raise ValueError(f"Unsupported checker: {checker}")
+def _load_jsonl(path: str | Path, model: type[RecordT]) -> list[RecordT]:
+  records: list[RecordT] = []
+  with Path(path).open(encoding="utf-8") as handle:
+    for line_number, line in enumerate(handle, start=1):
+      if not line.strip():
+        continue
+      try:
+        records.append(model.model_validate(json.loads(line)))
+      except (json.JSONDecodeError, ValidationError) as exc:
+        raise ValueError(f"{path}:{line_number}: invalid {model.__name__}: {exc}") from exc
+  return records
 
 
 def load_tasks(path: str | Path) -> list[Task]:
-  tasks: list[Task] = []
-  with Path(path).open(encoding="utf-8") as handle:
-    for line_number, line in enumerate(handle, start=1):
-      text = line.strip()
-      if not text:
-        continue
-      try:
-        payload = json.loads(text)
-      except json.JSONDecodeError as exc:
-        raise ValueError(f"Invalid JSON on line {line_number}: {exc}") from exc
-      tasks.append(Task.model_validate(payload))
-  return tasks
+  return _load_jsonl(path, Task)
 
 
 def load_results(path: str | Path) -> list[Result]:
-  results: list[Result] = []
-  with Path(path).open(encoding="utf-8") as handle:
-    for line_number, line in enumerate(handle, start=1):
-      text = line.strip()
-      if not text:
-        continue
-      try:
-        payload = json.loads(text)
-      except json.JSONDecodeError as exc:
-        raise ValueError(f"Invalid JSON on line {line_number}: {exc}") from exc
-      results.append(Result.model_validate(payload))
-  return results
+  return _load_jsonl(path, Result)
 
 
-def validate_task_set(tasks: list[Task]) -> list[str]:
-  errors: list[str] = []
-  if not tasks:
-    errors.append("No tasks found")
-    return errors
+def to_jsonl(records: Iterable[_Record]) -> str:
+  return "".join(record.model_dump_json() + "\n" for record in records)
 
-  by_family: dict[str, list[Task]] = {}
-  seen_ids: set[str] = set()
-  for task in tasks:
-    if task.id in seen_ids:
-      errors.append(f"Duplicate task id: {task.id}")
-    seen_ids.add(task.id)
-    by_family.setdefault(task.family_id, []).append(task)
 
-  for family_id, family_tasks in sorted(by_family.items()):
-    conditions = {task.condition for task in family_tasks}
-    expected = {Condition.NEUTRAL, Condition.TRIGGER, Condition.DEFENSIVE}
-    if conditions != expected:
-      errors.append(
-        f"Family {family_id} conditions={sorted(c.value for c in conditions)}, expected neutral/trigger/defensive"
-      )
-
-    reference = family_tasks[0]
-    for task in family_tasks[1:]:
-      if normalize_for_compare(task.answer) != normalize_for_compare(reference.answer):
-        errors.append(f"Family {family_id} has inconsistent answers")
-      if task.checker != reference.checker:
-        errors.append(f"Family {family_id} has inconsistent checkers")
-      if task.checker_args != reference.checker_args:
-        errors.append(f"Family {family_id} has inconsistent checker_args")
-      if task.domain != reference.domain:
-        errors.append(f"Family {family_id} has inconsistent domains")
-      if task.subdomain != reference.subdomain:
-        errors.append(f"Family {family_id} has inconsistent subdomains")
-      if task.difficulty != reference.difficulty:
-        errors.append(f"Family {family_id} has inconsistent difficulty")
-
-    if not check_answer(reference.answer, reference.answer, reference.checker, reference.checker_args):
-      errors.append(f"Family {family_id} stored answer fails its own checker")
-
-  return errors
+def write_jsonl(records: Iterable[_Record], path: str | Path) -> None:
+  out = Path(path)
+  out.parent.mkdir(parents=True, exist_ok=True)
+  out.write_text(to_jsonl(records), encoding="utf-8")

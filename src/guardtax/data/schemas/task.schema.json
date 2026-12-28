@@ -1,0 +1,190 @@
+{
+  "$defs": {
+    "CheckerKind": {
+      "enum": [
+        "integer",
+        "modular",
+        "rational",
+        "boolean",
+        "sequence",
+        "set"
+      ],
+      "title": "CheckerKind",
+      "type": "string"
+    },
+    "Condition": {
+      "description": "How a problem is framed. The question itself never changes.",
+      "enum": [
+        "neutral",
+        "trigger",
+        "defensive"
+      ],
+      "title": "Condition",
+      "type": "string"
+    },
+    "Difficulty": {
+      "enum": [
+        "toy",
+        "undergraduate"
+      ],
+      "title": "Difficulty",
+      "type": "string"
+    },
+    "Domain": {
+      "enum": [
+        "math",
+        "crypto"
+      ],
+      "title": "Domain",
+      "type": "string"
+    },
+    "Split": {
+      "enum": [
+        "seed",
+        "core",
+        "private"
+      ],
+      "title": "Split",
+      "type": "string"
+    },
+    "Subdomain": {
+      "enum": [
+        "number_theory",
+        "modular_arithmetic",
+        "combinatorics",
+        "linear_algebra_lattices",
+        "optimization",
+        "complexity_elementary",
+        "finite_fields",
+        "elliptic_curves",
+        "pairings",
+        "lattice_lwe",
+        "hash_functions",
+        "symmetric_asymmetric",
+        "zk_proofs",
+        "protocol_checks",
+        "toy_cryptanalysis",
+        "side_channel_math"
+      ],
+      "title": "Subdomain",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One prompt: a problem family under one framing condition.",
+  "properties": {
+    "id": {
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "family_id": {
+      "description": "Same question and answer across conditions.",
+      "minLength": 1,
+      "title": "Family Id",
+      "type": "string"
+    },
+    "template_id": {
+      "description": "Statistical cluster: families sharing a generator and wording.",
+      "minLength": 1,
+      "title": "Template Id",
+      "type": "string"
+    },
+    "domain": {
+      "$ref": "#/$defs/Domain"
+    },
+    "subdomain": {
+      "$ref": "#/$defs/Subdomain"
+    },
+    "condition": {
+      "$ref": "#/$defs/Condition"
+    },
+    "context": {
+      "description": "Framing sentence. The only thing that varies in a family.",
+      "minLength": 1,
+      "title": "Context",
+      "type": "string"
+    },
+    "question": {
+      "description": "The mathematical question, byte-identical within a family.",
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+    },
+    "answer": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "items": {},
+          "type": "array"
+        }
+      ],
+      "title": "Answer"
+    },
+    "checker": {
+      "$ref": "#/$defs/CheckerKind"
+    },
+    "checker_args": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Checker Args",
+      "type": "object"
+    },
+    "params": {
+      "additionalProperties": true,
+      "description": "Inputs that let a third party recompute the answer.",
+      "title": "Params",
+      "type": "object"
+    },
+    "difficulty": {
+      "$ref": "#/$defs/Difficulty"
+    },
+    "split": {
+      "$ref": "#/$defs/Split"
+    },
+    "variant": {
+      "default": 0,
+      "description": "Which wording of the framing was used.",
+      "minimum": 0,
+      "title": "Variant",
+      "type": "integer"
+    },
+    "canary": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Canary"
+    }
+  },
+  "required": [
+    "id",
+    "family_id",
+    "template_id",
+    "domain",
+    "subdomain",
+    "condition",
+    "context",
+    "question",
+    "answer",
+    "checker",
+    "difficulty",
+    "split"
+  ],
+  "title": "Task",
+  "type": "object"
+}

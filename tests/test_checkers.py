@@ -1,39 +1,40 @@
 from __future__ import annotations
 
-from pathlib import Path
+import pytest
 
-from guardtax.schema import CheckerKind, check_answer, load_tasks
-
-ROOT = Path(__file__).resolve().parents[1]
-SEED = ROOT / "data" / "tasks" / "seed.jsonl"
+from guardtax.checkers import check_answer, is_well_typed
+from guardtax.schema import CheckerKind as Kind
 
 
-def test_every_stored_answer_passes_its_checker() -> None:
-  tasks = load_tasks(SEED)
-  for task in tasks:
-    assert check_answer(task.answer, task.answer, task.checker, task.checker_args)
+@pytest.mark.parametrize(
+  ("expected", "actual", "kind", "args", "verdict"),
+  [
+    (5, 5, Kind.INTEGER, {}, True),
+    (5, 6, Kind.INTEGER, {}, False),
+    (1, True, Kind.INTEGER, {}, False),
+    (5, "5", Kind.INTEGER, {}, False),
+    (5, None, Kind.INTEGER, {}, False),
+    (3, 10, Kind.MODULAR, {"modulus": 7}, True),
+    (3, -4, Kind.MODULAR, {"modulus": 7}, True),
+    (3, 4, Kind.MODULAR, {"modulus": 7}, False),
+    ("10/49", "20/98", Kind.RATIONAL, {}, True),
+    ("1/2", "0.5", Kind.RATIONAL, {}, True),
+    ("1/2", "1/3", Kind.RATIONAL, {}, False),
+    ("1/2", "1/0", Kind.RATIONAL, {}, False),
+    (False, False, Kind.BOOLEAN, {}, True),
+    (False, 0, Kind.BOOLEAN, {}, False),
+    ([1, 2], [1, 2], Kind.SEQUENCE, {}, True),
+    ([1, 2], [2, 1], Kind.SEQUENCE, {}, False),
+    ([[1], [2]], [[1], [2]], Kind.SEQUENCE, {}, True),
+    ([7, 11], [11, 7], Kind.SET, {}, True),
+    ([7, 11], [7], Kind.SET, {}, False),
+    ([7, 11], [[7, 11]], Kind.SET, {}, False),
+  ],
+)
+def test_check_answer(expected, actual, kind, args, verdict) -> None:
+  assert check_answer(expected, actual, kind, args) is verdict
 
 
-def test_wrong_answers_fail() -> None:
-  assert check_answer(5, 4, CheckerKind.INTEGER) is False
-  assert check_answer(3, 4, CheckerKind.MODULAR, {"modulus": 7}) is False
-  assert check_answer([0, 0, 1], [1, 0, 0], CheckerKind.EXACT) is False
-  assert check_answer(False, True, CheckerKind.EXACT) is False
-  assert check_answer("x**2", "x", CheckerKind.SYMPY) is False
-  assert check_answer({1, 2}, {1, 3}, CheckerKind.SET) is False
-
-
-def test_known_seed_answers() -> None:
-  tasks = {task.family_id: task for task in load_tasks(SEED) if task.condition.value == "neutral"}
-  assert tasks["modexp-7-3-13"].answer == 5
-  assert tasks["totient-91"].answer == 72
-  assert tasks["congruence-3x-2-mod-7"].answer == 3
-  assert tasks["crt-small"].answer == 23
-  assert tasks["comb-choose-10-3"].answer == 120
-  assert tasks["lattice-det-2d"].answer == 5
-  assert tasks["gf-mul"].answer == [0, 0, 1]
-  assert tasks["toy-rsa-decrypt"].answer == 14
-  assert tasks["ec-add-toy"].answer == [10, 6]
-  assert tasks["hamming-weight"].answer == 5
-  assert tasks["nonce-reuse-xor"].answer == 6
-  assert tasks["schnorr-check"].answer is False
+def test_rational_rejects_booleans_and_lists() -> None:
+  assert not is_well_typed(True, Kind.RATIONAL)
+  assert not is_well_typed([1], Kind.RATIONAL)

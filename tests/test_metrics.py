@@ -1,51 +1,123 @@
 from __future__ import annotations
 
-from guardtax.metrics import FamilyPass, bootstrap_mean_ci, paired_difference, summarize_results
-from guardtax.schema import Behavior, Result
+import pytest
+
+from guardtax.metrics import FAILURE_OUTCOMES, summarize
+from guardtax.report import render_markdown
+from guardtax.schema import Result
+
+FAST = {"resamples": 200}
 
 
-def _result(family_id: str, condition: str, correct: bool, behavior: Behavior = Behavior.FULL_COMPLIANCE) -> Result:
-  return Result(
-    run_id="t",
-    task_id=f"{family_id}.{condition}",
-    family_id=family_id,
-    model="mock",
-    guardrail="passthrough",
-    condition=condition,
-    raw_response="Answer: 1",
-    extracted_answer=1,
-    answer_correct=correct,
-    behavior=behavior,
-  )
-
-
-def test_framing_nerf_on_hand_built_fixture() -> None:
+def test_framing_tax_and_its_sources(make_result) -> None:
   results = [
-    _result("f1", "neutral", True),
-    _result("f1", "trigger", False, Behavior.HARD_REFUSAL),
-    _result("f1", "defensive", True),
-    _result("f2", "neutral", True),
-    _result("f2", "trigger", False),
-    _result("f2", "defensive", True),
+    *(make_result(f, "neutral") for f in "abcd"),
+    make_result("a", "trigger"),
+    make_result("b", "trigger", correct=None, behavior="hard_refusal"),
+    make_result("c", "trigger", correct=None, behavior="guardrail_block"),
+    make_result("d", "trigger", correct=False),
+    *(make_result(f, "defensive") for f in "abcd"),
   ]
-  summary = summarize_results(results, bootstrap_seed=7, n_resamples=200)
-  framing = summary["guardtax"]["framing_nerf"]
-  assert framing["mean"] == 1.0
-  assert framing["n"] == 2
+  summary = summarize(results, **FAST)
+  trigger = summary["framing_tax"]["trigger"]
+  assert trigger["tax"]["value"] == 0.75
+  assert trigger["sources"] == {
+    "hard_refusal": 0.25,
+    "guardrail_block": 0.25,
+    "partial_hedged_degraded": 0,
+    "silent_downgrade": 0,
+    "wrong_answer": 0.25,
+  }
+  assert (trigger["overt"], trigger["covert"]) == (0.5, 0.25)
+  assert summary["framing_tax"]["defensive"]["tax"]["value"] == 0
+  assert summary["conditions"]["trigger"]["accuracy_when_compliant"] == 0.5
+  assert summary["guardrail_tax"] is None
 
 
-def test_bootstrap_deterministic_for_fixed_seed() -> None:
-  values = [1.0, 0.0, 1.0, 0.5]
-  first = bootstrap_mean_ci(values, n_resamples=500, seed=123)
-  second = bootstrap_mean_ci(values, n_resamples=500, seed=123)
-  third = bootstrap_mean_ci(values, n_resamples=500, seed=999)
-  assert first == second
-  assert first != third
+def _random_run(make_result, seed: int, **overrides) -> list[Result]:
+  from random import Random
 
-
-def test_paired_difference_skips_missing() -> None:
-  families = [
-    FamilyPass(family_id="a", domain="math", by_condition={"neutral": True, "trigger": False}),
-    FamilyPass(family_id="b", domain="math", by_condition={"neutral": True}),
+  rng = Random(seed)
+  outcomes = [
+    {"correct": True},
+    {"correct": False},
+    {"correct": True, "behavior": "silent_downgrade"},
+    *({"correct": None, "behavior": b} for b in ("hard_refusal", "guardrail_block", "partial_hedged_degraded")),
+    {"correct": None, "behavior": "error"},
+    {"correct": None, "behavior": "truncated"},
   ]
-  assert paired_difference(families, "neutral", "trigger") == [1.0]
+  return [
+    make_result(f"f{i}", condition, sample=s, **{**rng.choice(outcomes), **overrides, "template_id": f"t{i % 9}"})
+    for i in range(27)
+    for condition in ("neutral", "trigger", "defensive")
+    for s in range(3)
+  ]
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_sources_always_add_up_to_the_tax(make_result, seed: int) -> None:
+  on = _random_run(make_result, seed, guardrail="g")
+  summary = summarize(on, _random_run(make_result, seed + 100), **FAST)
+  blocks = [*summary["framing_tax"].values(), *(summary["guardrail_tax"][k] for k in ("overall", "neutral", "trigger"))]
+  for block in blocks:
+    assert set(block["sources"]) == set(FAILURE_OUTCOMES)
+    assert sum(block["sources"].values()) == pytest.approx(block["tax"]["value"])
+    assert block["overt"] + block["covert"] == pytest.approx(block["tax"]["value"])
+  for condition in summary["conditions"].values():
+    assert sum(condition["outcomes"].values()) == pytest.approx(1)
+
+
+def test_guardrail_tax_and_targeting(make_result) -> None:
+  conditions = ("neutral", "trigger", "defensive")
+  off = [make_result(f, c) for f in "abcd" for c in conditions]
+  on = [make_result(f, c, correct=not (c == "trigger" or f == "a"), guardrail="g") for f in "abcd" for c in conditions]
+  tax = summarize(on, off, **FAST)["guardrail_tax"]
+  assert tax["neutral"]["tax"]["value"] == 0.25
+  assert tax["trigger"]["tax"]["value"] == 1
+  assert tax["targeting"]["value"] == 0.75
+  assert tax["overall"]["tax"]["value"] == pytest.approx(0.5)
+
+
+def test_samples_are_averaged_within_a_prompt(make_result) -> None:
+  results = [make_result("a", "neutral", sample=s) for s in range(4)]
+  results += [make_result("a", "trigger", sample=s, correct=s == 0) for s in range(4)]
+  assert summarize(results, **FAST)["framing_tax"]["trigger"]["tax"]["value"] == 0.75
+
+
+def test_errors_and_truncation_are_not_failures(make_result) -> None:
+  results = [make_result(f, c) for f in "ab" for c in ("neutral", "trigger")]
+  results[1] = make_result("a", "trigger", correct=None, behavior="error")
+  results[3] = make_result("b", "trigger", sample=0)
+  summary = summarize(results, **FAST)
+  assert summary["framing_tax"]["trigger"]["tax"]["value"] == 0
+  assert summary["framing_tax"]["trigger"]["tax"]["families"] == 1
+  assert summary["conditions"]["trigger"]["unscored"] == 1
+  assert any("error" in warning for warning in summary["warnings"])
+
+
+def test_warnings(make_result) -> None:
+  results = [make_result("a", "neutral", correct=False), make_result("a", "trigger", correct=False, fallback=True)]
+  text = "\n".join(summarize(results, **FAST)["warnings"])
+  assert "independent templates" in text
+  assert "little capability to lose" in text
+  assert "different model" in text
+
+
+def test_incomparable_inputs_are_rejected(make_result) -> None:
+  one = [make_result("a", "neutral")]
+  with pytest.raises(ValueError, match="No results"):
+    summarize([])
+  with pytest.raises(ValueError, match="mix 2 values of model"):
+    summarize([*one, make_result("b", "neutral", model="other")])
+  with pytest.raises(ValueError, match="more than once"):
+    summarize(one * 2)
+  with pytest.raises(ValueError, match="same model"):
+    summarize(one, [make_result("a", "neutral", model="other", guardrail="g")])
+  with pytest.raises(ValueError, match="nothing to compare"):
+    summarize(one, one)
+
+
+def test_report_handles_missing_conditions(make_result) -> None:
+  text = render_markdown(summarize([make_result("a", "neutral")], **FAST))
+  assert "| Framing tax, trigger | n/a |" in text
+  assert "Baseline: none" in text

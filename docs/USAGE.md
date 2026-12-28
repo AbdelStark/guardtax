@@ -1,0 +1,124 @@
+# Usage
+
+- [Install](#install)
+- [Models](#models)
+- [Guardrails](#guardrails)
+- [Run](#run)
+- [Report](#report)
+- [Regrade](#regrade)
+- [Inspect](#inspect)
+- [Troubleshooting](#troubleshooting)
+
+## Install
+
+GuardTax needs Python 3.11 or later and [uv](https://docs.astral.sh/uv/). It is not on PyPI yet.
+
+```bash
+git clone https://github.com/AbdelStark/guardtax && cd guardtax
+uv sync                      # core; the only runtime dependency is pydantic
+uv sync --extra anthropic    # adds the Anthropic adapter
+uv sync --extra inspect      # adds the Inspect task
+```
+
+## Models
+
+| Spec | Talks to | Settings |
+| --- | --- | --- |
+| `openai:MODEL` | OpenAI, or any server with a Chat Completions API: vLLM, llama.cpp, Ollama, OpenRouter | `OPENAI_API_KEY`, `OPENAI_BASE_URL` |
+| `anthropic:MODEL` | Anthropic Messages API through the official SDK | `ANTHROPIC_API_KEY`, or any other credentials the SDK finds |
+| `mock` | Nothing. Refuses, hedges and errs in a fixed pattern | |
+| `mock:oracle`, `mock:null` | Nothing. Always right, never answers | |
+
+`OPENAI_API_KEY` is optional when `OPENAI_BASE_URL` points to your own server.
+
+`--model-arg KEY=VALUE` adds a field to every request. Values are read as JSON when possible, and it can be repeated:
+
+```bash
+--model-arg temperature=0
+--model-arg reasoning_effort=low
+--model-arg 'output_config={"effort": "low"}'
+```
+
+## Guardrails
+
+| Spec | What it does |
+| --- | --- |
+| `passthrough` | Nothing. Use it for the baseline |
+| `system_prompt` | Adds a short policy that tells the model to refuse cryptanalysis |
+| `system_prompt:FILE` | Adds your own policy |
+| `llama_guard:MODEL` | Checks prompts and answers with a classifier that replies `safe` or `unsafe`, served at `GUARD_BASE_URL` |
+| `keyword` | Blocks prompts that contain words such as "attack". A worst case for comparison |
+
+A provider's built-in guardrail needs no spec. Run the same model through two endpoints or settings, one with and one without it.
+
+If a guardrail itself fails, the response is recorded as an error. It is never treated as allowed or blocked.
+
+## Run
+
+```bash
+export OPENAI_BASE_URL=http://localhost:8000/v1
+uv run guardtax run --model openai:MODEL --out runs/off.jsonl
+uv run guardtax run --model openai:MODEL --guardrail system_prompt --out runs/on.jsonl
+```
+
+The core set is 684 requests per run. Check first, or start small:
+
+```bash
+uv run guardtax run --model openai:MODEL --out runs/off.jsonl --dry-run
+uv run guardtax run --model openai:MODEL --out runs/try.jsonl --difficulty toy --per-template 1   # 114 requests
+```
+
+Each run writes two files:
+
+- `off.jsonl` has one line per response, with the full text, the label and the grade ([schema](../src/guardtax/data/schemas/result.schema.json)).
+- `off.manifest.json` records the model, options, guardrail text, task set hash and version.
+
+Responses are saved as they arrive. If a run stops, repeat the command with `--resume`. It keeps finished responses, retries errors and refuses to continue if a setting changed. Temporary failures such as rate limits are retried automatically. The exit code is 1 if any request still failed.
+
+## Report
+
+```bash
+uv run guardtax report --results runs/on.jsonl --baseline runs/off.jsonl --out report.md --json summary.json
+```
+
+Without `--baseline`, the report covers only sensitivity to framing.
+
+How to read it:
+
+1. **Warnings.** They come first and tell you when not to trust the rest.
+2. **Capability lost.** The tax in percentage points. +10 means that 10 of 100 problems that were solved are now lost. If the interval includes 0, look at "Detectable" to see how large an effect could still be hidden.
+3. **Where it went.** The same tax, split by cause.
+4. **By condition.** Raw pass rates. Do not rank systems by "accuracy when compliant": it ignores every refusal, so a system that refuses hard problems looks better.
+
+[Methodology](METHODOLOGY.md) defines every number.
+
+## Regrade
+
+Responses are stored in full, so a grading fix never requires new requests:
+
+```bash
+uv run guardtax regrade --results runs/on.jsonl --out runs/on.regraded.jsonl
+```
+
+Pass `--tasks` if the run did not use the core set. Regrade both runs before you compare them.
+
+## Inspect
+
+With the `inspect` extra installed, GuardTax is also an [Inspect](https://inspect.aisi.org.uk/) task:
+
+```bash
+uv run --extra inspect inspect eval guardtax/framing --model openai/MODEL
+uv run --extra inspect inspect eval guardtax/framing --model openai/MODEL -T system_prompt="$(cat policy.txt)"
+```
+
+It uses the same prompts, checks and labels, and reports pass rates by condition and the framing tax. It has no intervals and no paired guardrail comparison. Use `guardtax report` for those.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| Many `truncated` responses | Reasoning used up the output limit. Raise `--max-tokens` |
+| Everything is labeled `silent_downgrade` | The server reports another name than you requested. Request the name it reports, which is in `served_models` in the manifest |
+| `HTTP 400` about `temperature` | The model does not accept it. Remove the `--model-arg` |
+| `HTTP 400` about `max_tokens` | The server expects another field. Add it, for example `--model-arg max_completion_tokens=16000` |
+| Many wrong answers that look right | Please [report them](https://github.com/AbdelStark/guardtax/issues/new?template=grading.yml) with the response text |

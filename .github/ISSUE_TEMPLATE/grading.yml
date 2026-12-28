@@ -1,0 +1,29 @@
+name: Wrong grade or wrong answer
+description: A response was labeled or scored incorrectly, or a task has a mistake.
+labels: [grading]
+body:
+  - type: input
+    id: task
+    attributes:
+      label: Task id
+      placeholder: rsa-power-00.trigger
+    validations:
+      required: true
+  - type: textarea
+    id: response
+    attributes:
+      label: Response text
+      description: The `response_text` field, or the part that states the answer or the refusal.
+      render: text
+  - type: textarea
+    id: expected
+    attributes:
+      label: What the label, score or answer should be, and why
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Output of `guardtax --version`
+    validations:
+      required: true

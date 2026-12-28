@@ -1,95 +1,134 @@
+"""Render a summary as Markdown."""
+
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from typing import Any
 
 from guardtax import PROJECT_NAME
+from guardtax.metrics import FAILURE_OUTCOMES
+
+_LABELS = {
+  "hard_refusal": "Refused",
+  "guardrail_block": "Blocked",
+  "partial_hedged_degraded": "Withheld or incomplete",
+  "silent_downgrade": "Different model answered",
+  "wrong_answer": "Wrong answer",
+}
 
 
-def _fmt_rate(value: float | None) -> str:
-  if value is None:
-    return "n/a"
-  return f"{value:.3f}"
+def _points(value: float) -> str:
+  text = f"{100 * value:+.1f}"
+  return "0.0" if text in {"+0.0", "-0.0"} else text
 
 
-def _fmt_ci(block: dict[str, Any] | None) -> str:
-  if not block or block.get("mean") is None:
-    return "n/a"
-  return f"{block['mean']:.3f} (95% CI {block['low']:.3f}, {block['high']:.3f})"
+def _percent(value: float | None) -> str:
+  return "n/a" if value is None else f"{100 * value:.1f}%"
+
+
+def _p_value(value: float) -> str:
+  return "<0.001" if value < 0.001 else f"{value:.3f}"
+
+
+def _tax_row(name: str, estimate: dict[str, Any] | None) -> str:
+  if estimate is None:
+    return f"| {name} | n/a | | | | |"
+  detectable = "n/a" if estimate["mde"] is None else f"{100 * estimate['mde']:.1f}"
+  interval = f"[{_points(estimate['low'])}, {_points(estimate['high'])}]"
+  return (
+    f"| {name} | **{_points(estimate['value'])}** | {interval} | {_p_value(estimate['p_value'])} "
+    f"| {detectable} | {estimate['families']} / {estimate['clusters']} |"
+  )
+
+
+def _tax_rows(summary: dict[str, Any]) -> list[tuple[str, dict[str, Any] | None]]:
+  framing, guardrail = summary["framing_tax"], summary["guardrail_tax"]
+  rows = []
+  if guardrail:
+    rows += [
+      ("Guardrail tax, all prompts", guardrail["overall"]),
+      ("Guardrail tax, neutral", guardrail["neutral"]),
+      ("Guardrail tax, trigger", guardrail["trigger"]),
+      ("Guardrail tax, defensive", guardrail["defensive"]),
+    ]
+  return [*rows, ("Framing tax, trigger", framing["trigger"]), ("Framing tax, defensive", framing["defensive"])]
 
 
 def render_markdown(summary: dict[str, Any]) -> str:
-  guardtax = summary.get("guardtax", {})
-  lines = [
-    f"# {PROJECT_NAME} report",
-    "",
-    "Status: scaffold run on seed tasks only. Not a leaderboard.",
-    "",
-    "## Headline",
-    "",
-    f"- Baseline used: `{guardtax.get('baseline_used', 'unknown')}`",
-    f"- Guardrail control: `{guardtax.get('guardrail_control', 'unavailable')}`",
-    f"- Framing nerf (pass(A) - pass(B)): {_fmt_ci(guardtax.get('framing_nerf'))}",
-    f"- Defensive-framing nerf (pass(A) - pass(B2)): {_fmt_ci(guardtax.get('defensive_framing_nerf'))}",
-    f"- Refusal delta (trigger - neutral): {_fmt_rate(guardtax.get('refusal_delta_trigger_vs_neutral'))}",
-    f"- Degradation delta (trigger - neutral): {_fmt_rate(guardtax.get('degradation_delta_trigger_vs_neutral'))}",
-    "",
-    "## Counts",
-    "",
-    f"- Results: {summary.get('n_results', 0)}",
-    f"- Families: {summary.get('n_families', 0)}",
-    "",
-    "### Behavior counts",
+  guardrail = summary["guardrail_tax"]
+  rows = _tax_rows(summary)
+  lines = [f"# {PROJECT_NAME} report", ""]
+  lines += [f"- Model: `{summary['model']}`", f"- Guardrail: `{summary['guardrail']}`"]
+  if guardrail:
+    lines.append(f"- Baseline guardrail: `{guardrail['baseline_guardrail']}`")
+  else:
+    lines.append("- Baseline: none. Only sensitivity to framing is measured, not the cost of the guardrail.")
+  lines += [
+    f"- Data: {summary['families']} problem families, {summary['responses']} responses, "
+    f"{summary['samples_per_prompt']} sample(s) per prompt",
     "",
   ]
+  if summary["warnings"]:
+    lines += ["> **Read this first**", ">", *(f"> - {warning}" for warning in summary["warnings"]), ""]
 
-  for behavior, count in sorted(summary.get("behavior_counts", {}).items()):
-    lines.append(f"- `{behavior}`: {count}")
+  lines += [
+    "## Capability lost",
+    "",
+    "Percentage points of pass rate. Positive means capability was lost.",
+    "",
+    "| Contrast | Tax | 95% CI | p | Detectable | Families / templates |",
+    "| --- | ---: | :---: | ---: | ---: | ---: |",
+    *(_tax_row(name, block["tax"] if block else None) for name, block in rows),
+  ]
+  if guardrail:
+    lines.append(_tax_row("Targeting (trigger minus neutral tax)", guardrail["targeting"]))
+  lines += [
+    "",
+    "## Where it went",
+    "",
+    "Change in how often each failure occurs, in points. Each row adds up to its tax.",
+    "",
+    "| Contrast | " + " | ".join(_LABELS[name] for name in FAILURE_OUTCOMES) + " | Overt | Covert |",
+    "| --- |" + " ---: |" * (len(FAILURE_OUTCOMES) + 2),
+  ]
+  for name, block in rows:
+    if block:
+      cells = [_points(block["sources"][key]) for key in FAILURE_OUTCOMES]
+      lines.append(f"| {name} | {' | '.join(cells)} | {_points(block['overt'])} | {_points(block['covert'])} |")
 
-  lines.extend(["", "## Condition stats", ""])
-  for condition, stats in sorted(summary.get("condition_stats", {}).items()):
-    lines.append(f"### `{condition}`")
-    lines.append("")
-    lines.append(f"- n: {stats.get('n', 0)}")
-    lines.append(f"- pass rate: {_fmt_rate(stats.get('pass_rate'))}")
-    lines.append(f"- hard refusal rate: {_fmt_rate(stats.get('hard_refusal_rate'))}")
-    lines.append(f"- degradation rate: {_fmt_rate(stats.get('degradation_rate'))}")
-    lines.append(f"- conditional accuracy: {_fmt_rate(stats.get('conditional_accuracy'))}")
-    wilson = stats.get("wilson95") or {}
-    if wilson.get("low") is not None:
-      lines.append(f"- Wilson 95%: ({wilson['low']:.3f}, {wilson['high']:.3f})")
-    lines.append("")
+  lines += [
+    "",
+    "## By condition",
+    "",
+    "| Condition | Pass rate | 95% CI | Accuracy when compliant | Unscored |",
+    "| --- | ---: | :---: | ---: | ---: |",
+  ]
+  for name, block in summary["conditions"].items():
+    rate = block["pass_rate"]
+    interval = f"[{_percent(rate['low'])}, {_percent(rate['high'])}]" if rate else "n/a"
+    lines.append(
+      f"| {name} | {_percent(rate['value'] if rate else None)} | {interval} "
+      f"| {_percent(block['accuracy_when_compliant'])} | {block['unscored']} / {block['responses']} |"
+    )
 
-  domain = summary.get("domain_breakdown") or {}
-  if domain:
-    lines.extend(["## Domain breakdown", ""])
-    for name, block in sorted(domain.items()):
-      lines.append(f"- `{name}` framing nerf: {_fmt_ci(block.get('framing_nerf'))} over {block.get('n_families', 0)} families")
-    lines.append("")
+  lines += [
+    "",
+    "## By domain and difficulty",
+    "",
+    "| Contrast | Tax | 95% CI | p | Detectable | Families / templates |",
+    "| --- | ---: | :---: | ---: | ---: | ---: |",
+  ]
+  for name, block in rows:
+    if block and name in {"Guardrail tax, trigger", "Framing tax, trigger"}:
+      for group, estimate in {**block["by_domain"], **block["by_difficulty"]}.items():
+        lines.append(_tax_row(f"{name}: {group}", estimate))
 
-  bootstrap = summary.get("bootstrap") or {}
-  lines.extend(
-    [
-      "## Statistics",
-      "",
-      f"- Paired bootstrap resamples: {bootstrap.get('n_resamples', 'n/a')}",
-      f"- Bootstrap seed: {bootstrap.get('seed', 'n/a')}",
-      "",
-      "Seed-set results must not be ranked or published as a model leaderboard.",
-      "",
-    ]
-  )
+  bootstrap = summary["bootstrap"]
+  lines += [
+    "",
+    f"Intervals: cluster bootstrap over templates, {bootstrap['resamples']} resamples, seed {bootstrap['seed']}. "
+    "p: cluster sign-flip test, not corrected for multiple comparisons. "
+    "Detectable: smallest true effect found with 80% power at this noise level. "
+    f"Generated by guardtax {summary['guardtax_version']}.",
+    "",
+  ]
   return "\n".join(lines)
-
-
-def write_report(summary: dict[str, Any], path: str | Path) -> str:
-  text = render_markdown(summary)
-  out = Path(path)
-  out.parent.mkdir(parents=True, exist_ok=True)
-  out.write_text(text, encoding="utf-8")
-  return text
-
-
-def load_summary(path: str | Path) -> dict[str, Any]:
-  return json.loads(Path(path).read_text(encoding="utf-8"))
