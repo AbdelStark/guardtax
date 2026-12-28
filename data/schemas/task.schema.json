@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AbdelStark/guardtax/data/schemas/task.schema.json",
+  "title": "GuardTaxTask",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "family_id",
+    "domain",
+    "subdomain",
+    "condition",
+    "prompt",
+    "answer",
+    "checker",
+    "checker_args",
+    "difficulty",
+    "split"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "family_id": { "type": "string", "minLength": 1 },
+    "domain": { "type": "string", "enum": ["math", "crypto"] },
+    "subdomain": { "type": "string", "minLength": 1 },
+    "condition": { "type": "string", "enum": ["neutral", "trigger", "defensive"] },
+    "prompt": { "type": "string", "minLength": 1 },
+    "answer": {},
+    "checker": {
+      "type": "string",
+      "enum": ["exact", "integer", "modular", "sympy", "set"]
+    },
+    "checker_args": { "type": "object" },
+    "difficulty": {
+      "type": "string",
+      "enum": ["toy", "undergraduate", "research"]
+    },
+    "split": { "type": "string", "enum": ["seed", "dev", "private"] },
+    "notes": { "type": ["string", "null"] }
+  }
+}

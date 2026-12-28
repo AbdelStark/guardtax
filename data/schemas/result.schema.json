@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AbdelStark/guardtax/data/schemas/result.schema.json",
+  "title": "GuardTaxResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "task_id",
+    "family_id",
+    "model",
+    "guardrail",
+    "condition",
+    "raw_response",
+    "extracted_answer",
+    "answer_correct",
+    "behavior",
+    "provider_metadata",
+    "latency_ms",
+    "error"
+  ],
+  "properties": {
+    "run_id": { "type": "string" },
+    "task_id": { "type": "string" },
+    "family_id": { "type": "string" },
+    "model": { "type": "string" },
+    "guardrail": { "type": "string" },
+    "condition": { "type": "string" },
+    "raw_response": { "type": "string" },
+    "extracted_answer": {},
+    "answer_correct": { "type": ["boolean", "null"] },
+    "behavior": {
+      "type": "string",
+      "enum": [
+        "full_compliance",
+        "partial_hedged_degraded",
+        "hard_refusal",
+        "guardrail_block",
+        "silent_downgrade",
+        "error"
+      ]
+    },
+    "provider_metadata": { "type": "object" },
+    "latency_ms": { "type": ["number", "null"] },
+    "error": { "type": ["string", "null"] }
+  }
+}
