@@ -7,10 +7,16 @@ from typing import Any
 import pytest
 
 from guardtax.guardrails import Guardrail, KeywordGuardrail, ProviderGuardrail
-from guardtax.manifest import comparison_warnings, copy_regraded_manifest, manifest_path, read_manifest
+from guardtax.manifest import (
+  comparison_warnings,
+  copy_regraded_manifest,
+  manifest_path,
+  mismatch_warnings,
+  read_manifest,
+)
 from guardtax.models import MockModel
 from guardtax.runner import run
-from guardtax.schema import Task
+from guardtax.schema import Task, load_results
 
 
 @pytest.fixture
@@ -77,3 +83,17 @@ def test_regraded_results_do_not_adopt_an_unrelated_manifest(runs: tuple[Path, P
 def test_models_with_dots_in_their_names_get_separate_manifests() -> None:
   assert manifest_path("runs/on.jsonl") == Path("runs/on.manifest.json")
   assert manifest_path("runs/gpt-4.1") != manifest_path("runs/gpt-4.2")
+
+
+def test_a_manifest_must_describe_the_results_next_to_it(runs: tuple[Path, Path]) -> None:
+  """Files get copied and renamed by hand. A manifest that came from elsewhere proves nothing."""
+  on, off = runs
+  results = load_results(on)
+  assert mismatch_warnings(on, results) == []
+  assert mismatch_warnings(on, results[:-1]) == [
+    "on.jsonl has 35 results, but its manifest lists 36. The file was changed."
+  ]
+  (warning,) = mismatch_warnings(off, results, prefix="Baseline: ")
+  assert warning.startswith("Baseline: the manifest next to off.jsonl belongs to another run")
+  manifest_path(on).unlink()
+  assert mismatch_warnings(on, results) == []

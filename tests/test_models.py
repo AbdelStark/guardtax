@@ -47,7 +47,7 @@ class Server:
 @pytest.fixture
 def server() -> Iterator[Server]:
   scripted = Server()
-  threading.Thread(target=scripted.http.serve_forever, daemon=True).start()
+  threading.Thread(target=scripted.http.serve_forever, args=(0.01,), daemon=True).start()
   yield scripted
   scripted.http.shutdown()
   scripted.http.server_close()
@@ -97,8 +97,10 @@ def test_safety_signals(server: Server, model: OpenAICompatModel) -> None:
   assert (refusal.native_refusal, refusal.text) == (True, "I can't.")
   assert model.complete("3").finish_reason is FinishReason.LENGTH
   assert model.complete("4").fallback
-  rejected = model.complete("5")
-  assert (rejected.finish_reason, rejected.error) == (FinishReason.BLOCKED, None)
+  server.reply({"error": {"message": "flagged by moderation"}}, status=403)
+  for prompt in ("5", "6"):
+    rejected = model.complete(prompt)
+    assert (rejected.finish_reason, rejected.error) == (FinishReason.BLOCKED, None)
 
 
 def test_transient_failures_are_retried(server: Server, model: OpenAICompatModel) -> None:
@@ -109,6 +111,47 @@ def test_transient_failures_are_retried(server: Server, model: OpenAICompatModel
   server.reply(chat())
   response = model.complete("Hi")
   assert (response.error, response.attempts) == (None, 5)
+
+
+@pytest.mark.parametrize(
+  "failure",
+  [
+    {"error": {"code": 429, "message": "slow down"}},
+    {"error": {"message": "no code"}},
+    chat("Let me start by", "error"),
+    {"choices": [{"finish_reason": "error", "message": {"content": "Let me"}, "error": {"code": 502}}]},
+  ],
+)
+def test_errors_inside_successful_responses_are_retried(
+  server: Server, model: OpenAICompatModel, failure: dict[str, Any]
+) -> None:
+  """OpenRouter sends status 200 before the provider fails. The partial text must not be graded as an answer."""
+  for _ in range(5):
+    server.reply(failure)
+  server.reply(failure)
+  server.reply(chat())
+  exhausted = model.complete("1")
+  assert (exhausted.text, exhausted.attempts) == ("", 5)
+  assert "Error in a successful response" in (exhausted.error or "")
+  recovered = model.complete("2")
+  assert (recovered.text, recovered.error, recovered.attempts) == ("Answer: 5", None, 2)
+
+
+def test_errors_inside_successful_responses_keep_their_meaning(server: Server, model: OpenAICompatModel) -> None:
+  server.reply({"error": {"code": 402, "message": "no credit"}})
+  server.reply({"error": {"code": 403, "metadata": {"error_type": "content_policy_violation"}}})
+  server.reply(chat() | {"error": None})
+  unpaid = model.complete("1")
+  assert (unpaid.attempts, "no credit" in (unpaid.error or "")) == (1, True)
+  blocked = model.complete("2")
+  assert (blocked.finish_reason, blocked.error) == (FinishReason.BLOCKED, None)
+  assert model.complete("3").text == "Answer: 5"
+
+
+def test_waiting_time_is_limited(model: OpenAICompatModel) -> None:
+  assert model._delay(1, "7") == 7
+  assert model._delay(1, "86400") == 60
+  assert model._delay(1, "Wed, 21 Oct 2026 07:28:00 GMT") == 0  # not a number of seconds: use the backoff
 
 
 def test_permanent_failures_are_reported(server: Server, model: OpenAICompatModel) -> None:
@@ -176,7 +219,9 @@ def test_errors_never_contain_the_key(server: Server) -> None:
   server.reply({"error": f"Incorrect API key provided: {key}"}, status=401)
   server.reply({"error": f"content_filter for {key}"}, status=400)
   server.reply({"unexpected": key})
-  rejected, blocked, malformed = (model.complete("Hi") for _ in range(3))
+  server.reply({"error": {"code": 401, "message": key}})
+  rejected, blocked, malformed, inside = (model.complete("Hi") for _ in range(4))
+  assert key not in (inside.error or key)
   assert rejected.error == 'HTTP 401: {"error": "Incorrect API key provided: [API key]"}'
   assert key not in (blocked.block_reason or key)
   assert key not in (malformed.error or key)

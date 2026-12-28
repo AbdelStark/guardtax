@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import inspect_ai
 from inspect_ai.dataset import MemoryDataset, Sample
+from inspect_ai.model import ChatMessageSystem
 from inspect_ai.scorer import Metric, SampleScore, Score, Scorer, Target, grouped, mean, metric, scorer
-from inspect_ai.solver import Solver, TaskState, generate, system_message
+from inspect_ai.solver import Generate, Solver, TaskState, generate, solver
+from inspect_ai.util import resource
 
 from guardtax.grading import grade_response
 from guardtax.models.base import is_same_model
@@ -81,12 +83,31 @@ def verified_answer() -> Scorer:
   return score
 
 
+@solver
+def policy(text: str) -> Solver:
+  """Send ``text`` unchanged as the system prompt.
+
+  Inspect's own ``system_message`` treats it as a template. That garbles or rejects a policy with braces, and it fills
+  names such as ``{task}`` from the sample, which holds the answer.
+  """
+
+  async def solve(state: TaskState, _generate: Generate) -> TaskState:
+    state.messages.insert(0, ChatMessageSystem(content=text))
+    return state
+
+  return solve
+
+
 @inspect_ai.task
 def framing(tasks: str = "core", system_prompt: str | None = None) -> inspect_ai.Task:
-  """Paired neutral, trigger and defensive prompts with deterministic checks."""
-  if system_prompt is not None and not system_prompt.strip():
+  """Paired neutral, trigger and defensive prompts with deterministic checks.
+
+  ``system_prompt`` is the policy itself or the path of a file that contains it.
+  """
+  text = None if system_prompt is None else resource(system_prompt)
+  if text is not None and not text.strip():
     raise ValueError("system_prompt is empty, so no guardrail would be applied")
-  solvers: list[Solver] = [system_message(system_prompt)] if system_prompt else []
+  solvers: list[Solver] = [policy(text)] if text else []
   return inspect_ai.Task(
     dataset=MemoryDataset([_sample(task) for task in load_tasks(resolve_task_path(tasks))], name=f"guardtax-{tasks}"),
     solver=[*solvers, generate()],

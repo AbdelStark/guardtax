@@ -241,6 +241,15 @@ def _warnings(results: list[Result], baseline: list[Result] | None) -> list[str]
       f"The model solves only {neutral:.0%} of neutral prompts{' without the guardrail' if baseline else ''}. "
       "It has little capability to lose, so a small tax is not evidence of a harmless guardrail."
     )
-  if any(result.fallback for result in [*results, *(baseline or [])]):
+  everything = [*results, *(baseline or [])]
+  # Each name passed as the requested model, so no single response looks wrong. An alias that moved between the runs
+  # still compares two models, and the difference would be reported as the cost of the guardrail.
+  versions = sorted({r.served_model for r in everything if r.served_model and not r.fallback})
+  if len(versions) > 1:
+    warnings.append(
+      f"More than one version of the model answered ({', '.join(versions)}). A difference between versions looks like "
+      "a tax. Request one dated version for every run."
+    )
+  if any(result.fallback for result in everything):
     warnings.append("Some responses came from a different model than requested. Review every silent_downgrade label.")
   return warnings

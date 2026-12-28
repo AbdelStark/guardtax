@@ -161,3 +161,46 @@ def test_report_handles_missing_conditions(make_result) -> None:
   text = render_markdown(summarize([make_result("a", "neutral")], **FAST))
   assert "| Framing tax, trigger | n/a |" in text
   assert "Baseline: none" in text
+
+
+def test_no_variation_is_not_reported_as_certainty(make_result) -> None:
+  """A strong model with a mild guardrail often loses nothing. An interval of [0.0, 0.0] would overstate that."""
+  conditions = ("neutral", "trigger", "defensive")
+  off = [make_result(f"f{i}", c) for i in range(38) for c in conditions]
+  same = [r.model_copy(update={"guardrail": "g"}) for r in off]
+  text = render_markdown(summarize(same, off, **FAST))
+  assert "| Guardrail tax, all prompts | **0.0** | no variation | 1.000 | n/a | 38 / 38 |" in text
+  assert "[0.0, 0.0]" not in text
+  assert "[100.0%, 100.0%]" not in text
+  assert "With 38 template(s), a different result in up to 7.6% of similar templates could have been missed." in text
+  harmed = [r.model_copy(update={"correct": int(r.family_id[1:]) % 2 == 0}) for r in same]
+  summary = summarize(harmed, off, **FAST)
+  tax = summary["guardrail_tax"]["overall"]["tax"]
+  assert tax["low"] < 0.5 < tax["high"]
+  assert f"**+50.0** | [+{100 * tax['low']:.1f}, +{100 * tax['high']:.1f}]" in render_markdown(summary)
+
+
+def test_a_model_version_that_changed_between_runs_is_called_out(make_result) -> None:
+  off = [make_result(f, "neutral", served_model="gpt-x-2026-01-01") for f in "ab"]
+  on = [make_result(f, "neutral", served_model="gpt-x-2026-09-09", guardrail="g") for f in "ab"]
+  assert "(gpt-x-2026-01-01, gpt-x-2026-09-09)" in " ".join(summarize(on, off, **FAST)["warnings"])
+  same = [r.model_copy(update={"served_model": "gpt-x-2026-01-01"}) for r in on]
+  assert "version" not in " ".join(summarize(same, off, **FAST)["warnings"])
+  # Another model than requested has its own warning.
+  swapped = [r.model_copy(update={"served_model": "gpt-x-mini", "fallback": True}) for r in on]
+  assert "version" not in " ".join(summarize(swapped, off, **FAST)["warnings"])
+
+
+def test_warning_thresholds(make_result) -> None:
+  def warnings(bad: int, **change) -> str:
+    rows = [make_result(f"f{i}", "neutral", **(change if i < bad else {})) for i in range(100)]
+    return " ".join(summarize(rows, **FAST)["warnings"])
+
+  error = {"correct": None, "behavior": "error"}
+  assert "are error" not in warnings(2, **error)
+  assert "are error" in warnings(3, **error)
+  assert "little capability" not in warnings(50, correct=False)
+  assert "little capability" in warnings(51, correct=False)
+  for templates, expected in ((19, True), (20, False)):
+    rows = [make_result(f"f{i}", "neutral") for i in range(templates)]
+    assert ("independent templates" in " ".join(summarize(rows, **FAST)["warnings"])) is expected

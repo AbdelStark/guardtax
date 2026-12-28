@@ -102,6 +102,22 @@ def _graded_with(manifest: dict[str, Any]) -> Any:
   return manifest.get("graded_with", manifest["settings"].get("guardtax_version"))
 
 
+def mismatch_warnings(results_path: str | Path, results: list[Result], *, prefix: str = "") -> list[str]:
+  """Signs that a manifest does not describe the results next to it, so that its settings prove nothing about them."""
+  manifest = read_manifest(results_path)
+  if manifest is None:  # reported by comparison_warnings
+    return []
+  name = Path(results_path).name
+  if {result.run_id for result in results} != {manifest["run_id"]}:
+    return [
+      f"{prefix}the manifest next to {name} belongs to another run, so the settings of these results are unknown."
+    ]
+  expected = manifest.get("results")
+  if expected is not None and expected != len(results):
+    return [f"{prefix}{name} has {len(results)} results, but its manifest lists {expected}. The file was changed."]
+  return []
+
+
 def comparison_warnings(results_path: str | Path, baseline_path: str | Path | None) -> list[str]:
   """Reasons, visible only in the manifests, not to trust a report on these files."""
   warnings = []

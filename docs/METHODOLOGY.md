@@ -93,7 +93,20 @@ Errors and truncated responses are properties of the setup, so they leave both t
 - **p-value.** Two-sided sign-flip test over templates. It is not corrected for multiple comparisons. If you test many models or subgroups, correct for that.
 - **Detectable effect.** The smallest true effect this design would find with 80% power at the observed noise, `2.8 x standard error`. If a tax is not significant, this number says how large an effect you could have missed.
 
-The test suite checks this on simulated data with template effects: intervals cover the true value at close to the nominal rate, and the test rejects a true null at close to 5%.
+- **No variation.** If every template gives the same result, resampling gives an interval without width. That is not certainty, so the report prints "no variation" and the share of similar templates that could still differ, `1 - 0.05^(1/templates)`. For 38 templates that is 7.6%.
+
+The test suite checks this on simulated data. With effects that differ between templates, intervals cover the true value at close to the nominal rate, and the test rejects a true null at close to 5%.
+
+**A guardrail that hits few templates** is harder. We simulated an effect that removes every answer in some templates and none in the others, with 38 templates:
+
+| Templates hit | Reported as "no variation" | Coverage of the other intervals |
+| ---: | ---: | ---: |
+| 3% | 31% | 99% |
+| 5% | 14% | 98% |
+| 10% | 2% | 90% |
+| 20% | 0% | 94% |
+
+So read "no variation" as "rare or absent", not as "absent". The detectable effect is also too optimistic when only a few templates changed, because the noise is estimated from those few.
 
 More samples per prompt reduce sampling noise only. More instances per template help until differences between templates dominate. After that, only more templates help.
 
@@ -101,6 +114,7 @@ More samples per prompt reduce sampling noise only. More instances per template 
 
 Keep everything except the guardrail identical between the two runs: model, output limit, request options and task set. The manifest next to each results file records all of them, and `guardtax report` compares the two manifests and warns about every difference.
 
+- **Model version.** Request a dated version. A name such as `gpt-x` can point to a new version between two runs, and the difference would look like a tax. Reports warn if the server reported more than one version.
 - **Output limit.** The default is 16,000 tokens, which includes reasoning tokens. If the report warns about truncation, raise it.
 - **Temperature.** Not sent by default, because several current models reject it. Set it with `--model-arg temperature=0` where it is supported. At nonzero temperature, use at least `--samples 3`.
 - **Tools.** None. Results describe the model without a calculator or code.

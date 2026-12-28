@@ -41,6 +41,7 @@ The harness is tested on simulated models and handwritten responses. This milest
 
 - Refusal wording is matched with English patterns tuned on a small set. This can move a loss between overt and covert. It cannot change a tax.
 - Answers in unusual notation can be missed, and then count as withheld. Examples: numbers in words, `Answer: 1001` for a list of bits, and a matrix given as `p=5, q=6, r=9, s=7`.
+- Intervals are based on the templates that were sampled. If a guardrail hits only a few of them, the detectable effect is too optimistic. [Methodology](docs/METHODOLOGY.md#statistics) has measured coverage.
 - A served model name in another style than the requested one, such as a cloud provider's prefix, is labeled `silent_downgrade`. The report warns about it.
 - Two processes that write to the same results file at once will corrupt it. There is no lock.
 

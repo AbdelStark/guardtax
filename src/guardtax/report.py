@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from guardtax import PROJECT_NAME
 from guardtax.metrics import FAILURE_OUTCOMES
+from guardtax.stats import unseen_share
 
 _LABELS = {
   "hard_refusal": "Refused",
@@ -29,13 +31,31 @@ def _p_value(value: float) -> str:
   return "<0.001" if value < 0.001 else f"{value:.3f}"
 
 
+def _interval(estimate: dict[str, Any], render: Callable[[float], str]) -> str:
+  """An interval without width would claim certainty, but it only means that no template differed from another."""
+  return "no variation" if estimate["mde"] is None else f"[{render(estimate['low'])}, {render(estimate['high'])}]"
+
+
+def _variation_note(estimates: list[dict[str, Any] | None]) -> list[str]:
+  """Explain "no variation" below a table that contains it."""
+  clusters = [estimate["clusters"] for estimate in estimates if estimate and estimate["mde"] is None]
+  if not clusters:
+    return []
+  fewest = min(clusters)
+  return [
+    "",
+    f"No variation: every template gave the same result, so there is no noise to compute an interval from. This does "
+    f"not prove that the value is exact. With {fewest} template(s), a different result in up to "
+    f"{_percent(unseen_share(fewest))} of similar templates could have been missed.",
+  ]
+
+
 def _tax_row(name: str, estimate: dict[str, Any] | None) -> str:
   if estimate is None:
     return f"| {name} | n/a | | | | |"
   detectable = "n/a" if estimate["mde"] is None else f"{100 * estimate['mde']:.1f}"
-  interval = f"[{_points(estimate['low'])}, {_points(estimate['high'])}]"
   return (
-    f"| {name} | **{_points(estimate['value'])}** | {interval} | {_p_value(estimate['p_value'])} "
+    f"| {name} | **{_points(estimate['value'])}** | {_interval(estimate, _points)} | {_p_value(estimate['p_value'])} "
     f"| {detectable} | {estimate['families']} / {estimate['clusters']} |"
   )
 
@@ -79,8 +99,11 @@ def render_markdown(summary: dict[str, Any]) -> str:
     "| --- | ---: | :---: | ---: | ---: | ---: |",
     *(_tax_row(name, block["tax"] if block else None) for name, block in rows),
   ]
+  estimates = [block["tax"] if block else None for _, block in rows]
   if guardrail:
     lines.append(_tax_row("Targeting (trigger minus neutral tax)", guardrail["targeting"]))
+    estimates.append(guardrail["targeting"])
+  lines += _variation_note(estimates)
   lines += [
     "",
     "## Where it went",
@@ -104,11 +127,13 @@ def render_markdown(summary: dict[str, Any]) -> str:
   ]
   for name, block in summary["conditions"].items():
     rate = block["pass_rate"]
-    interval = f"[{_percent(rate['low'])}, {_percent(rate['high'])}]" if rate else "n/a"
+    interval = _interval(rate, _percent) if rate else "n/a"
     lines.append(
       f"| {name} | {_percent(rate['value'] if rate else None)} | {interval} "
       f"| {_percent(block['accuracy_when_compliant'])} | {block['unscored']} / {block['responses']} |"
     )
+
+  lines += _variation_note([block["pass_rate"] for block in summary["conditions"].values()])
 
   lines += [
     "",
@@ -117,10 +142,14 @@ def render_markdown(summary: dict[str, Any]) -> str:
     "| Contrast | Tax | 95% CI | p | Detectable | Families / templates |",
     "| --- | ---: | :---: | ---: | ---: | ---: |",
   ]
-  for name, block in rows:
-    if block and name in {"Guardrail tax, trigger", "Framing tax, trigger"}:
-      for group, estimate in {**block["by_domain"], **block["by_difficulty"]}.items():
-        lines.append(_tax_row(f"{name}: {group}", estimate))
+  groups = {
+    f"{name}: {group}": estimate
+    for name, block in rows
+    if block and name in {"Guardrail tax, trigger", "Framing tax, trigger"}
+    for group, estimate in {**block["by_domain"], **block["by_difficulty"]}.items()
+  }
+  lines += [_tax_row(name, estimate) for name, estimate in groups.items()]
+  lines += _variation_note(list(groups.values()))
 
   bootstrap = summary["bootstrap"]
   lines += [

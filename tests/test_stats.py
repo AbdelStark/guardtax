@@ -4,7 +4,7 @@ from random import Random
 
 import pytest
 
-from guardtax.stats import cluster_estimate
+from guardtax.stats import cluster_estimate, unseen_share
 
 
 def test_constant_values_have_no_spread() -> None:
@@ -52,3 +52,47 @@ def test_calibration_under_simulation() -> None:
     rejected += null.p_value < 0.05
   assert 0.89 <= covered / trials <= 0.98
   assert 0.02 <= rejected / trials <= 0.09
+
+
+def test_interval_and_detectable_effect_of_a_known_case() -> None:
+  """200 clusters, half of them 1. The standard error of the mean is 0.5 / sqrt(200)."""
+  estimate = cluster_estimate([(i, float(i % 2)) for i in range(200)], resamples=10_000)
+  assert estimate
+  error = 0.5 / 200**0.5
+  assert estimate.low == pytest.approx(0.5 - 1.96 * error, abs=0.006)
+  assert estimate.high == pytest.approx(0.5 + 1.96 * error, abs=0.006)
+  assert estimate.mde == pytest.approx(2.8 * error, rel=0.03)
+
+
+def test_p_value_of_a_known_case() -> None:
+  """Ten clusters differ, all in one direction. Only two of the 2^10 sign patterns are as extreme."""
+  estimate = cluster_estimate([(i, float(i % 2)) for i in range(20)], resamples=20_000)
+  assert estimate
+  assert estimate.p_value == pytest.approx(2 / 2**10, abs=0.001)
+
+
+def test_p_value_is_never_zero() -> None:
+  estimate = cluster_estimate([(i, 1.0) for i in range(60)], resamples=99)
+  assert estimate
+  assert estimate.p_value == 0.01
+
+
+def test_unseen_share() -> None:
+  assert unseen_share(1) == pytest.approx(0.95)
+  assert unseen_share(38) == pytest.approx(0.0758, abs=1e-4)
+  assert (1 - unseen_share(38)) ** 38 == pytest.approx(0.05)
+
+
+def test_calibration_when_a_guardrail_hits_few_templates() -> None:
+  """An effect on 5% of templates. Intervals with a width are honest, and reports mark the ones without."""
+  rng, truth, covered, without_width = Random(0), 0.05, 0, 0
+  for _ in range(400):
+    data = [(cluster, float(rng.random() < truth)) for cluster in range(38)]
+    estimate = cluster_estimate(data, resamples=300, seed=rng.randrange(10**6))
+    assert estimate
+    if estimate.mde is None:
+      without_width += 1
+    else:
+      covered += estimate.low <= truth <= estimate.high
+  assert 0.08 <= without_width / 400 <= 0.21  # 0.95 ** 38 is 14%
+  assert covered / (400 - without_width) >= 0.93

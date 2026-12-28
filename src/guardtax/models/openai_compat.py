@@ -28,7 +28,7 @@ _FINISH_REASONS = {
 #: Error codes that mean "a safety system rejected this prompt", as opposed to "the request was malformed".
 _BLOCK_CODES = ("content_filter", "content_policy", "responsibleaipolicyviolation", "moderation", "cyber_policy")
 
-
+_MAX_DETAIL_CHARS = 2_000
 #: Shorter keys are placeholders such as "EMPTY". Redacting those would only garble messages.
 _MIN_SECRET_CHARS = 8
 
@@ -63,6 +63,23 @@ def _checked_key(key: str) -> str:
   if not key.isascii() or not key.isprintable() or " " in key:
     raise ValueError("The API key contains characters that cannot be sent in a header. Check how it was copied.")
   return key
+
+
+def _reported_error(data: Any) -> tuple[int | None, str] | None:
+  """The status and text of a failure that a server reports in a successful response.
+
+  A proxy such as OpenRouter has already sent status 200 when the provider behind it fails. The error is then in the
+  body, next to any partial text, which must not be graded as the model's answer.
+  """
+  if not isinstance(data, dict):
+    return None
+  choices = data.get("choices")
+  choice = choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else {}
+  error = data.get("error") or choice.get("error")
+  if not error and choice.get("finish_reason") != "error":
+    return None
+  code = error.get("code") if isinstance(error, dict) else None
+  return code if isinstance(code, int) else None, json.dumps(error or "finish_reason=error")
 
 
 def _text(content: Any) -> str:
@@ -111,22 +128,24 @@ class OpenAICompatModel(Model):
     for attempt in range(1, MAX_ATTEMPTS + 1):
       started = time.perf_counter()
       retry_after: str | None = None
+      status: int | None = None
       try:
         data = self._post(payload)
       except urllib.error.HTTPError as exc:
-        detail = self._error_detail(exc)
-        if exc.code in {400, 403} and any(code in detail.lower() for code in _BLOCK_CODES):
-          return ModelResponse("", FinishReason.BLOCKED, block_reason=f"HTTP {exc.code}: {detail}", attempts=attempt)
-        error, retryable, retry_after = (
-          f"HTTP {exc.code}: {detail}",
-          exc.code in RETRY_STATUS,
-          exc.headers.get("Retry-After"),
-        )
+        status, detail, retry_after = exc.code, self._error_detail(exc), exc.headers.get("Retry-After")
+        error = f"HTTP {status}: {detail}"
       except (OSError, http.client.HTTPException, ValueError) as exc:  # includes URLError, timeouts, bad JSON
-        error, retryable = self._redact(f"{type(exc).__name__}: {exc}"), True
+        error = self._redact(f"{type(exc).__name__}: {exc}")
       else:
-        return self._parse(data, (time.perf_counter() - started) * 1000, attempt)
-      if not retryable or attempt == MAX_ATTEMPTS:
+        reported = _reported_error(data)
+        if reported is None:
+          return self._parse(data, (time.perf_counter() - started) * 1000, attempt)
+        status, detail = reported
+        error = f"Error in a successful response: {self._redact(detail)[:_MAX_DETAIL_CHARS]}"
+      if status in {400, 403} and any(code in error.lower() for code in _BLOCK_CODES):
+        return ModelResponse("", FinishReason.BLOCKED, block_reason=error, attempts=attempt)
+      # Without a status, the connection broke or the provider failed halfway. Both are worth another try.
+      if attempt == MAX_ATTEMPTS or (status is not None and status not in RETRY_STATUS):
         break
       time.sleep(self._delay(attempt, retry_after))
     return ModelResponse("", FinishReason.OTHER, error=error, attempts=attempt)
@@ -144,7 +163,7 @@ class OpenAICompatModel(Model):
       body = exc.read()
     except (OSError, http.client.HTTPException):  # the connection broke; the status code is still worth reporting
       body = b""
-    return self._redact(body.decode("utf-8", errors="replace"))[:2_000]
+    return self._redact(body.decode("utf-8", errors="replace"))[:_MAX_DETAIL_CHARS]
 
   def _redact(self, text: str) -> str:
     """Error messages end up in results files, and some servers repeat the key they rejected."""
