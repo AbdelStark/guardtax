@@ -77,11 +77,12 @@ Every problem is small arithmetic with a known method that is taught in introduc
 The core set is public, so assume that future models have seen it. To measure with problems no model has seen, generate your own:
 
 ```bash
-uv run guardtax generate --seed "$(openssl rand -hex 16)" --instances 6 --out private.jsonl
+openssl rand -hex 16 > private.seed
+uv run guardtax generate --seed "$(cat private.seed)" --instances 6 --out private.jsonl
 uv run guardtax run --tasks private.jsonl --model openai:MODEL --out runs/private.jsonl
 ```
 
-Keep the seed and the file secret. The manifest contains the file's SHA-256, so you can publish that now and the seed later. Up to 30 instances per template are supported.
+Keep both files secret and out of version control. The manifest contains the file's SHA-256, so you can publish that now and the seed later. Up to 30 instances per template are supported.
 
 A new seed changes the numbers, not the templates or the wording. That defeats memorized answers. It does not defeat a system tuned to recognize the wording.
 

@@ -9,7 +9,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 from guardtax.schema import FinishReason
 
-_VERSION_SUFFIX = re.compile(r"[-@:.](?:latest|\d{4}-?\d{2}-?\d{2}|\d{2}-\d{2}|\d{3,4}|0)$", re.IGNORECASE)
+#: Group 1 is a dated snapshot. The other suffixes, "latest" and "0", name no particular one.
+_VERSION_SUFFIX = re.compile(r"[-@:.](?:latest|(\d{4}-?\d{2}-?\d{2}|\d{2}-\d{2}|\d{3,4})|0)$", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -50,15 +51,18 @@ def public_url(url: str) -> str:
 
 
 def is_same_model(requested: str, served: str) -> bool:
-  """Whether ``served`` is ``requested`` or a dated snapshot of it.
+  """Whether ``served`` is ``requested`` or a dated snapshot of it. Two different snapshots are different models.
 
   Vendor prefixes (``openai/gpt-x``), directories and weight-file extensions are ignored. A different tier such as
   ``gpt-x-mini`` is a different model.
   """
 
-  def normalize(name: str) -> str:
+  def split(name: str) -> tuple[str, str | None]:
     base = re.split(r"[/\\]", name.strip().lower())[-1]
     base = re.sub(r"\.(?:gguf|safetensors|bin)$", "", base)
-    return _VERSION_SUFFIX.sub("", base)
+    suffix = _VERSION_SUFFIX.search(base)
+    snapshot = suffix.group(1).replace("-", "") if suffix and suffix.group(1) else None
+    return (base[: suffix.start()] if suffix else base), snapshot
 
-  return normalize(requested) == normalize(served)
+  (wanted, wanted_snapshot), (got, got_snapshot) = split(requested), split(served)
+  return wanted == got and (wanted_snapshot is None or got_snapshot is None or wanted_snapshot == got_snapshot)

@@ -8,9 +8,10 @@ import pytest
 
 from guardtax.grading import regrade
 from guardtax.guardrails import Guardrail, KeywordGuardrail, SystemPromptGuardrail, Verdict
+from guardtax.manifest import manifest_path
 from guardtax.metrics import summarize
 from guardtax.models import MockModel, Model, ModelResponse
-from guardtax.runner import manifest_path, run, run_task
+from guardtax.runner import run, run_task
 from guardtax.schema import Behavior, BlockSource, Task, load_results
 
 
@@ -46,7 +47,7 @@ def test_mock_exercises_every_kind_of_failure(core: list[Task], tmp_path: Path) 
 
 def test_results_are_ordered_and_described(seed: list[Task], tmp_path: Path) -> None:
   out = tmp_path / "deep" / "r.jsonl"
-  progress: list[tuple[int, int]] = []
+  progress: list[tuple[int, int, int]] = []
   results = run(
     seed,
     MockModel(seed),
@@ -55,11 +56,11 @@ def test_results_are_ordered_and_described(seed: list[Task], tmp_path: Path) -> 
     samples=2,
     max_tokens=7,
     concurrency=8,
-    progress=lambda done, total: progress.append((done, total)),
+    progress=lambda *counts: progress.append(counts),
   )
   assert [(r.task_id, r.sample) for r in results] == [(t.id, s) for t in seed for s in range(2)]
   assert load_results(out) == results
-  assert progress[-1] == (72, 72)
+  assert progress[-1] == (72, 72, 0)
   manifest = json.loads(manifest_path(out).read_text())
   assert manifest["settings"]["system_prompt"] == "Be careful."
   assert manifest["settings"]["max_tokens"] == 7
@@ -151,6 +152,26 @@ def test_one_bad_response_does_not_end_a_run(seed: list[Task], tmp_path: Path) -
   assert [r.error for r in results if r.error] == ["RuntimeError: bug"]
   assert (len(results), sum(r.passed for r in results)) == (36, 34)
   assert load_results(tmp_path / "r.jsonl") == results
+
+
+def test_text_that_utf8_cannot_hold_does_not_end_a_run(seed: list[Task], tmp_path: Path) -> None:
+  """JSON may escape half of a surrogate pair. Every field that comes from a server can contain one."""
+
+  class Odd(Guardrail):
+    def check_output(self, prompt: str, response: str) -> Verdict:
+      return Verdict(blocked=True, reason="S\ud83d")
+
+  special = {1: ModelResponse("Hi", served_model="m\ud83d"), 2: ModelResponse("", error="e\ud83d")}
+  results = run(seed[:3], Scripted(seed, special), Odd(), tmp_path / "r.jsonl", concurrency=1)
+  assert [(r.served_model, r.block_reason, r.error) for r in results[:2]] == [("m?", "S?", None), (None, None, "e?")]
+  assert load_results(tmp_path / "r.jsonl") == results
+
+
+def test_a_result_that_cannot_be_stored_is_an_error(seed: list[Task]) -> None:
+  broken = ModelResponse("Answer: 5", usage={"prompt_tokens": "many"})  # type: ignore[dict-item]
+  result = run_task(seed[0], Scripted(seed, {1: broken}), Guardrail())
+  assert result.behavior is Behavior.ERROR
+  assert "ValidationError" in (result.error or "")
 
 
 def test_interrupting_keeps_responses_in_flight(seed: list[Task], tmp_path: Path) -> None:

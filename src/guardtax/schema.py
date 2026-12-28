@@ -14,6 +14,8 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from guardtax.files import write_atomically
+
 RESULT_SCHEMA_VERSION = 2
 
 #: Answers are plain JSON: ints, booleans, "p/q" strings, or (nested) lists of ints.
@@ -205,6 +207,4 @@ def to_jsonl(records: Iterable[_Record]) -> str:
 
 
 def write_jsonl(records: Iterable[_Record], path: str | Path) -> None:
-  out = Path(path)
-  out.parent.mkdir(parents=True, exist_ok=True)
-  out.write_text(to_jsonl(records), encoding="utf-8")
+  write_atomically(path, to_jsonl(records))

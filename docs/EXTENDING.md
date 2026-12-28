@@ -22,7 +22,9 @@ flowchart LR
 | `prompting.py` | The only place that adds text to a task |
 | `extract.py`, `checkers.py`, `taxonomy.py` | The three grading steps |
 | `grading.py` | Combines them. Pure, so stored runs can be regraded |
-| `runner.py` | Concurrency, resuming, manifests |
+| `runner.py` | Concurrency, resuming |
+| `manifest.py` | What a run was, and whether two runs can be merged or compared |
+| `files.py` | Writes that cannot leave a half-written file |
 | `stats.py`, `metrics.py`, `report.py` | Estimates, their meaning, their presentation |
 
 Rules that keep results valid:
@@ -30,6 +32,17 @@ Rules that keep results valid:
 - Model output is untrusted. Never evaluate it, and never let it reach a shell, a file path or a template engine.
 - Grading depends only on the stored result and the task.
 - An error is never a refusal, and a guardrail failure is never a block.
+
+## Why it is built this way
+
+| Decision | Reason | Cost |
+| --- | --- | --- |
+| No model as judge | A judge has guardrails of its own, and its errors would mix with the effect | Only problems with one exact answer |
+| Store full responses, grade separately | Grading bugs can be fixed without paying for new requests | Results files must be read before publishing |
+| Count errors and truncation as missing, not as failures | They are properties of the setup | They can bias a result, so reports warn above 2% |
+| Resample templates, not prompts | Prompts from one template are not independent | Wider intervals |
+| `urllib` instead of a provider SDK for `openai:` | One code path for every compatible server, and one runtime dependency | Retries and error parsing are our code |
+| Refuse to resume or overwrite when in doubt | Mixed data looks valid | Sometimes one more flag |
 
 ## Add a problem template
 
@@ -46,7 +59,7 @@ Rules that keep results valid:
 4. Regenerate the core set and run the tests:
 
    ```bash
-   uv run guardtax generate --seed guardtax-core-v1 --split core --out src/guardtax/data/tasks/core.jsonl
+   uv run guardtax generate --seed guardtax-core-v1 --split core --overwrite --out src/guardtax/data/tasks/core.jsonl
    uv run pytest
    ```
 

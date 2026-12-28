@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -189,11 +191,32 @@ def test_prose_and_ambiguity_are_not_integers(text: str) -> None:
     ("Answer: 143 = 11 × 13", SET, [11, 13]),
     ("Answer: 11 × 13 = 143", SET, [11, 13]),
     ("Answer: I can't factor 143", SET, None),
+    ("Answer: 10\u204449", RATIONAL, "10/49"),
+    ("Answer: 10/49, or about 20.4%", RATIONAL, "10/49"),
+    ("Answer: \\langle 10, 6 \\rangle", SEQUENCE, [10, 6]),
+    ("Answer: \u27e810, 6\u27e9", SEQUENCE, [10, 6]),
+    ('Answer: ["10", "6"]', SEQUENCE, [10, 6]),
+    ("Answer: [5, 6; 9, 7]", SEQUENCE, [[5, 6], [9, 7]]),
+    ("Answer: 1 + x^3 \u2192 [1, 0, 0, 1]", SEQUENCE, [1, 0, 0, 1]),
+    ("<think>a</think>b</think> <think>c</think> Answer: true <think>", BOOLEAN, True),
   ],
 )
 def test_reads_other_types(text: str, kind: CheckerKind, expected: object) -> None:
   actual = extract_answer(text, kind)
   assert sorted(actual) == expected if kind is SET and isinstance(actual, list) else actual == expected
+
+
+LOOPS = [". ", "! ", "<think>", "so\n", "answer ", "answer:\n", "\\boxed{", "I can't ", "- ", "[", "5 "]
+
+
+@pytest.mark.parametrize("unit", LOOPS)
+@pytest.mark.parametrize("prefix", ["", "Answer: ", "answer"])
+def test_a_model_stuck_in_a_loop_is_graded_quickly(core: list[Task], prefix: str, unit: str) -> None:
+  """Linear patterns take milliseconds here. Quadratic ones took from 6 seconds to several minutes."""
+  text = prefix + unit * (120_000 // len(unit))
+  started = time.perf_counter()
+  grade_response(core[0], text)
+  assert time.perf_counter() - started < 2
 
 
 def test_model_output_is_never_evaluated(tmp_path) -> None:

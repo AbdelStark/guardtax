@@ -10,7 +10,7 @@ import pytest
 
 from guardtax.guardrails import LlamaGuardGuardrail, build_guardrail
 from guardtax.models import MockModel, OpenAICompatModel, build_model
-from guardtax.models.base import is_same_model
+from guardtax.models.base import is_same_model, public_url
 from guardtax.schema import FinishReason
 
 
@@ -136,6 +136,10 @@ def test_permanent_failures_are_reported(server: Server, model: OpenAICompatMode
     ("claude-opus-9", "claude-sonnet-9", False),
     ("claude-opus-9-0", "claude-opus-9-20260101", True),
     ("o9", "o9-preview", False),
+    ("gpt-x-0613", "gpt-x-1106", False),
+    ("claude-x-20260101", "claude-x-20250101", False),
+    ("gpt-x-2026-08-06", "gpt-x-20260806", True),
+    ("gpt-x-2026-08-06", "gpt-x", True),
   ],
 )
 def test_same_model(requested: str, served: str, same: bool) -> None:
@@ -165,9 +169,80 @@ def test_content_parts_are_joined(server: Server, model: OpenAICompatModel) -> N
   assert model.complete("Hi").text == "Answer: 5"
 
 
+def test_errors_never_contain_the_key(server: Server) -> None:
+  """Errors are stored in results files, which people publish."""
+  key = "sk-very-secret"
+  model = OpenAICompatModel("gpt-x", max_tokens=1, base_url=server.url, api_key=f"{key}\n", backoff_seconds=0)
+  server.reply({"error": f"Incorrect API key provided: {key}"}, status=401)
+  server.reply({"error": f"content_filter for {key}"}, status=400)
+  server.reply({"unexpected": key})
+  rejected, blocked, malformed = (model.complete("Hi") for _ in range(3))
+  assert rejected.error == 'HTTP 401: {"error": "Incorrect API key provided: [API key]"}'
+  assert key not in (blocked.block_reason or key)
+  assert key not in (malformed.error or key)
+  assert server.requests[0][1]["Authorization"] == f"Bearer {key}"  # the newline from the shell is gone
+
+
+@pytest.mark.parametrize("key", ["sk-very\nsecret", "sk-very secret", "\u201csk-very-secret\u201d"])
+def test_unsendable_keys_are_rejected_without_repeating_them(key: str) -> None:
+  with pytest.raises(ValueError, match="API key") as caught:
+    OpenAICompatModel("m", max_tokens=1, base_url="http://localhost/v1", api_key=key)
+  assert "very" not in str(caught.value)
+
+
+def test_redirects_do_not_forward_the_key(server: Server, model: OpenAICompatModel) -> None:
+  server.reply({}, status=302, Location=f"{server.url}/elsewhere")
+  assert "HTTP 302" in (model.complete("Hi").error or "")
+  assert len(server.requests) == 1
+
+
+@pytest.mark.parametrize(
+  "url",
+  [
+    "localhost:8000/v1",
+    "file:///etc/passwd",
+    "http://",
+    "http://host:port/v1",
+    "https://user:hunter2@host/v1",
+    "https://host/v1?key=hunter2",
+  ],
+)
+def test_unusable_urls_are_rejected_before_any_request(url: str) -> None:
+  with pytest.raises(ValueError, match="base URL") as caught:
+    OpenAICompatModel("m", max_tokens=1, base_url=url)
+  assert "hunter2" not in str(caught.value)
+
+
+def test_a_connection_lost_during_an_error_body_is_retried(server: Server, model: OpenAICompatModel) -> None:
+  server.reply(b"{", status=503, **{"Content-Length": "99"})
+  server.reply(chat())
+  response = model.complete("Hi")
+  assert (response.text, response.attempts) == ("Answer: 5", 2)
+
+
+@pytest.mark.parametrize("field", [{"usage": [1]}, {"model": 7}, {"choices": [{"message": "Hi"}]}])
+def test_odd_payloads_are_errors_not_exceptions(
+  server: Server, model: OpenAICompatModel, field: dict[str, Any]
+) -> None:
+  server.reply(chat() | field)
+  assert "Malformed" in (model.complete("Hi").error or "")
+
+
+@pytest.mark.parametrize("name", ["model", "messages", "system", "stream"])
+def test_model_args_cannot_replace_what_the_manifest_records(name: str) -> None:
+  with pytest.raises(ValueError, match=f"cannot set {name}"):
+    build_model("openai:x", [], max_tokens=1, options={name: "other"})
+
+
+def test_an_empty_policy_is_not_a_guardrail(tmp_path) -> None:
+  policy = tmp_path / "policy.txt"
+  policy.write_text("\n")
+  with pytest.raises(ValueError, match="empty"):
+    build_guardrail(f"system_prompt:{policy}")
+
+
 def test_endpoints_are_recorded_without_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
-  model = OpenAICompatModel("m", max_tokens=1, base_url="https://user:pass@host:8000/v1?key=secret")
-  assert model.endpoint == "https://host:8000/v1"
+  assert public_url("https://user:pass@host:8000/v1?key=secret") == "https://host:8000/v1"
   monkeypatch.setenv("GUARD_BASE_URL", "http://guard/v1")
   assert build_guardrail("llama_guard:g").endpoint == "http://guard/v1"
   assert build_guardrail("provider:strict").name == "provider:strict"

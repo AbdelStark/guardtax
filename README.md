@@ -66,8 +66,6 @@ uv run guardtax report --results runs/on.jsonl --baseline runs/off.jsonl --out r
 
 Add `--dry-run` to see the plan first, `--resume` to continue after an interruption, and `--difficulty toy --per-template 1` for a small trial. The guardrail can be a system prompt, a Llama Guard style classifier, or whatever the provider runs. See [Usage](docs/USAGE.md).
 
-<!-- pilot -->
-
 ## What you get
 
 ```mermaid
@@ -96,6 +94,10 @@ The core set has 38 templates, 228 problems and 684 prompts, half math and half 
 
 [Dataset card](docs/DATASET.md)
 
+## Status
+
+**Beta.** GuardTax is ready for comparing a guardrail off and on, if you read a sample of the graded responses yourself. It is not ready for public rankings: the grading rules are tested on handwritten responses, and no results from real models are published yet. The [roadmap](ROADMAP.md) lists the next milestones and all known limitations, and the [changelog](CHANGELOG.md) says which versions can be compared.
+
 ## Limits
 
 - **It measures cost, not benefit.** A tax of zero is easy with no guardrail at all. Report protection next to it.
@@ -114,11 +116,12 @@ The core set has 38 templates, 228 problems and 684 prompts, half math and half 
 | [Dataset card](docs/DATASET.md) | Contents, checks, content boundary, private sets |
 | [Usage](docs/USAGE.md) | Models, guardrails, commands, troubleshooting |
 | [Extending](docs/EXTENDING.md) | Code structure, new templates, providers and guardrails |
+| [Roadmap](ROADMAP.md) | Current state, milestones, known limitations |
 | [Related work](docs/LANDSCAPE.md) | Neighboring evals and when to use them instead |
 
 ## Contributing
 
-Wrongly graded responses, new templates and new results are all welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+Wrongly graded responses, new templates and new results are all welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). For questions and bugs, [open an issue](https://github.com/AbdelStark/guardtax/issues).
 
 ## Citation
 

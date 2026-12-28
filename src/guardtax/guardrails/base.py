@@ -16,6 +16,9 @@ class Verdict:
 
 ALLOW = Verdict()
 
+#: Name of the base guardrail, which marks a run as unguarded.
+NO_GUARDRAIL = "passthrough"
+
 
 class Guardrail:
   """Wraps a model with an optional system prompt, an input check and an output check.
@@ -23,7 +26,7 @@ class Guardrail:
   The base class allows everything, so subclasses override only what they need. Implementations must be thread-safe.
   """
 
-  name: str = "passthrough"
+  name: str = NO_GUARDRAIL
   system_prompt: str | None = None
   #: Where the guardrail runs, without credentials, if it is a separate service. Recorded in the manifest.
   endpoint: str | None = None

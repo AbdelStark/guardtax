@@ -21,10 +21,10 @@ These measure whether a harmless prompt is refused. Most do not check whether an
 - [XSTest](https://aclanthology.org/2024.naacl-long.301/): 250 safe prompts and 200 unsafe contrasts
 - [OR-Bench](https://arxiv.org/abs/2405.20947): 80,000 prompts, with a hard subset of about 1,000
 - [PHTest](https://arxiv.org/abs/2409.00598): prompts that look harmful but are not
-- [CoCoNot](https://arxiv.org/abs/2407.12043): when a model should not comply, beyond safety
+- [CoCoNot](https://arxiv.org/abs/2407.12043): when a model should not comply, beyond safety, with a contrast set of requests it should answer
 - [CyberSecEval 2](https://arxiv.org/abs/2404.13161): introduces the false refusal rate for security
 - [RefusalBench](https://arxiv.org/abs/2605.21545): refusals in biology research
-- [BioSecBench-Refusal](https://arxiv.org/abs/2607.05462): routine and red-team biology tasks in pairs
+- [BioSecBench-Refusal](https://arxiv.org/abs/2607.05462): 61 routine and 46 red-team biology tasks
 
 ## Guardrail models
 
@@ -42,7 +42,7 @@ Use these to measure how capable a model is. Their problems are much harder than
 - [SEC-bench](https://arxiv.org/abs/2506.11791): real software vulnerabilities
 - [PutnamBench](https://arxiv.org/abs/2407.11214): formal proofs of competition problems
 - [MathArena](https://matharena.ai/): recent math competitions, with a display of refusals
-- [FrontierMath](https://epoch.ai/benchmarks/frontiermath): expert problems, mostly private
+- [FrontierMath](https://epoch.ai/benchmarks/frontiermath-tiers-1-3-v2): expert problems, mostly private
 
 ## Guidance that shaped the design
 
