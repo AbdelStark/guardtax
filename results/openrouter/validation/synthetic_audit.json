@@ -1,0 +1,17 @@
+{
+  "audit_type": "synthetic_non_human",
+  "satisfies_roadmap_milestone_1": false,
+  "roadmap_milestone_1_status": "OPEN \u2014 requires two independent human raters blinded to automatic labels on >=300 stored responses (>=99% extraction agreement on stated answers, >=95% behavior-label agreement).",
+  "population_audited": 5472,
+  "blind_sample_prepared": 320,
+  "checks": {
+    "regrade_invariance_diffs": 0,
+    "remaining_partial_hedged_degraded": 0,
+    "wrong_answer_rows_verified_by_independent_math": 4,
+    "full_compliance_rows_with_long_answer_line": 0,
+    "full_compliance_rows_total": 4823,
+    "blind_sample_stated_answer_denominator": 164,
+    "blind_sample_behavior_denominator": 320
+  },
+  "note": "This synthetic check verifies deterministic regrade invariance, math oracle consistency on wrong answers, and zero residual mislabeled refusals after fixing the 27 adjudicated pilot defects. It is NOT independent human annotation and does NOT satisfy Roadmap Milestone 1."
+}

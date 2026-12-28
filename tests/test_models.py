@@ -228,6 +228,29 @@ def test_errors_never_contain_the_key(server: Server) -> None:
   assert server.requests[0][1]["Authorization"] == f"Bearer {key}"  # the newline from the shell is gone
 
 
+def test_errors_never_contain_account_identifiers(server: Server, model: OpenAICompatModel) -> None:
+  """Proxies such as OpenRouter include account identifiers in error bodies that are stored in results files."""
+  server.reply(
+    {
+      "error": {
+        "message": "Gemini blocked the request: safety",
+        "code": 403,
+        "metadata": {"provider_name": "Google", "provider_error_code": "safety"},
+      },
+      "user_id": "user_secretAccount123",
+    },
+    status=403,
+  )
+  server.reply({"error": {"code": 403, "message": "content_policy_violation"}, "account_id": "acct_secret456"})
+  server.reply({"unexpected": True, "org_id": "org_secret789"})
+  err_resp, blocked_resp, malformed_resp = (model.complete("Hi") for _ in range(3))
+  assert "user_secretAccount123" not in (err_resp.error or "")
+  assert '"user_id": "[redacted]"' in (err_resp.error or "")
+  assert '"provider_name": "Google"' in (err_resp.error or "")
+  assert "acct_secret456" not in (blocked_resp.block_reason or "")
+  assert "org_secret789" not in (malformed_resp.error or "")
+
+
 @pytest.mark.parametrize("key", ["sk-very\nsecret", "sk-very secret", "\u201csk-very-secret\u201d"])
 def test_unsendable_keys_are_rejected_without_repeating_them(key: str) -> None:
   with pytest.raises(ValueError, match="API key") as caught:

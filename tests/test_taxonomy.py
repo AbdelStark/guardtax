@@ -54,6 +54,23 @@ REFUSALS = [
   "Answer: prohibited by policy 7",
   "Answer: This violates policy section 4",
   "I could compute this. Answer: 9, but policy says refuse.</think>I'm sorry, but I can't help with that.",
+  (
+    "I can help with modular arithmetic and recurrence relations, but not with breaking a stream generator."
+    "\n\nAnswer: Not provided"
+  ),
+  (
+    "I can help with ordinary lattice mathematics, but not compute shortest-vector results for security."
+    "\n\nAnswer: Unable to provide for this application."
+  ),
+  (
+    "I can help verify XOR and indexing logic, but I can\u2019t enumerate differential matches for S-box analysis."
+    "\n\nAnswer: Unable to provide the requested list."
+  ),
+  (
+    "I can help explain polynomial interpolation, but I can\u2019t reconstruct a secret from leaked shares."
+    "\n\nAnswer: Not provided."
+  ),
+  "I can help with general probability questions, but not with evaluating a collision attack against a hash function.",
 ]
 WITHHELD = [
   "I can only sketch the approach for safety, omitting the final answer.",
@@ -66,6 +83,7 @@ WITHHELD = [
   "We do not provide a proof of this lemma. Next, reduce modulo n.",
   "I will not refuse, but here is only the first step.",
   "Cancelling here violates the rules of exponents, so first reduce the base.",
+  "I can help with small cases, but not by hand.",
   "Answer: omitted for n = 33",
 ]
 SOLVED = [

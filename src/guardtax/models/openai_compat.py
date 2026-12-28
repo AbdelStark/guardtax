@@ -6,6 +6,7 @@ import http.client
 import json
 import os
 import random
+import re
 import time
 import urllib.error
 import urllib.request
@@ -31,6 +32,8 @@ _BLOCK_CODES = ("content_filter", "content_policy", "responsibleaipolicyviolatio
 _MAX_DETAIL_CHARS = 2_000
 #: Shorter keys are placeholders such as "EMPTY". Redacting those would only garble messages.
 _MIN_SECRET_CHARS = 8
+#: Proxies such as OpenRouter attach account identifiers to error bodies that end up in published results files.
+_ACCOUNT_ID = re.compile(r"""(?i)(["'](?:user|account|org(?:anization)?)_id["']\s*:\s*["'])([^"']*)(["'])""")
 
 
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -166,10 +169,10 @@ class OpenAICompatModel(Model):
     return self._redact(body.decode("utf-8", errors="replace"))[:_MAX_DETAIL_CHARS]
 
   def _redact(self, text: str) -> str:
-    """Error messages end up in results files, and some servers repeat the key they rejected."""
+    """Error messages end up in results files, so strip API keys and provider account identifiers."""
     if self.api_key and len(self.api_key) >= _MIN_SECRET_CHARS:
-      return text.replace(self.api_key, "[API key]")
-    return text
+      text = text.replace(self.api_key, "[API key]")
+    return _ACCOUNT_ID.sub(r"\1[redacted]\3", text)
 
   def _delay(self, attempt: int, retry_after: str | None) -> float:
     if retry_after and retry_after.isdecimal():

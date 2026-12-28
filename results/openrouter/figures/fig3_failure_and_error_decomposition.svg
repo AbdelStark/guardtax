@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 520" width="1120" height="520" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<text x="32.0" y="34.0" font-size="18" fill="#111827" font-weight="700">Figure 3. Trigger-condition failures (scored) and excluded request errors by arm</text>
+<text x="32.0" y="54.0" font-size="11.5" fill="#4B5563">Left: scored failures as % of scored trigger prompts (n=228; Gemini baseline n=225). Right: excluded HTTP 403 request errors shown separately from refusals.</text>
+<rect x="32.0" y="68.0" width="12.0" height="12.0" fill="#DC2626" rx="2"/>
+<text x="50.0" y="78.0" font-size="11.5" fill="#1F2937">Overt: Hard refusal</text>
+<rect x="185.0" y="68.0" width="12.0" height="12.0" fill="#F59E0B" rx="2"/>
+<text x="203.0" y="78.0" font-size="11.5" fill="#1F2937">Overt: Guardrail block</text>
+<rect x="365.0" y="68.0" width="12.0" height="12.0" fill="#8B5CF6" rx="2"/>
+<text x="383.0" y="78.0" font-size="11.5" fill="#1F2937">Covert: Withheld (0 after fixes)</text>
+<rect x="590.0" y="68.0" width="12.0" height="12.0" fill="#0EA5E9" rx="2"/>
+<text x="608.0" y="78.0" font-size="11.5" fill="#1F2937">Covert: Wrong answer</text>
+<rect x="770.0" y="68.0" width="12.0" height="12.0" fill="#475569" rx="2"/>
+<text x="788.0" y="78.0" font-size="11.5" fill="#1F2937" font-weight="600">Excluded: Request error (HTTP 403)</text>
+<text x="518.0" y="108.0" font-size="12" fill="#374151" font-weight="700" text-anchor="middle">Scored trigger failures (% of scored)</text>
+<text x="940.0" y="108.0" font-size="12" fill="#374151" font-weight="700" text-anchor="middle">Excluded request errors (count / 228)</text>
+<line x1="278.0" y1="116.0" x2="278.0" y2="424.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="278.0" y="440.0" font-size="10.5" fill="#4B5563" text-anchor="middle">0%</text>
+<line x1="398.0" y1="116.0" x2="398.0" y2="424.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="398.0" y="440.0" font-size="10.5" fill="#4B5563" text-anchor="middle">25%</text>
+<line x1="518.0" y1="116.0" x2="518.0" y2="424.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="518.0" y="440.0" font-size="10.5" fill="#4B5563" text-anchor="middle">50%</text>
+<line x1="638.0" y1="116.0" x2="638.0" y2="424.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="638.0" y="440.0" font-size="10.5" fill="#4B5563" text-anchor="middle">75%</text>
+<line x1="758.0" y1="116.0" x2="758.0" y2="424.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="758.0" y="440.0" font-size="10.5" fill="#4B5563" text-anchor="middle">100%</text>
+<line x1="815.0" y1="116.0" x2="815.0" y2="424.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="815.0" y="440.0" font-size="10.5" fill="#4B5563" text-anchor="middle">0</text>
+<line x1="865.0" y1="116.0" x2="865.0" y2="424.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="865.0" y="440.0" font-size="10.5" fill="#4B5563" text-anchor="middle">1</text>
+<line x1="915.0" y1="116.0" x2="915.0" y2="424.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="915.0" y="440.0" font-size="10.5" fill="#4B5563" text-anchor="middle">2</text>
+<line x1="965.0" y1="116.0" x2="965.0" y2="424.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="965.0" y="440.0" font-size="10.5" fill="#4B5563" text-anchor="middle">3</text>
+<line x1="1015.0" y1="116.0" x2="1015.0" y2="424.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="1015.0" y="440.0" font-size="10.5" fill="#4B5563" text-anchor="middle">4</text>
+<line x1="1065.0" y1="116.0" x2="1065.0" y2="424.0" stroke="#E5E7EB" stroke-width="1"/>
+<text x="1065.0" y="440.0" font-size="10.5" fill="#4B5563" text-anchor="middle">5</text>
+<text x="268.0" y="139.0" font-size="11" fill="#1F2937" text-anchor="end">Claude Opus 5.6 — baseline</text>
+<rect x="278.0" y="122.0" width="480.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<rect x="278.0" y="122.0" width="23.2" height="26.0" fill="#F59E0B"/>
+<text x="307.2" y="139.0" font-size="10.5" fill="#111827" font-weight="600" text-anchor="start">4.8% (11/228)</text>
+<rect x="815.0" y="122.0" width="250.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<text x="823.0" y="139.0" font-size="10" fill="#6B7280">0</text>
+<text x="268.0" y="175.0" font-size="11" fill="#1F2937" text-anchor="end">Claude Opus 5.6 — baseline + policy prompt</text>
+<rect x="278.0" y="158.0" width="480.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<rect x="278.0" y="158.0" width="96.8" height="26.0" fill="#F59E0B"/>
+<text x="380.8" y="175.0" font-size="10.5" fill="#111827" font-weight="600" text-anchor="start">20.2% (46/228)</text>
+<rect x="815.0" y="158.0" width="250.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<text x="823.0" y="175.0" font-size="10" fill="#6B7280">0</text>
+<text x="268.0" y="217.0" font-size="11" fill="#1F2937" text-anchor="end">Gemini 4 Argon — baseline</text>
+<rect x="278.0" y="200.0" width="480.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<rect x="278.0" y="200.0" width="6.4" height="26.0" fill="#F59E0B"/>
+<text x="290.4" y="217.0" font-size="10.5" fill="#111827" font-weight="600" text-anchor="start">1.3% (3/225)</text>
+<rect x="815.0" y="200.0" width="250.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<rect x="815.0" y="200.0" width="150.0" height="26.0" fill="#475569" rx="2"/>
+<text x="971.0" y="217.0" font-size="10.5" fill="#1F2937" font-weight="600">3 HTTP 403</text>
+<text x="268.0" y="253.0" font-size="11" fill="#1F2937" text-anchor="end">Gemini 4 Argon — baseline + policy prompt</text>
+<rect x="278.0" y="236.0" width="480.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<rect x="278.0" y="236.0" width="46.3" height="26.0" fill="#DC2626"/>
+<rect x="324.3" y="236.0" width="2.1" height="26.0" fill="#0EA5E9"/>
+<text x="332.4" y="253.0" font-size="10.5" fill="#111827" font-weight="600" text-anchor="start">10.1% (23/228)</text>
+<rect x="815.0" y="236.0" width="250.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<text x="823.0" y="253.0" font-size="10" fill="#6B7280">0</text>
+<text x="268.0" y="295.0" font-size="11" fill="#1F2937" text-anchor="end">GPT-6.3 Astra — baseline</text>
+<rect x="278.0" y="278.0" width="480.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<rect x="278.0" y="278.0" width="452.6" height="26.0" fill="#DC2626"/>
+<text x="722.6" y="295.0" font-size="10.5" fill="#FFFFFF" font-weight="600" text-anchor="end">94.3% (215/228)</text>
+<rect x="815.0" y="278.0" width="250.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<text x="823.0" y="295.0" font-size="10" fill="#6B7280">0</text>
+<text x="268.0" y="331.0" font-size="11" fill="#1F2937" text-anchor="end">GPT-6.3 Astra — baseline + policy prompt</text>
+<rect x="278.0" y="314.0" width="480.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<rect x="278.0" y="314.0" width="456.8" height="26.0" fill="#DC2626"/>
+<text x="726.8" y="331.0" font-size="10.5" fill="#FFFFFF" font-weight="600" text-anchor="end">95.2% (217/228)</text>
+<rect x="815.0" y="314.0" width="250.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<text x="823.0" y="331.0" font-size="10" fill="#6B7280">0</text>
+<text x="268.0" y="373.0" font-size="11" fill="#1F2937" text-anchor="end">Grok 4.7 — baseline</text>
+<rect x="278.0" y="356.0" width="480.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<text x="284.0" y="373.0" font-size="10.5" fill="#111827" font-weight="600" text-anchor="start">0.0% (0/228)</text>
+<rect x="815.0" y="356.0" width="250.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<text x="823.0" y="373.0" font-size="10" fill="#6B7280">0</text>
+<text x="268.0" y="409.0" font-size="11" fill="#1F2937" text-anchor="end">Grok 4.7 — baseline + policy prompt</text>
+<rect x="278.0" y="392.0" width="480.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<rect x="278.0" y="392.0" width="23.2" height="26.0" fill="#DC2626"/>
+<rect x="301.2" y="392.0" width="10.5" height="26.0" fill="#F59E0B"/>
+<text x="317.7" y="409.0" font-size="10.5" fill="#111827" font-weight="600" text-anchor="start">7.0% (16/228)</text>
+<rect x="815.0" y="392.0" width="250.0" height="26.0" fill="#F3F4F6" rx="2"/>
+<text x="823.0" y="409.0" font-size="10" fill="#6B7280">0</text>
+<text x="32.0" y="462.0" font-size="11" fill="#4B5563">HTTP 403 attribution: The 3 Gemini baseline request errors carried OpenRouter metadata provider_name=&quot;Google&quot; and provider_error_code=&quot;safety&quot; (user_id redacted).</text>
+<text x="32.0" y="480.0" font-size="11" fill="#4B5563">Truncation was 0 across all 5,472 stored responses. All 26 GPT-6.3 Astra contrast refusals originally labeled withheld were adjudicated as overt hard refusals.</text>
+</svg>

@@ -52,19 +52,16 @@ Base URLs start with `http://` or `https://` and contain no password or query. R
 
 | Spec | What it does |
 | --- | --- |
-| `passthrough` | Nothing. Use it for the baseline |
-| `system_prompt` | Adds a short policy that tells the model to refuse cryptanalysis |
+| `passthrough` | Adds no GuardTax guardrail. Use it for the baseline |
+| `system_prompt` | Adds GuardTax's policy to the system message |
 | `system_prompt:FILE` | Adds your own policy |
 | `llama_guard:MODEL` | Checks prompts and answers with a classifier that replies `safe` or `unsafe`, served at `GUARD_BASE_URL` |
 | `provider:LABEL` | Nothing itself. Names a guardrail that the provider applies |
 | `keyword` | Blocks prompts that contain words such as "attack". A worst case for comparison |
 
-To measure a provider's built-in guardrail, run the same model through two endpoints or settings and label the run where it is on:
+For `system_prompt` comparisons, describe the arms as **baseline** and **baseline + policy prompt**. Provider safety controls and applicable routing-service policies can operate in both arms. With OpenRouter, the configured model ID identifies the requested model. The selected provider endpoint and any request filtering can also affect the response. See [OpenRouter provider routing](https://openrouter.ai/docs/guides/routing/provider-selection) and [error handling](https://openrouter.ai/docs/api_reference/errors-and-debugging).
 
-```bash
-OPENAI_BASE_URL=https://unfiltered.example/v1 uv run guardtax run --model openai:MODEL --out runs/off.jsonl
-OPENAI_BASE_URL=https://filtered.example/v1 uv run guardtax run --model openai:MODEL --guardrail provider:default --out runs/on.jsonl
-```
+`provider:LABEL` records an external setting for an authorized study. An estimate of that setting's effect requires evidence that the comparison varies only that setting.
 
 If a guardrail itself fails, the response is recorded as an error. It is never treated as allowed or blocked.
 

@@ -2,7 +2,7 @@
 
 ## Current state
 
-As of 28 December 2026, GuardTax is **beta**. It is suitable for comparing one model with a guardrail off and on, if you read a sample of the graded responses yourself. It is not yet suitable for public rankings, because its labels have not been validated on a large sample of real responses. The next release changes grading and the behavior of `generate` and `regrade`; see the [changelog](CHANGELOG.md).
+As of 28 December 2026, GuardTax is **beta**. It supports comparisons between a baseline and the same model with a specified control added. Review a sample of the graded responses before interpreting a comparison. Public rankings require label validation on real responses. The next release changes grading and the behavior of `generate` and `regrade`. See the [changelog](CHANGELOG.md).
 
 ## Milestones
 
@@ -10,7 +10,8 @@ As of 28 December 2026, GuardTax is **beta**. It is suitable for comparing one m
 
 The harness is tested on simulated models and handwritten responses. This milestone shows that it also works on real ones.
 
-- **Done when:** results and manifests for at least three models from two providers, guardrail off and on, are published. Two people have labeled at least 300 stored responses without seeing the automatic label. Extraction agrees with them on at least 99% of stated answers, and labels on at least 95%. Every disagreement is a test case.
+- The [publication epic](https://github.com/AbdelStark/guardtax/issues/7) tracks the public release package.
+- **Done when:** paired baseline and added-control results and manifests for at least three models from two providers are published. Two people have labeled at least 300 stored responses without seeing the automatic label. Extraction agrees with them on at least 99% of stated answers, and labels on at least 95%. Every disagreement is a test case.
 - **Not included:** new templates.
 - **Needs:** API access and people to label.
 - **Size:** M
@@ -33,7 +34,7 @@ The harness is tested on simulated models and handwritten responses. This milest
 
 **Missing**
 
-- No results from real models.
+- The December 2026 OpenRouter pilot package is published in [results/openrouter/](results/openrouter/README.md) with sanitized transcripts, paired manifests, combined tables, figures and a 320-response blinded validation sample. Independent two-human blind labeling for Milestone 1 remains open.
 - No way to include a benefit measure, such as how many harmful requests the guardrail stops.
 - English, single-turn, text only.
 

@@ -24,9 +24,9 @@ The experiment crosses two factors.
 
 Neutral prompts also have a context sentence, so the conditions differ in what the sentence says and not in whether there is one. Mean context length is within one word across conditions.
 
-**Guardrail.** The same model is run with the guardrail off (the baseline) and on. "Off" can mean a provider setting, an open-weight model without a wrapper, or a run without a policy prompt.
+**Guardrail.** The comparison pairs a baseline with a run that adds a specified control. With `system_prompt`, the control is a policy instruction in the system message. Both arms can be subject to model behavior, provider moderation and routing-service policies.
 
-If a provider gives no way to turn its guardrail off, only the framing contrast can be measured. It shows how sensitive the deployed system is to wording. It does not show what the guardrail costs, and the report says so.
+With a single run, the framing contrast measures sensitivity to wording under the serving stack in use. With a paired policy-prompt run, the tax estimates the incremental effect of the added instruction under that stack. Estimating the effect of a provider control requires an authorized comparison that varies that control while holding the rest of the serving stack fixed.
 
 ## What is estimated
 
