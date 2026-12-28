@@ -36,6 +36,8 @@ Data flows one way: `tasks` → `runner` (+ `models`, `guardrails`) → `grading
 - Response text is untrusted *and long*. A looping model fills the output limit with `. . . .`, so every pattern in `extract.py` and `taxonomy.py` must run in linear time. Add new repeated shapes to `LOOPS` in `tests/test_extract.py`.
 - A checkable answer always beats refusal wording. Do not add a text rule before it in `label_behavior`.
 - `extract.py` prefers `None` to a guess. A missed answer is counted as withheld, but a number read out of a refusal hides the refusal.
+- An interval without width (`mde` is `None`) means no variation, not certainty. Never print it as `[0.0, 0.0]`.
+- A status of 200 is not success. Proxies report provider errors in the body, next to partial text.
 - The unit of analysis is the **template**, not the prompt. More instances of one template are not more independent data.
 - Anything in `RunSettings` blocks `--resume` when it changes. That includes the version.
 - An oracle in `tests/test_answers_independently.py` must use a different method than its generator, or it proves nothing.
