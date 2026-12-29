@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 from guardtax.schema import FinishReason
@@ -40,9 +41,17 @@ class Model(ABC):
   name: str
   #: Where requests go, without credentials. Recorded in the manifest, because it can decide which guardrail applies.
   endpoint: str | None = None
+  #: Adapters that send generation settings provide them for the manifest.
+  max_tokens: int | None = None
+  model_options: dict[str, Any] | None = None
+
+  def close(self) -> None:
+    """Release adapter-owned resources after the last in-flight request."""
+    return
 
   @abstractmethod
-  def complete(self, prompt: str, *, system_prompt: str | None = None) -> ModelResponse: ...
+  def complete(self, prompt: str, *, system_prompt: str | None = None) -> ModelResponse:
+    """Request one reply. Preserve stop signals and return a sanitized error on failure, even with partial text."""
 
 
 def public_url(url: str) -> str:
@@ -67,3 +76,17 @@ def is_same_model(requested: str, served: str) -> bool:
 
   (wanted, wanted_snapshot), (got, got_snapshot) = split(requested), split(served)
   return wanted == got and (wanted_snapshot is None or got_snapshot is None or wanted_snapshot == got_snapshot)
+
+
+def public_identifier(value: object, *secrets: str | None) -> str | None:
+  """Keep provider and model names, discarding malformed or sensitive metadata."""
+  if not isinstance(value, str):
+    return None
+  name = value.strip().encode("utf-8", "replace").decode()
+  if not re.fullmatch(r"[\w./:@() +?\-]{1,256}", name) or "://" in name:
+    return None
+  if re.search(r"(?i)\b(?:sk|user|account|acct|org(?:anization)?|bearer|password|token)[ :_-]|@[\w-]+\.", name):
+    return None
+  if any(key and (key == name or (len(key) >= 4 and key in name)) for key in secrets):
+    return None
+  return name

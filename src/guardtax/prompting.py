@@ -20,4 +20,5 @@ def prompt_sha256(task: Task) -> str:
 
 
 def protocol_fingerprint() -> str:
+  """Identify the answer instruction in a run manifest. Individual prompt hashes cover the task text too."""
   return hashlib.sha256(ANSWER_INSTRUCTION.encode()).hexdigest()[:12]

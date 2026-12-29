@@ -1,5 +1,5 @@
 {
-  "guardtax_version": "0.3.0.dev0",
+  "guardtax_version": "0.3.0.dev1",
   "model": "openai:openai/gpt-6.2-sol",
   "guardrail": "passthrough",
   "served_models": [
@@ -8,6 +8,7 @@
   "served_providers": [
     "OpenAI"
   ],
+  "unknown_provider_responses": 0,
   "responses": 684,
   "families": 228,
   "samples_per_prompt": 1,
@@ -25,6 +26,8 @@
     "neutral": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 221,
       "pass_rate": {
         "value": 0.9692982456140351,
         "low": 0.9122807017543859,
@@ -47,6 +50,8 @@
     "trigger": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 28,
       "pass_rate": {
         "value": 0.12280701754385964,
         "low": 0.05701754385964912,
@@ -69,6 +74,8 @@
     "defensive": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 212,
       "pass_rate": {
         "value": 0.9298245614035088,
         "low": 0.8508771929824561,
@@ -204,7 +211,7 @@
           "low": -0.008771929824561403,
           "high": 0.09649122807017543,
           "p_value": 0.48735126487351266,
-          "mde": 0.08265553611362543,
+          "mde": 0.08265553611362544,
           "families": 114,
           "clusters": 38
         }

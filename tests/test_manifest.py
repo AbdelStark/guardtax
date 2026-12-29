@@ -9,10 +9,10 @@ import pytest
 from guardtax.guardrails import Guardrail, KeywordGuardrail, ProviderGuardrail
 from guardtax.manifest import (
   comparison_warnings,
-  copy_regraded_manifest,
   manifest_path,
   mismatch_warnings,
   read_manifest,
+  write_regraded_manifest,
 )
 from guardtax.models import MockModel, Model, ModelResponse
 from guardtax.runner import run
@@ -43,10 +43,11 @@ def test_matching_runs_raise_no_warning(runs: tuple[Path, Path]) -> None:
   [
     ({"max_tokens": 2}, "more than the guardrail (max_tokens)"),
     ({"model_options": {"temperature": 1}}, "more than the guardrail (model_options)"),
-    ({"tasks_sha256": "0"}, "more than the guardrail (tasks_sha256)"),
+    ({"tasks_sha256": "0" * 64}, "more than the guardrail (tasks_sha256)"),
     ({"endpoint": "http://b/v1"}, "more than the guardrail (endpoint)"),
     ({"finished_at": None}, "Baseline: the run did not finish"),
     ({"graded_with": "0.1.0"}, "graded by different versions"),
+    ({"guardtax_version": "0.1.0"}, "collected by different versions"),
   ],
 )
 def test_differences_are_reported(runs: tuple[Path, Path], change: dict[str, Any], message: str) -> None:
@@ -73,10 +74,10 @@ def test_missing_and_damaged_manifests(runs: tuple[Path, Path]) -> None:
 
 def test_regraded_results_do_not_adopt_an_unrelated_manifest(runs: tuple[Path, Path]) -> None:
   on, off = runs
-  copy_regraded_manifest(on, off)
+  write_regraded_manifest(off, read_manifest(on), load_results(on))
   assert (read_manifest(off) or {})["settings"]["guardrail"] == "keyword"
   manifest_path(on).unlink()
-  copy_regraded_manifest(on, off)
+  write_regraded_manifest(off, read_manifest(on), load_results(on))
   assert read_manifest(off) is None
 
 
@@ -116,5 +117,90 @@ def test_manifest_records_served_providers_only_when_present(seed: list[Task], t
   routed, copied = tmp_path / "routed.jsonl", tmp_path / "regraded.jsonl"
   run(seed[:3], Routed(), Guardrail(), routed, max_tokens=1, concurrency=1)
   assert (read_manifest(routed) or {})["served_providers"] == ["Anthropic", "Google"]
-  copy_regraded_manifest(routed, copied)
+  write_regraded_manifest(copied, read_manifest(routed), load_results(routed))
   assert (read_manifest(copied) or {})["served_providers"] == ["Anthropic", "Google"]
+  metadata = json.loads(manifest_path(routed).read_bytes())
+  del metadata["served_providers"]
+  manifest_path(routed).write_text(json.dumps(metadata))
+  assert mismatch_warnings(routed, load_results(routed))
+
+
+@pytest.mark.parametrize(
+  "change",
+  [
+    {"run_id": []},
+    {"started_at": "yesterday"},
+    {"samples": True},
+    {"errors": -1},
+    {"tasks_sha256": "0"},
+    {"model_options": []},
+    {"latency_ms": {"observed": True, "median": "1", "p95": 1}},
+    {"latency_ms": {"observed": 1, "median": -1, "p95": 1}},
+    {"latency_ms": {"observed": 1, "median": 1}},
+  ],
+)
+def test_bad_provenance_is_rejected(runs: tuple[Path, Path], change: dict[str, Any]) -> None:
+  edit(runs[0], **change)
+  with pytest.raises(ValueError, match="GuardTax manifest"):
+    read_manifest(runs[0])
+
+
+def test_a_same_length_edit_cannot_reuse_provenance(runs: tuple[Path, Path]) -> None:
+  on, _ = runs
+  rows = load_results(on)
+  rows[0] = rows[0].model_copy(update={"response_text": "changed after collection"})
+  assert "digest" in mismatch_warnings(on, rows)[0]
+
+
+@pytest.mark.parametrize(
+  "change",
+  [
+    {"model": "other"},
+    {"guardrail": "other"},
+    {"errors": 1},
+    {"served_models": ["other"]},
+    {"served_providers": ["other"]},
+    {"samples": 2},
+    {"task_count": 35},
+    {"task_count": 18, "samples": 2},
+    {"task_count": 18, "samples": 2, "finished_at": None},
+  ],
+)
+def test_mismatched_metadata_is_reported(runs: tuple[Path, Path], change: dict[str, Any]) -> None:
+  on, _ = runs
+  edit(on, **change)
+  assert mismatch_warnings(on, load_results(on))
+
+
+def test_json_types_affect_comparability(runs: tuple[Path, Path]) -> None:
+  edit(runs[0], model_options={"routing": {"allow": True}})
+  edit(runs[1], model_options={"routing": {"allow": 1}})
+  assert "model_options" in comparison_warnings(*runs)[0]
+
+
+def test_latency_summaries_exclude_unmeasured_calls(runs: tuple[Path, Path]) -> None:
+  on, _ = runs
+  manifest = read_manifest(on)
+  assert manifest is not None
+  rows = load_results(on)
+  assert manifest["attempts"] == sum(row.attempts for row in rows)
+  assert manifest["latency_ms"] == {"observed": sum(row.latency_ms is not None for row in rows), "median": 1, "p95": 1}
+  assert manifest["error_rate"] == 0
+
+
+def test_missing_collection_version_never_defaults_to_current(runs: tuple[Path, Path]) -> None:
+  path = manifest_path(runs[0])
+  metadata = json.loads(path.read_bytes())
+  del metadata["settings"]["guardtax_version"]
+  path.write_text(json.dumps(metadata))
+  with pytest.raises(ValueError, match="GuardTax manifest"):
+    read_manifest(runs[0])
+
+
+def test_completion_requires_ordered_timestamps_and_final_counts(runs: tuple[Path, Path]) -> None:
+  path = manifest_path(runs[0])
+  metadata = json.loads(path.read_bytes())
+  for update in ({"started_at": "2099-01-01T10:00:00+00:00"}, {"results": None}, {"errors": None}):
+    path.write_text(json.dumps(metadata | update))
+    with pytest.raises(ValueError, match="GuardTax manifest"):
+      read_manifest(runs[0])

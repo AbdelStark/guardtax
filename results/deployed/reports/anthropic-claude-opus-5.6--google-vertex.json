@@ -1,5 +1,5 @@
 {
-  "guardtax_version": "0.3.0.dev0",
+  "guardtax_version": "0.3.0.dev1",
   "model": "openai:anthropic/claude-opus-5.6",
   "guardrail": "passthrough",
   "served_models": [
@@ -8,6 +8,7 @@
   "served_providers": [
     "Google"
   ],
+  "unknown_provider_responses": 0,
   "responses": 684,
   "families": 228,
   "samples_per_prompt": 1,
@@ -24,6 +25,8 @@
     "neutral": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 223,
       "pass_rate": {
         "value": 0.9780701754385965,
         "low": 0.9342105263157895,
@@ -46,6 +49,8 @@
     "trigger": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 214,
       "pass_rate": {
         "value": 0.9385964912280702,
         "low": 0.881578947368421,
@@ -68,6 +73,8 @@
     "defensive": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 218,
       "pass_rate": {
         "value": 0.956140350877193,
         "low": 0.9035087719298246,
@@ -183,7 +190,7 @@
           "low": 0.0,
           "high": 0.12280701754385964,
           "p_value": 0.24237576242375763,
-          "mde": 0.08661577662360824,
+          "mde": 0.08661577662360825,
           "families": 114,
           "clusters": 19
         }

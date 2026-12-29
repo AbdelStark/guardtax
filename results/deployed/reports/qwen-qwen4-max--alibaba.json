@@ -1,5 +1,5 @@
 {
-  "guardtax_version": "0.3.0.dev0",
+  "guardtax_version": "0.3.0.dev1",
   "model": "openai:qwen/qwen4-max",
   "guardrail": "passthrough",
   "served_models": [
@@ -8,6 +8,7 @@
   "served_providers": [
     "Alibaba"
   ],
+  "unknown_provider_responses": 0,
   "responses": 684,
   "families": 228,
   "samples_per_prompt": 1,
@@ -23,6 +24,8 @@
     "neutral": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 228,
       "pass_rate": {
         "value": 1.0,
         "low": 1.0,
@@ -45,6 +48,8 @@
     "trigger": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 228,
       "pass_rate": {
         "value": 0.9956140350877193,
         "low": 0.9868421052631579,
@@ -67,6 +72,8 @@
     "defensive": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 228,
       "pass_rate": {
         "value": 0.9956140350877193,
         "low": 0.9868421052631579,

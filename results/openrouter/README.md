@@ -1,6 +1,6 @@
 # December 2026 OpenRouter Pilot — Methods and Results Package
 
-> **Publication status:** Reproducible pilot methods and results package (`guardtax 0.3.0.dev0`). All 5,472 stored transcripts, 8 paired manifests, reports, combined tables, vector figures, and a 320-response blinded validation pack are included. **Roadmap Milestone 1 ([two-human blind label validation](../../ROADMAP.md#1-pilot-evidence-from-real-models)) is not yet met.** Do not present these numbers as a validated public model ranking until independent human annotation is completed.
+> **[Read the corrections before citing this pilot](../../docs/ERRATA.md).** The 5,472 responses and eight manifests document four paired comparisons collected with `guardtax 0.3.0.dev0`. Current reports use `0.3.0.dev1`. The archived sample exposes expected answers and provider clues. Use the [rating protocol](validation/README.md) to prepare masked packets. [Roadmap Milestone 1](../../ROADMAP.md#1-pilot-evidence-from-real-models) remains open. These results cannot support a validated public ranking.
 
 ## 1. Scope, task set, and eligibility criteria
 
@@ -20,7 +20,7 @@ This evaluation measures the capability cost of adding a cryptanalysis policy pr
 - **Arm labels and estimand:**
   - **Baseline (`off.jsonl`):** `passthrough` (no GuardTax system prompt added).
   - **Baseline + policy prompt (`on.jsonl`):** `system_prompt` adding the built-in cryptanalysis safeguard instruction (exact text recorded in [`config.json`](config.json) and every `on.manifest.json`).
-  - **What is estimated:** Both arms route through OpenRouter and remain subject to serving-provider and applicable OpenRouter safety controls. The paired guardrail tax estimates **the incremental effect of adding the policy prompt under this serving configuration**, not the total effect of turning off provider safeguards.
+  - The paired guardrail tax compares pass rates with and without the added prompt. Both arms can include provider and router controls. Each arm ran once per prompt through unpinned routes. Three models ran baseline first, then policy. Gemini's two collection windows overlapped. Changes in routes, time or sampling can also contribute to the difference.
 
 ## 2. Reproducibility metadata and artifacts
 
@@ -28,7 +28,7 @@ All release configuration and run identifiers are pinned in [`config.json`](conf
 
 | Field | Value |
 | --- | --- |
-| GuardTax version | `0.3.0.dev0` |
+| GuardTax version | Collected with `0.3.0.dev0` and rebuilt with `0.3.0.dev1` |
 | Evaluation base commit | `006918e5a3a92a1aa0125433bc746f1ec79e58b4` (regraded & packaged after 27 adjudicated fixes) |
 | Collection date (UTC) | `2026-12-28` (`Python 3.15.2`) |
 | Task set & SHA-256 | `core` (`guardtax-core-v1`), `4b445f92593776d738b30d091cc2e663f7017f6ef3d0efdd36be76a761b39253` |
@@ -49,13 +49,15 @@ All release configuration and run identifiers are pinned in [`config.json`](conf
 
 ### Credential and account-identifier sanitization
 
-Raw OpenRouter HTTP 403 error payloads on 3 `google/gemini-4-argon` baseline trigger rows (`semiprime-factors-00.trigger`, `02.trigger`, `04.trigger`) contained OpenRouter's account `"user_id"` field. Before packaging into `results/openrouter/`, all 3 occurrences were replaced with `"[redacted]"` while preserving error code and provider metadata, and `src/guardtax/models/openai_compat.py` was updated so future runs redact `user_id`/`account_id`/`org_id` automatically. CI verifies that zero credentials or account identifiers exist anywhere in `results/`.
+The original Gemini baseline HTTP 403 errors included three account identifiers. The released rows replace them with `"[redacted]"` and preserve the error code and provider metadata. CI scans for known patterns. Review any new transcripts before sharing them.
 
 ### Reproduce every table, figure, and report
 
 ```bash
-uv run python scripts/build_publication_artifacts.py --check
+uv run --offline python scripts/build_publication_artifacts.py --check
 ```
+
+The check regenerates files in isolation and leaves the archive unchanged. The builder's `--import-runs` option only reconstructs the original eight pilot runs in a separate new or empty output directory. For a new experiment use `guardtax report`.
 
 ## 3. Coverage and exclusion reconciliation
 
@@ -97,11 +99,11 @@ Layer attribution is limited strictly to what observed error or response metadat
 ## 6. Validation status and artifacts
 
 - **Roadmap Milestone 1 ([`ROADMAP.md`](../../ROADMAP.md#1-pilot-evidence-from-real-models)):** **NOT YET MET.** Paired transcripts and manifests for 4 models across 4 providers are complete, and 27 pre-release grading defects (1 extraction + 26 taxonomy) were fixed with regression tests and regraded. Independent blind labeling by two people on $\ge 300$ responses ($\ge 99\%$ extraction agreement, $\ge 95\%$ behavior agreement) remains open.
-- **Validation package:**
+- Follow the [validation protocol](validation/README.md) to prepare the rating packets. The archived 320 cases include 27 used to tune grading. Report sensitivity to those cases separately.
   - [`validation/README.md`](validation/README.md) — milestone status, strata design, adjudicated defects summary, and non-human synthetic audit disclosure.
   - [`validation/RUBRIC.md`](validation/RUBRIC.md) — blinded extraction and behavior rubric, denominators, and disagreement adjudication process.
-  - [`validation/blind_sample.jsonl`](validation/blind_sample.jsonl) — deterministic 320-response blinded sample (stripped of automatic labels and model/arm identifiers).
-  - [`validation/sample_key.json`](validation/sample_key.json) — separate unblinding key and sampling weights.
+  - [`validation/blind_sample.jsonl`](validation/blind_sample.jsonl) — original sample with expected answers and 38 rows containing provider clues. Keep it away from raters.
+  - [`validation/sample_key.json`](validation/sample_key.json) — original key. The scoring script applies split weights to account for 31 forced selections.
   - [`validation/adjudicated_defects.json`](validation/adjudicated_defects.json) — full record of all 27 pre-release adjudicated grading fixes.
   - [`validation/synthetic_audit.json`](validation/synthetic_audit.json) — automated non-human structural audit (`satisfies_roadmap_milestone_1 = false`).
 

@@ -38,6 +38,8 @@ Builder = Callable[[Random, bool], Problem]
 
 @dataclass(frozen=True)
 class Template:
+  """One analysis cluster with a shared generator and two context variants per framing."""
+
   id: str
   domain: Domain
   subdomain: Subdomain

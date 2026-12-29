@@ -5,8 +5,8 @@ body:
   - type: textarea
     id: steps
     attributes:
-      label: Command and full output
-      description: Remove API keys first.
+      label: Minimal command and relevant output
+      description: Use a public or synthetic example. Remove keys, account details, paths, private prompts and seeds.
       render: shell
     validations:
       required: true

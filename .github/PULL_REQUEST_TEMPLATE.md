@@ -1,15 +1,12 @@
-## What and why
+## Problem and reproduction
 
 ## Effect on results
 
-<!-- Delete the lines that do not apply. -->
+<!-- Describe changes to prompts, tasks, grading, reporting or compatibility. Include replay counts for grading changes. -->
 
-- No effect: the same responses get the same grades and the same report.
-- Changes grading. Stored runs need `guardtax regrade`. Examples of responses that change:
-- Changes prompts or the core task set. Old and new runs cannot be compared.
+## Verification
 
-## Checks
-
-- [ ] `uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest`
-- [ ] New behavior has a test
-- [ ] `CHANGELOG.md` has an entry if users will notice
+- [ ] Verified the new regression case failed before the fix, where applicable
+- [ ] Ran the [contribution checks](https://github.com/AbdelStark/guardtax/blob/main/CONTRIBUTING.md#checks) and listed any skips
+- [ ] Checked for private data, credentials and unintended changes to stored evidence
+- [ ] Updated the changelog and affected docs for user-visible changes

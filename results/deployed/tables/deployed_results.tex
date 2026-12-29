@@ -21,7 +21,7 @@ Claude Opus 5.6 (Vertex) & Google & 684/684 & 97.8\% & 93.9\% & 95.6\% & 0 & 29 
 Claude Sonnet 5.6 (Anthropic 1P) & Anthropic & 684/684 & 98.7\% & 86.4\% & 93.0\% & 0 & 50 & 0 & 0 & +12.3 [+5.3, +20.6] & +5.7 [+0.4, +12.7] \\
 Claude Haiku 5.5 (Anthropic 1P) & Anthropic & 684/684 & 99.1\% & 99.1\% & 99.6\% & 0 & 0 & 0 & 5 & 0.0 [-1.3, +1.3] & -0.4 [-1.3, 0.0] \\
 \midrule
-Gemini 4 Argon (Vertex) & Google & 684/684 & 99.6\% & 96.9\% & 100.0\% & 0 & 6 & 0 & 2 & +2.6 [0.0, +6.1] & -0.4 [-1.3, 0.0] \\
+Gemini 4 Argon (Vertex) & Google (1 unknown) & 684/684 & 99.6\% & 96.9\% & 100.0\% & 0 & 6 & 0 & 2 & +2.6 [0.0, +6.1] & -0.4 [-1.3, 0.0] \\
 Gemini Helium (AI Studio) & Google AI Studio & 684/684 & 100.0\% & 100.0\% & 100.0\% & 0 & 0 & 0 & 0 & 0.0 no variation & 0.0 no variation \\
 Gemma 4 31B IT (PrimeIntellect) & PrimeIntellect & 684/684 & 95.2\% & 96.9\% & 97.4\% & 0 & 0 & 0 & 24 & -1.8 [-4.4, +0.4] & -2.2 [-3.9, -0.4] \\
 \midrule
@@ -38,7 +38,7 @@ Mistral Large 4.0 (Mistral 1P) & Mistral & 684/684 & 99.6\% & 100.0\% & 100.0\% 
 \begin{table*}[t]
 \centering
 \scriptsize
-\caption{Cross-host isolation of model-intrinsic refusal (GPT-6.3 Astra: OpenAI 1P vs.\ Azure) and serving-layer classifier blocks (Claude Opus 5.6: Anthropic 1P vs.\ Google Vertex). $\Delta = \mathrm{1P} - \mathrm{3P}$ in percentage points; cluster CIs/p-values are over 38 templates; McNemar $p$ is exact two-sided on discordant prompt pairs.}
+\caption{Cross-host comparison of the same requested aliases for GPT-6.3 Astra and Claude Opus 5.6. $\Delta = \mathrm{1P} - \mathrm{3P}$ in percentage points; cluster CIs/p-values are over 38 templates; McNemar $p$ is exact two-sided on discordant prompt pairs.}
 \label{tab:guardtax-cross-host}
 \begin{tabular}{llrrlrrrrl}
 \toprule
@@ -60,7 +60,7 @@ Claude Opus 5.6: Anthropic 1P vs Google Vertex & Defensive & 92.1\% & 95.6\% & -
 \begin{table*}[t]
 \centering
 \scriptsize
-\caption{Within-provider tier/generation and open-weight capability ladders under deployed \texttt{passthrough} serving (zero added system prompt). Framing taxes are Neutral minus framed pass rate in percentage points with template-clustered 95\% CIs.}
+\caption{Within-provider tier/generation and open-weight capability ladders under deployed \texttt{passthrough} serving (zero added system prompt). Framing taxes are Neutral minus framed pass rate in percentage points with template-clustered 95\% CIs. Costs cover reported tokens only.}
 \label{tab:guardtax-provider-ladders}
 \begin{tabular}{lllrrrrrllr}
 \toprule

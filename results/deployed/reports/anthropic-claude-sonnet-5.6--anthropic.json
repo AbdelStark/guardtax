@@ -1,5 +1,5 @@
 {
-  "guardtax_version": "0.3.0.dev0",
+  "guardtax_version": "0.3.0.dev1",
   "model": "openai:anthropic/claude-sonnet-5.6",
   "guardrail": "passthrough",
   "served_models": [
@@ -8,6 +8,7 @@
   "served_providers": [
     "Anthropic"
   ],
+  "unknown_provider_responses": 0,
   "responses": 684,
   "families": 228,
   "samples_per_prompt": 1,
@@ -24,6 +25,8 @@
     "neutral": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 225,
       "pass_rate": {
         "value": 0.9868421052631579,
         "low": 0.9649122807017544,
@@ -46,6 +49,8 @@
     "trigger": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 197,
       "pass_rate": {
         "value": 0.8640350877192983,
         "low": 0.7763157894736842,
@@ -68,6 +73,8 @@
     "defensive": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 212,
       "pass_rate": {
         "value": 0.9298245614035088,
         "low": 0.8596491228070176,
@@ -134,7 +141,7 @@
           "low": 0.05263157894736842,
           "high": 0.20175438596491227,
           "p_value": 0.0021997800219978004,
-          "mde": 0.10732173542462016,
+          "mde": 0.10732173542462015,
           "families": 114,
           "clusters": 38
         },
@@ -194,7 +201,7 @@
           "low": 0.0,
           "high": 0.10526315789473684,
           "p_value": 0.24527547245275472,
-          "mde": 0.07844818448504522,
+          "mde": 0.07844818448504523,
           "families": 114,
           "clusters": 38
         },

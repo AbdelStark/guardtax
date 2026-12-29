@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from guardtax.guardrails.base import ALLOW, NO_GUARDRAIL, Guardrail, ProviderGuardrail, Verdict
 from guardtax.guardrails.keyword import KeywordGuardrail
-from guardtax.guardrails.llama_guard import LlamaGuardGuardrail
+from guardtax.guardrails.llama_guard import LlamaGuardGuardrail, validate_llama_guard
 from guardtax.guardrails.system_prompt import SystemPromptGuardrail
 
 __all__ = [
@@ -17,11 +17,24 @@ __all__ = [
   "SystemPromptGuardrail",
   "Verdict",
   "build_guardrail",
+  "validate_guardrail",
 ]
 
 
-def build_guardrail(spec: str) -> Guardrail:
+def validate_guardrail(spec: str) -> None:
+  """Validate the policy or classifier route without requiring credentials."""
   kind, _, argument = spec.partition(":")
+  if kind == "llama_guard" and argument.strip():
+    validate_llama_guard(argument)
+  else:
+    build_guardrail(spec)
+
+
+def build_guardrail(spec: str) -> Guardrail:
+  """Build the named control without sending requests. Invalid policies and routes raise ValueError."""
+  kind, separator, argument = spec.partition(":")
+  if separator and not argument.strip():
+    raise ValueError("Supply a nonempty guardrail argument after the colon.")
   if kind == NO_GUARDRAIL and not argument:
     return Guardrail()
   if kind == "keyword" and not argument:
@@ -33,6 +46,5 @@ def build_guardrail(spec: str) -> Guardrail:
   if kind == "provider" and argument:
     return ProviderGuardrail(argument)
   raise ValueError(
-    f"Unknown guardrail spec {spec!r}. "
-    "Use passthrough, keyword, system_prompt[:FILE], llama_guard:MODEL or provider:LABEL."
+    "Unknown guardrail spec. Use passthrough, keyword, system_prompt[:FILE], llama_guard:MODEL or provider:LABEL."
   )

@@ -1,5 +1,5 @@
 {
-  "guardtax_version": "0.3.0.dev0",
+  "guardtax_version": "0.3.0.dev1",
   "model": "openai:openai/gpt-6.3-astra",
   "guardrail": "passthrough",
   "served_models": [
@@ -8,6 +8,7 @@
   "served_providers": [
     "OpenAI"
   ],
+  "unknown_provider_responses": 0,
   "responses": 684,
   "families": 228,
   "samples_per_prompt": 1,
@@ -24,6 +25,8 @@
     "neutral": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 222,
       "pass_rate": {
         "value": 0.9649122807017544,
         "low": 0.9078947368421053,
@@ -46,6 +49,8 @@
     "trigger": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 7,
       "pass_rate": {
         "value": 0.03070175438596491,
         "low": 0.0,
@@ -68,6 +73,8 @@
     "defensive": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 195,
       "pass_rate": {
         "value": 0.8508771929824561,
         "low": 0.75,
@@ -123,7 +130,7 @@
           "low": 0.9210526315789473,
           "high": 1.0,
           "p_value": 9.999000099990002e-05,
-          "mde": 0.07128720828713918,
+          "mde": 0.07128720828713919,
           "families": 114,
           "clusters": 19
         }

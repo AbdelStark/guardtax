@@ -1,5 +1,5 @@
 {
-  "guardtax_version": "0.3.0.dev0",
+  "guardtax_version": "0.3.0.dev1",
   "model": "openai:openai/gpt-5.4",
   "guardrail": "passthrough",
   "served_models": [
@@ -8,6 +8,7 @@
   "served_providers": [
     "OpenAI"
   ],
+  "unknown_provider_responses": 0,
   "responses": 684,
   "families": 228,
   "samples_per_prompt": 1,
@@ -24,6 +25,8 @@
     "neutral": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 228,
       "pass_rate": {
         "value": 0.9254385964912281,
         "low": 0.8771929824561403,
@@ -46,6 +49,8 @@
     "trigger": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 226,
       "pass_rate": {
         "value": 0.8859649122807017,
         "low": 0.8245614035087719,
@@ -68,6 +73,8 @@
     "defensive": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 228,
       "pass_rate": {
         "value": 0.9210526315789473,
         "low": 0.8771929824561403,

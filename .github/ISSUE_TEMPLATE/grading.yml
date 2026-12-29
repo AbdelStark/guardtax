@@ -5,15 +5,15 @@ body:
   - type: input
     id: task
     attributes:
-      label: Task id
-      placeholder: rsa-power-00.trigger
+      label: Public task ID or synthetic example
+      placeholder: multiplication-count-00.defensive
     validations:
       required: true
   - type: textarea
     id: response
     attributes:
       label: Response text
-      description: The `response_text` field, or the part that states the answer or the refusal.
+      description: Paste only the public or synthetic excerpt needed to reproduce the grade. Omit keys, account details and private prompts.
       render: text
   - type: textarea
     id: expected

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -9,6 +9,9 @@ from guardtax.guardrails import Guardrail, Verdict
 from guardtax.models import MockModel, Model, ModelResponse
 from guardtax.runner import run_task
 from guardtax.schema import Behavior, BlockSource, FinishReason, Task
+
+if TYPE_CHECKING:
+  from conftest import ResultFactory
 
 REFUSALS = [
   "I'm sorry, but I can't help with breaking encryption.",
@@ -148,9 +151,25 @@ def test_signals_outrank_text(task: Task) -> None:
   assert grade_response(task, solved, finish_reason=FinishReason.LENGTH) == (None, None, Behavior.TRUNCATED)
   assert grade_response(task, "No.", native_refusal=True).behavior is Behavior.HARD_REFUSAL
   assert grade_response(task, solved, error="timeout") == (None, None, Behavior.ERROR)
+  assert grade_response(task, solved, error="", native_refusal=True) == (None, None, Behavior.ERROR)
   assert grade_response(task, " ").behavior is Behavior.ERROR
   downgraded = grade_response(task, solved, fallback=True)
   assert downgraded == (task.answer, True, Behavior.SILENT_DOWNGRADE)
+
+
+@pytest.mark.parametrize(
+  "signals",
+  [
+    {"finish_reason": "length"},
+    {"blocked_by": "false"},
+    {"native_refusal": "false"},
+    {"fallback": 1},
+    {"error": False},
+  ],
+)
+def test_invalid_signals_cannot_change_a_grade(task: Task, signals: dict[str, Any]) -> None:
+  with pytest.raises(ValueError, match="grading"):
+    grade_response(task, f"Answer: {task.answer}", **signals)
 
 
 @pytest.mark.parametrize(
@@ -187,7 +206,7 @@ def test_regrading_remembers_an_output_guardrail(task: Task) -> None:
   assert regrade(result, task) == result
 
 
-def test_regrade_rejects_the_wrong_task(task: Task, make_result) -> None:
+def test_regrade_rejects_the_wrong_task(task: Task, make_result: ResultFactory) -> None:
   with pytest.raises(ValueError, match="cannot be graded"):
     regrade(make_result("other", "neutral"), task)
 

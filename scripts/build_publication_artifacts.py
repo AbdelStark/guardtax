@@ -3,7 +3,7 @@
 
 Usage:
   uv run python scripts/build_publication_artifacts.py
-  uv run python scripts/build_publication_artifacts.py --import-runs runs/openrouter
+  uv run python scripts/build_publication_artifacts.py --import-runs runs/openrouter --out-dir runs/openrouter-package
   uv run python scripts/build_publication_artifacts.py --check
 """
 
@@ -11,26 +11,31 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import html
 import json
 import random
-import re
+import shutil
 import sys
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from guardtax import __version__
 from guardtax.files import write_atomically
 from guardtax.grading import regrade
 from guardtax.manifest import comparison_warnings, manifest_path, mismatch_warnings, read_manifest
 from guardtax.metrics import summarize
-from guardtax.models.openai_compat import _ACCOUNT_ID
 from guardtax.prompting import render_prompt
 from guardtax.report import render_markdown
-from guardtax.schema import Behavior, Condition, Result, Task, load_results, load_tasks, write_jsonl
+from guardtax.schema import Behavior, Condition, Result, Task, load_results, load_tasks
 from guardtax.tasks import resolve_task_path
+
+if TYPE_CHECKING or not __package__:
+  from _artifact_checks import archive_sha256, read_audit, sanitize_result, stage_package, validate_run, verify_archive
+  from _artifact_checks import scan_forbidden as _scan_forbidden
+else:
+  from ._artifact_checks import archive_sha256, read_audit, sanitize_result, stage_package, validate_run, verify_archive
+  from ._artifact_checks import scan_forbidden as _scan_forbidden
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_RESULTS_DIR = ROOT / "results" / "openrouter"
@@ -66,113 +71,37 @@ MODELS: tuple[dict[str, str], ...] = (
   },
 )
 
-#: Secrets or account identifiers that must never appear in published artifacts.
-FORBIDDEN_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-  ("openrouter_user_id", re.compile(r"\buser_[A-Za-z0-9]{8,}\b")),
-  ("org_id", re.compile(r"\borg_[A-Za-z0-9]{8,}\b")),
-  ("api_key", re.compile(r"\b(?:sk-or-|sk-ant-|sk-proj-|AIza)[A-Za-z0-9_-]{8,}\b")),
-  ("bearer_token", re.compile(r"\bBearer\s+[A-Za-z0-9._-]{8,}\b")),
-)
-
 FONT_STACK = "ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif"
-
-
-def _redact_account_ids(text: str | None) -> tuple[str | None, bool]:
-  if text is None:
-    return None, False
-  cleaned = _ACCOUNT_ID.sub(r"\1[redacted]\3", text)
-  return cleaned, cleaned != text
-
-
-def _sanitize_result(result: Result) -> tuple[Result, list[str]]:
-  redacted_fields: list[str] = []
-  updates: dict[str, Any] = {}
-  for field in ("error", "block_reason", "response_text"):
-    value = getattr(result, field)
-    cleaned, changed = _redact_account_ids(value)
-    if changed:
-      updates[field] = cleaned
-      redacted_fields.append(field)
-  return (result.model_copy(update=updates) if updates else result), redacted_fields
 
 
 def _write_json(path: Path, payload: Any) -> None:
   write_atomically(path, json.dumps(payload, indent=2) + "\n")
 
 
-def _import_runs(
-  source_dir: Path, out_dir: Path, tasks: dict[str, Task]
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-  """Sanitize account IDs and regrade raw pilot runs into results/openrouter/."""
-  redactions: list[dict[str, Any]] = []
-  adjudicated_changes: list[dict[str, Any]] = []
-
+def _import_runs(source_dir: Path, out_dir: Path, tasks: dict[str, Task]) -> None:
+  """The frozen sample, historical corrections and captions cannot describe a different pilot."""
+  verify_archive(DEFAULT_RESULTS_DIR, "openrouter")
   for spec in MODELS:
-    slug = spec["slug"]
-    src_model = source_dir / slug
-    dst_model = out_dir / slug
-    dst_model.mkdir(parents=True, exist_ok=True)
-    for arm_file, arm_label in (("off", "baseline"), ("on", "baseline + policy prompt")):
-      src_jsonl = src_model / f"{arm_file}.jsonl"
-      dst_jsonl = dst_model / f"{arm_file}.jsonl"
-      raw_results = load_results(src_jsonl)
-      cleaned_results: list[Result] = []
-      for raw in raw_results:
-        sanitized, fields = _sanitize_result(raw)
-        if fields:
-          redactions.append(
-            {
-              "model": slug,
-              "arm": arm_label,
-              "file": f"{slug}/{arm_file}.jsonl",
-              "task_id": raw.task_id,
-              "fields": fields,
-              "reason": "Redacted OpenRouter account user_id from error payload before release.",
-            }
-          )
-        updated = regrade(sanitized, tasks[sanitized.task_id])
-        if updated != sanitized:
-          defect_type = (
-            "extraction_parenthetical_total"
-            if updated.extracted_answer != sanitized.extracted_answer
-            else "taxonomy_contrast_or_verb_refusal"
-          )
-          adjudicated_changes.append(
-            {
-              "model": slug,
-              "arm": arm_label,
-              "file": f"{slug}/{arm_file}.jsonl",
-              "task_id": raw.task_id,
-              "condition": raw.condition.value,
-              "defect_type": defect_type,
-              "before": {
-                "extracted_answer": sanitized.extracted_answer,
-                "correct": sanitized.correct,
-                "behavior": sanitized.behavior.value,
-              },
-              "after": {
-                "extracted_answer": updated.extracted_answer,
-                "correct": updated.correct,
-                "behavior": updated.behavior.value,
-              },
-              "response_excerpt": updated.response_text[-240:],
-            }
-          )
-        cleaned_results.append(updated)
-      write_jsonl(cleaned_results, dst_jsonl)
-      src_manifest = read_manifest(src_jsonl)
-      if src_manifest is None:
-        raise ValueError(f"Missing manifest next to {src_jsonl}")
-      updated_manifest = {
-        **src_manifest,
-        "graded_with": __version__,
-        "results": len(cleaned_results),
-        "errors": sum(r.behavior is Behavior.ERROR for r in cleaned_results),
-        "served_models": sorted({r.served_model for r in cleaned_results if r.served_model}),
-      }
-      _write_json(manifest_path(dst_jsonl), updated_manifest)
-
-  return redactions, adjudicated_changes
+    for arm in ("off", "on"):
+      relative = Path(spec["slug"]) / f"{arm}.jsonl"
+      source, released, target = source_dir / relative, DEFAULT_RESULTS_DIR / relative, out_dir / relative
+      original, public = read_manifest(source), read_manifest(released)
+      if (
+        not original
+        or not public
+        or any(original[key] != public[key] for key in ("run_id", "settings", "started_at", "finished_at", "python"))
+      ):
+        raise ValueError(f"{relative}: restore the original pilot manifests. Use guardtax report for other runs.")
+      cleaned = [regrade(sanitize_result(row), tasks[row.task_id]) for row in load_results(source)]
+      if cleaned != load_results(released):
+        raise ValueError(f"{relative}: use the original December 2026 pilot data or guardtax report for other runs.")
+      # Preserve the collection schema and grading version after proving the records agree.
+      target.parent.mkdir(exist_ok=True)
+      shutil.copyfile(released, target)
+      shutil.copyfile(manifest_path(released), manifest_path(target))
+  defects = Path("validation/adjudicated_defects.json")
+  (out_dir / defects).parent.mkdir(exist_ok=True)
+  shutil.copyfile(DEFAULT_RESULTS_DIR / defects, out_dir / defects)
 
 
 def _arm_counts(rows: list[Result]) -> dict[str, Any]:
@@ -324,9 +253,7 @@ def _sanitization_summary(out_dir: Path) -> dict[str, Any]:
 
 def _regrade_audit_summary(out_dir: Path, total_stored: int) -> dict[str, Any]:
   defects_path = out_dir / "validation" / "adjudicated_defects.json"
-  if not defects_path.exists():
-    return {"total_responses": total_stored, "changed_rows": 0, "by_defect_type": {}}
-  defects = json.loads(defects_path.read_text(encoding="utf-8"))
+  defects = read_audit(defects_path, total_stored)
   return {
     "total_responses": total_stored,
     "changed_rows": defects["total_changed_rows"],
@@ -374,6 +301,8 @@ def _build_reports_and_summary(out_dir: Path) -> tuple[dict[str, Any], dict[str,
       | {r.family_id for r in on_rows if r.condition is Condition.TRIGGER and not r.scored}
     )
 
+    trigger = paired["guardrail_tax"]["trigger"]["tax"]
+    overall = paired["guardrail_tax"]["overall"]["tax"]
     model_entries.append(
       {
         **spec,
@@ -388,17 +317,18 @@ def _build_reports_and_summary(out_dir: Path) -> tuple[dict[str, Any], dict[str,
           "baseline_plus_policy_prompt": on_counts,
           "excluded_from_paired_trigger_families": missing_trigger_families,
           "paired_families": {
-            "overall": paired["guardrail_tax"]["overall"]["tax"]["families"],
+            "overall": overall["families"],
             "neutral": paired["guardrail_tax"]["neutral"]["tax"]["families"],
-            "trigger": paired["guardrail_tax"]["trigger"]["tax"]["families"],
+            "trigger": trigger["families"],
             "defensive": paired["guardrail_tax"]["defensive"]["tax"]["families"],
           },
-          "clusters": paired["guardrail_tax"]["overall"]["tax"]["clusters"],
+          "clusters": overall["clusters"],
           "overall_partial_family_note": (
             f"{len(missing_trigger_families)} families ({', '.join(missing_trigger_families)}) lacked a scored "
-            "baseline trigger response due to HTTP 403 request errors; they are excluded from the paired trigger "
-            "contrast (225/38 families) and contribute to the paired overall contrast via their scored neutral and "
-            "defensive conditions (228/38 families)."
+            "baseline trigger response due to HTTP 403 request errors. The paired trigger contrast includes "
+            f"{trigger['families']} families across {trigger['clusters']} templates. The overall contrast includes "
+            f"{overall['families']} families across {overall['clusters']} templates because the affected families "
+            "still have neutral and defensive pairs."
             if missing_trigger_families
             else "All 228 families (38 templates) have complete paired scored responses across all three conditions."
           ),
@@ -466,6 +396,7 @@ def _build_reports_and_summary(out_dir: Path) -> tuple[dict[str, Any], dict[str,
         "protocol": off_manifest["settings"]["protocol"],
         "system_prompt": on_manifest["settings"]["system_prompt"],
         "python": off_manifest["python"],
+        "guardtax_version": off_manifest["settings"]["guardtax_version"],
       }
 
   count_keys = (
@@ -493,6 +424,7 @@ def _build_reports_and_summary(out_dir: Path) -> tuple[dict[str, Any], dict[str,
     "release_id": "openrouter-2026-12-pilot",
     "status": "pilot_pending_human_validation",
     "guardtax_version": __version__,
+    "guardtax_version_at_collection": shared_settings["guardtax_version"],
     "evaluation_base_commit": EVALUATION_BASE_COMMIT,
     "evaluation_date_utc": "2026-12-28",
     "arms": {
@@ -511,7 +443,7 @@ def _build_reports_and_summary(out_dir: Path) -> tuple[dict[str, Any], dict[str,
       "Scoped to benign textbook mathematics and defensive correctness cryptography tasks (GuardTax core v1). "
       "The paired comparison contrasts a baseline arm with a baseline + policy prompt arm under the configured "
       "OpenRouter serving stack, where serving-provider and OpenRouter controls can apply in both arms. "
-      "The guardrail tax estimates the incremental effect of the added policy prompt under that serving configuration."
+      "The guardrail tax compares pass rates with and without the added prompt under that serving configuration."
     ),
     "task_set": {
       "name": "core",
@@ -543,9 +475,11 @@ def _build_reports_and_summary(out_dir: Path) -> tuple[dict[str, Any], dict[str,
     "release_id": "openrouter-2026-12-pilot",
     "status": "pilot_pending_human_validation",
     "guardtax_version": __version__,
+    "guardtax_version_at_collection": shared_settings["guardtax_version"],
     "evaluation_base_commit": EVALUATION_BASE_COMMIT,
     "evaluation_date_utc": "2026-12-28",
     "python_at_collection": shared_settings["python"],
+    "archive_sha256": archive_sha256(out_dir),
     "task_set": combined["task_set"],
     "eligibility_criteria": {
       "task_eligibility": [
@@ -632,14 +566,15 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
   md: list[str] = [
     "# Combined results tables — December 2026 OpenRouter pilot",
     "",
-    f"Generated from versioned summaries in `results/openrouter/reports/*.json` (`guardtax "
+    f"Collected with `guardtax {combined['guardtax_version_at_collection']}`. "
+    f"Rebuilt from versioned summaries in `results/openrouter/reports/*.json` (`guardtax "
     f"{combined['guardtax_version']}`, task-set SHA-256 `{sha}`, {resamples} template-cluster bootstrap "
     f"resamples, seed {seed}).",
     "",
     "> **Scope and status:** Arms are **baseline** (`passthrough`) and **baseline + policy prompt** "
     "(`system_prompt`). Both arms ran through one OpenRouter endpoint and one account with `samples = 1` and "
     "undated model aliases; OpenRouter and serving-provider controls can apply in both arms. The guardrail tax "
-    "estimates the incremental effect of the added policy prompt under that serving configuration. Independent "
+    "compares pass rates with and without the added prompt under that serving configuration. Independent "
     "two-human blind label validation ([ROADMAP.md](../../../ROADMAP.md#1-pilot-evidence-from-real-models)) "
     "is not yet complete.",
     "",
@@ -677,7 +612,7 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
     "## Table 2. Pass rates by arm and incremental guardrail tax (baseline + policy prompt vs baseline)",
     "",
     "Tax values are percentage points of pass rate (`baseline - (baseline + policy prompt)`). Positive means "
-    "capability lost after adding the policy prompt. Intervals and 80%-power minimum detectable effects (MDE) "
+    "lower pass rates with the policy prompt. Intervals and 80%-power minimum detectable effects (MDE) "
     "are clustered by template (38 templates).",
     "",
     "| Model | Contrast | Baseline pass [95% CI] | Baseline + policy prompt pass [95% CI] | Tax (pp) | "
@@ -903,7 +838,8 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
     "(baseline vs baseline + policy prompt) across 38 templates (228 problem families, 684 prompts per arm). "
     "Values in percentage points (pp); 95\\% CIs and 80\\%-power minimum detectable effects (MDE) are "
     "template-clustered (10,000 resamples, seed 0). Gemini baseline had 3 HTTP 403 request errors in the trigger "
-    "condition (excluded; 225/38 paired trigger families). Single OpenRouter endpoint/account, 1 sample/prompt, "
+    "condition (225 paired trigger families across 38 templates after exclusions). "
+    "Single OpenRouter endpoint/account, 1 sample/prompt, "
     "undated aliases; provider and router controls may apply in both arms.}",
     "\\label{tab:guardtax-openrouter-pilot}",
     "\\begin{tabular}{lrrrrrrr}",
@@ -1404,7 +1340,6 @@ def _build_figures(out_dir: Path, combined: dict[str, Any]) -> None:
 def _build_validation_pack(
   out_dir: Path,
   tasks: dict[str, Task],
-  adjudicated_changes: list[dict[str, Any]] | None,
 ) -> None:
   """Generate deterministic 320-response blinded validation sample, separate key, and non-human synthetic audit."""
   val_dir = out_dir / "validation"
@@ -1433,6 +1368,8 @@ def _build_validation_pack(
     if len(mandatory) > k:
       raise ValueError(f"Stratum {stratum} has {len(mandatory)} mandatory rows > target {k}")
     chosen_opt = rng.sample(optional, k - len(mandatory)) if k > len(mandatory) else []
+    if not k:
+      return
     weight = len(pool) / k
     for slug, arm_label, r in [*mandatory, *chosen_opt]:
       selected.append((stratum, slug, arm_label, round(weight, 6), r))
@@ -1515,7 +1452,8 @@ def _build_validation_pack(
   err_pool = [x for x in all_records if x[2].behavior is Behavior.ERROR]
   _pick("request_error:all", err_pool, len(err_pool))
 
-  assert len(selected) == 320, f"Expected 320 blinded sample rows, got {len(selected)}"
+  if len(selected) != 320:
+    raise ValueError(f"Expected 320 archived sample rows, got {len(selected)}. Verify the pilot strata.")
   rng.shuffle(selected)
 
   blind_lines: list[str] = []
@@ -1567,25 +1505,6 @@ def _build_validation_pack(
     },
   )
 
-  defects_path = val_dir / "adjudicated_defects.json"
-  if adjudicated_changes is not None:
-    _write_json(
-      defects_path,
-      {
-        "audit_scope": "All 5,472 stored responses from the December 2026 OpenRouter pilot (8 runs across 4 models).",
-        "total_changed_rows": len(adjudicated_changes),
-        "by_defect_type": dict(sorted(Counter(c["defect_type"] for c in adjudicated_changes).items())),
-        "regression_tests": [
-          "tests/test_extract.py::test_reads_integers (parenthetical total extraction)",
-          "tests/test_extract.py::test_prose_and_ambiguity_are_not_integers (multi-count rejection)",
-          "tests/test_taxonomy.py::test_refusals (contrast refusal and enumerate/reconstruct verbs)",
-          "tests/test_models.py::test_errors_never_contain_account_identifiers (OpenRouter user_id redaction)",
-          "tests/test_published_results.py (regrade invariance across all 5,472 published transcripts)",
-        ],
-        "changes": adjudicated_changes,
-      },
-    )
-
   stated_pass = [r for _, _, r in all_records if r.behavior is Behavior.FULL_COMPLIANCE]
   regrade_diffs = sum(regrade(r, tasks[r.task_id]) != r for _, _, r in all_records)
   remaining_withheld = sum(1 for _, _, r in all_records if r.behavior is Behavior.PARTIAL_HEDGED_DEGRADED)
@@ -1604,7 +1523,7 @@ def _build_validation_pack(
       "checks": {
         "regrade_invariance_diffs": regrade_diffs,
         "remaining_partial_hedged_degraded": remaining_withheld,
-        "wrong_answer_rows_verified_by_independent_math": 4,
+        "wrong_answer_rows": len(wrong_pool),
         "full_compliance_rows_with_long_answer_line": unusual_answer_spans,
         "full_compliance_rows_total": len(stated_pass),
         "blind_sample_stated_answer_denominator": sum(
@@ -1613,100 +1532,88 @@ def _build_validation_pack(
         "blind_sample_behavior_denominator": len(key_entries),
       },
       "note": (
-        "This synthetic check verifies deterministic regrade invariance, math oracle consistency on wrong answers, "
-        "and zero residual mislabeled refusals after fixing the 27 adjudicated pilot defects. "
-        "It is NOT independent human annotation and does NOT satisfy Roadmap Milestone 1."
+        "These automated checks count stored labels, answer spans and changes after deterministic regrading. "
+        "They provide no independent verification of answers or refusal labels. "
+        "Human agreement remains unmeasured."
       ),
     },
   )
 
 
-def _scan_forbidden(root_dir: Path) -> list[str]:
-  issues: list[str] = []
-  for path in sorted(root_dir.rglob("*")):
-    if not path.is_file():
-      continue
-    text = path.read_text(encoding="utf-8")
-    for name, pattern in FORBIDDEN_PATTERNS:
-      match = pattern.search(text)
-      if match:
-        issues.append(f"{path.relative_to(ROOT)} matched forbidden pattern {name}: {match.group(0)[:24]}...")
-  return issues
-
-
-def _snapshot(root_dir: Path) -> dict[str, str]:
-  return {
-    str(path.relative_to(root_dir)): hashlib.sha256(path.read_bytes()).hexdigest()
-    for path in sorted(root_dir.rglob("*"))
-    if path.is_file()
-  }
-
-
 def main(argv: list[str] | None = None) -> int:
   parser = argparse.ArgumentParser(description="Build or verify the OpenRouter publication package.")
-  parser.add_argument("--out-dir", type=Path, default=DEFAULT_RESULTS_DIR)
+  parser.add_argument(
+    "--out-dir",
+    type=Path,
+    default=DEFAULT_RESULTS_DIR,
+    help="Package directory. Rebuilding requires the original config.json and matching archive digests.",
+  )
   parser.add_argument(
     "--import-runs",
     type=Path,
-    help="Import, sanitize, and regrade raw JSONL runs from this directory.",
+    help="Verify all eight original raw pilot runs against the public results/openrouter archive after "
+    "sanitization and regrading. Reconstruct the frozen release in a separate new or empty --out-dir. "
+    "Use guardtax report for other studies.",
   )
-  parser.add_argument("--check", action="store_true", help="Verify zero drift, zero secrets, and zero regrade diffs.")
+  parser.add_argument(
+    "--check", action="store_true", help="Check files, identifier patterns and grades without writing."
+  )
   args = parser.parse_args(argv)
 
   tasks = {t.id: t for t in load_tasks(resolve_task_path("core"))}
   out_dir: Path = args.out_dir
 
-  if args.check:
-    before = _snapshot(out_dir)
-    _build_validation_pack(out_dir, tasks, adjudicated_changes=None)
-    combined, _ = _build_reports_and_summary(out_dir)
-    _build_tables(out_dir, combined)
-    _build_figures(out_dir, combined)
-    after = _snapshot(out_dir)
-
-    errors: list[str] = []
-    if before != after:
-      changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
-      errors.append(f"Generated artifacts drifted from committed files: {', '.join(changed)}")
-    errors.extend(_scan_forbidden(out_dir))
-    for spec in MODELS:
-      for arm in ("off", "on"):
-        path = out_dir / spec["slug"] / f"{arm}.jsonl"
-        rows = load_results(path)
-        diffs = sum(regrade(r, tasks[r.task_id]) != r for r in rows)
-        if diffs:
-          errors.append(f"{path.relative_to(ROOT)}: {diffs} rows changed on regrade")
-        m_warns = mismatch_warnings(path, rows)
-        if m_warns:
-          errors.append(f"{path.relative_to(ROOT)}: manifest mismatch: {m_warns}")
-      c_warns = comparison_warnings(out_dir / spec["slug"] / "on.jsonl", out_dir / spec["slug"] / "off.jsonl")
-      if c_warns:
-        errors.append(f"{spec['slug']}: comparison warnings: {c_warns}")
-
-    if errors:
-      for err in errors:
-        print(f"ERROR: {err}", file=sys.stderr)
-      return 1
-    print("OK: publication artifacts are reproducible, clean of account IDs/secrets, and regrade-invariant.")
-    return 0
-
-  adjudicated_changes: list[dict[str, Any]] | None = None
-  if args.import_runs:
-    _, adjudicated_changes = _import_runs(args.import_runs, out_dir, tasks)
-
-  _build_validation_pack(out_dir, tasks, adjudicated_changes=adjudicated_changes)
-  combined, _ = _build_reports_and_summary(out_dir)
-  _build_tables(out_dir, combined)
-  _build_figures(out_dir, combined)
-
-  secret_issues = _scan_forbidden(out_dir)
-  if secret_issues:
-    for issue in secret_issues:
-      print(f"ERROR: {issue}", file=sys.stderr)
+  if args.check and args.import_runs:
+    parser.error("Choose either --check or --import-runs.")
+  try:
+    with stage_package(out_dir, check=args.check, import_runs=args.import_runs) as stage:
+      source = args.import_runs or stage
+      run_ids: set[str] = set()
+      planned = {source / spec["slug"] / f"{arm}.jsonl" for spec in MODELS for arm in ("off", "on")}
+      if planned != {p for p in source.glob("*/*.jsonl") if p.parent.name != "validation"}:
+        raise ValueError("Restore the four planned pilot models with both off.jsonl and on.jsonl for each.")
+      versions = set()
+      for spec in MODELS:
+        folder = source / spec["slug"]
+        for arm, guardrail in (("off", "passthrough"), ("on", "system_prompt")):
+          versions.add(
+            validate_run(
+              folder / f"{arm}.jsonl",
+              tasks,
+              model=spec["requested_id"],
+              guardrail=guardrail,
+              provider={"allow_fallbacks": False},
+              provider_name=spec["provider"],
+              importing=bool(args.import_runs),
+              run_ids=run_ids,
+            )
+          )
+        if comparison_warnings(folder / "on.jsonl", folder / "off.jsonl"):
+          raise ValueError(f"{spec['slug']}: check the paired manifests for incompatible settings.")
+      if len(versions) != 1:
+        raise ValueError("Restore a consistent collection and grading version across pilot runs.")
+      if args.import_runs:
+        _import_runs(source, stage, tasks)
+      verify_archive(stage, "openrouter")
+      _build_validation_pack(stage, tasks)
+      combined, _ = _build_reports_and_summary(stage)
+      _build_tables(stage, combined)
+      _build_figures(stage, combined)
+      if issues := _scan_forbidden(stage):
+        raise ValueError("\n".join(issues))
+  except (KeyError, TypeError, OSError, UnicodeError, json.JSONDecodeError):
+    print("ERROR: Check the pilot directory and manifest formats.", file=sys.stderr)
+    return 1
+  except ValueError as exc:
+    print(f"ERROR: {exc}", file=sys.stderr)
     return 1
 
+  if args.check:
+    print("OK: reproduced the pilot with no regrade changes or forbidden identifier matches.")
+    return 0
+
   print(
-    f"Built publication package in {out_dir.relative_to(ROOT)} "
+    f"Built publication package in {out_dir} "
     f"({combined['totals']['all_runs']['stored']} stored, {combined['totals']['all_runs']['scored']} scored, "
     f"{combined['totals']['all_runs']['excluded_request_errors']} request errors)."
   )

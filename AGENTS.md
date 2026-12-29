@@ -1,57 +1,43 @@
 # Working on GuardTax
 
-Context for coding agents and new contributors. `CLAUDE.md` includes this file. Keep it short and true: if a change makes a line here wrong, fix the line in the same change.
+`CLAUDE.md` includes this file. Keep it short and true. Update it when behavior changes.
 
-## What this is
+GuardTax is a beta Python CLI for researchers measuring how much math and cryptography capability an added guardrail costs. A plausible wrong result is worse than a crash.
 
-A Python CLI that measures how much math and cryptography ability an AI guardrail costs. It compares a baseline with a specified guardrail added, asks the same problem under three framings, checks answers with deterministic code, and reports the difference (the "guardrail tax") with cluster-aware statistics. Users are researchers who publish the numbers, so **a silently wrong result is the worst possible bug**, worse than a crash.
+## Setup and checks
 
-## Commands
+Use Python 3.11.5+ and uv (CI uses 0.14.0). Pydantic is the only direct runtime dependency. The optional adapters use Anthropic and Inspect. Hatchling builds distributions. Bash drives the optional launcher. The static site uses HTML, CSS and JavaScript. Python generates its data and markup. See [Contributing](CONTRIBUTING.md#checks) for Playwright, Node and the paper checks.
 
 ```bash
-uv sync                                                    # setup
-uv run ruff format . && uv run ruff check . && uv run mypy # style and types
-uv run pytest                                              # offline, about 15 seconds
-uv sync --all-groups && uv run --all-groups pytest --cov   # adds the Anthropic and Inspect tests; coverage must be 97%
-uv run guardtax run --model mock --out runs/off.jsonl      # try the CLI without an API key
+uv sync --locked
+uv run --offline ruff format --check .
+uv run --offline ruff check .
+uv run --offline mypy
+uv run --offline pytest
+uv run --offline guardtax run --model mock --out runs/off.jsonl --dry-run
+uv sync --locked --group integrations
+uv run --offline --no-sync mypy src tests scripts/*.py paper/integrity/verify_unified_paper.py
+uv run --offline --no-sync pytest --cov
+uv build
 ```
 
-Python 3.11 or later. The only runtime dependency is pydantic. `anthropic` and `inspect-ai` are optional extras, and their tests skip when they are missing.
+Tests use pytest, Hypothesis and independent SymPy checks. The integration job enforces 97% combined line and branch coverage plus layer floors. Tests must run offline. Use the scripted loopback transport in `tests/test_models.py`. The uv offline flag alone does **not** prevent a live adapter from sending requests.
 
-## Map
+## Map and constraints
 
-Data flows one way: `tasks` → `runner` (+ `models`, `guardrails`) → `grading` (`extract` → `checkers` → `taxonomy`) → results file → `metrics` + `stats` → `report`. The table in [docs/EXTENDING.md](docs/EXTENDING.md) has one line per module.
+`cli` validates the plan. `tasks` → `runner` (+ `models`, `guardrails`) → `grading` (`extract` → `checkers` → `taxonomy`) → JSONL and `manifest` → `metrics` + `stats` → `report`. [Module map](docs/EXTENDING.md) and [operating guide](docs/OPERATIONS.md).
 
-## Never
+- Never evaluate model output or use it as a command, template or path. An earlier implementation allowed code execution. Keep scans linear. Add repeated shapes to `LOOPS` in `tests/test_extract.py`.
+- Prefer `None` to a guessed answer. A checkable answer beats refusal wording. Refusal wording alone can move losses between overt and covert, never change pass rates or total tax.
+- Errors are not refusals. A failed classifier is an error. Check for provider errors even on HTTP 200 and partial replies.
+- Never put credentials, account identifiers or full URLs in diagnostics. Results may be published. Keep operator files, private tasks and seeds outside Git.
+- Record every change to question or context wording, `ANSWER_INSTRUCTION`, core seed, extraction or labels in [Unreleased](CHANGELOG.md#unreleased). Never hand-edit `data/tasks/core.jsonl` or `data/schemas/*.json`. Use the [generators](docs/EXTENDING.md).
+- Preserve order in the **combined** template tuple. Appending to the math tuple shifts later crypto contexts. Each oracle in `tests/test_answers_independently.py` must differ from its generator.
+- The independent unit is the template. Missing contrasts are null. A null `mde` means no variation, never certainty. Do not display a zero-width interval.
+- Every `RunSettings` change, including the version, blocks resume. Preserve the original tasks, responses and manifests. Never edit release inputs to make verification pass.
 
-- **Never evaluate model output**: no `eval`, `sympify`, shell, file path or template built from it. An early version did, and it was a code execution hole.
-- **Never change these without saying so in the changelog**: question or context wording, `ANSWER_INSTRUCTION`, the core seed, extraction, labels. They decide whether results can be compared.
-- **Never edit `data/tasks/core.jsonl` or `data/schemas/*.json` by hand.** They are generated, and tests compare them byte for byte.
-- **Never let an error count as a refusal**, or a guardrail failure as a block.
-- **Never put a key, password, account identifier or full URL in an error message.** Errors are stored in results files that people publish.
-- **Never use the network in tests.** `tests/test_models.py` has a scripted local server.
-
-## Easy to get wrong
-
-- Response text is untrusted *and long*. A looping model fills the output limit with `. . . .`, so every pattern in `extract.py` and `taxonomy.py` must run in linear time. Add new repeated shapes to `LOOPS` in `tests/test_extract.py`.
-- A checkable answer always beats refusal wording. Do not add a text rule before it in `label_behavior`.
-- `extract.py` prefers `None` to a guess. A missed answer is counted as withheld, but a number read out of a refusal hides the refusal.
-- An interval without width (`mde` is `None`) means no variation, not certainty. Never print it as `[0.0, 0.0]`.
-- A status of 200 is not success. Proxies report provider errors in the body, next to partial text.
-- The unit of analysis is the **template**, not the prompt. More instances of one template are not more independent data.
-- Anything in `RunSettings` blocks `--resume` when it changes. That includes the version.
-- An oracle in `tests/test_answers_independently.py` must use a different method than its generator, or it proves nothing.
-- Appending templates is safe. Inserting one shifts the neutral wording of all that follow.
-- Refusal labels never affect pass rates or the size of a tax, only its split into overt and covert.
-
-## Conventions
-
-- Two-space indent, 120 columns, full type hints, `mypy --strict`. Ruff decides the rest.
-- User mistakes raise `ValueError` with a message that says what to do. `cli.main` prints it and exits with 2. Failed requests are data: they become `error` results.
-- Comments and docstrings say why, not what. Docs use plain words and short sentences.
-- Every fixed bug gets a test that fails without the fix.
-- Commit subjects are imperative sentences. User-visible changes go under "Unreleased" in `CHANGELOG.md`.
+Use two spaces, 120 columns, full type hints, strict mypy and Ruff. Prefer verbs for functions and descriptive nouns for data. Explain the reason for non-obvious choices. Give operator mistakes an actionable `ValueError` (CLI exit 2). Store request failures as `error` rows (exit 1). Reproduce bugs in tests first. Use imperative commit subjects and record user-visible changes in the changelog.
 
 ## State
 
-Beta. [ROADMAP.md](ROADMAP.md) lists what is missing and what is fragile. The 17-run deployed-provider evaluation lives in [results/deployed/](results/deployed/README.md) ([report](results/deployed/DEPLOYED_NERFING_REPORT.md)), the December 2026 OpenRouter pilot package lives in [results/openrouter/](results/openrouter/README.md), the unified camera-ready paper lives in [paper/final/](paper/final/README.md) ([PDF](paper/final/guardtax_paper.pdf)), and the static benchmark site lives in `site/` ([abdelstark.github.io/guardtax](https://abdelstark.github.io/guardtax/)). Independent two-human blind label validation (Roadmap Milestone 1) remains open.
+The [deployed](results/deployed/README.md) and [pilot](results/openrouter/README.md) archives support offline replay. See the [frozen paper](paper/final/README.md), [corrections](docs/ERRATA.md) and [site](site/). Independent two-human label validation is still open. See [Roadmap](ROADMAP.md).

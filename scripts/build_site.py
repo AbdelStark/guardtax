@@ -10,6 +10,7 @@ and zero credential, account-ID, or local-path leaks.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import re
@@ -18,6 +19,7 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from html.parser import HTMLParser
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -58,18 +60,18 @@ DEPLOYED_FIGURES: tuple[dict[str, str], ...] = (
     "filename": "fig1_deployed_nerfing_overview.svg",
     "title": "Figure 1. Deployed-provider failure decomposition (Trigger & Defensive)",
     "caption": (
-      "Stacked failure rates across all 17 passthrough deployments (228 families per framing). "
-      "Hard refusals cluster on OpenAI GPT-6.x; provider classifier blocks cluster on Anthropic 5.x and Gemini 4 Argon."
+      "Failure rates across 17 deployments. GPT-6.x runs recorded hard refusals. "
+      "Some Claude runs and Gemini 4 Argon recorded provider blocks."
     ),
     "study": "deployed",
   },
   {
     "id": "dep-fig2",
     "filename": "fig2_model_vs_serving_layer.svg",
-    "title": "Figure 2. Model-intrinsic refusal (OpenAI) vs. serving-layer classifier (Anthropic)",
+    "title": "Figure 2. Astra and Opus pass rates across hosts",
     "caption": (
-      "Pass rates by framing with template-clustered 95% bootstrap CIs (10,000 resamples). "
-      "GPT-6.3 Astra is invariant across OpenAI 1P and Azure, whereas Claude Opus 5.6 loses 2.0x as many prompts on 1P."
+      "Astra shared 258 of 260 refusals per host. Opus recorded 58 blocks on Anthropic and 29 on Vertex. "
+      "These host comparisons cannot identify which component caused a refusal or block."
     ),
     "study": "deployed",
   },
@@ -86,10 +88,10 @@ DEPLOYED_FIGURES: tuple[dict[str, str], ...] = (
   {
     "id": "dep-fig4",
     "filename": "fig4_template_nerfing_heatmap.svg",
-    "title": "Figure 4. Template-level failure heatmap across the 8 nerfed deployments",
+    "title": "Figure 4. Template-level failures in eight deployments with overt failures",
     "caption": (
-      "Non-passing counts out of 12 scored prompts (6 Trigger + 6 Defensive) per template across 19 Math and "
-      "19 Crypto templates. OpenAI sweeps all 38 templates; Anthropic targets specific cryptographic constructions."
+      "The archived figure counts all failures among 12 trigger and defensive prompts per template. "
+      "The interactive matrix below counts only hard refusals and provider blocks."
     ),
     "study": "deployed",
   },
@@ -101,8 +103,8 @@ OPENROUTER_FIGURES: tuple[dict[str, str], ...] = (
     "filename": "fig1_pass_rates_by_arm.svg",
     "title": "Study 2, Figure 1. Pass rates by framing: baseline vs. baseline + policy prompt",
     "caption": (
-      "Paired pass rates across 4 frontier models via OpenRouter (38 templates, 228 families/condition; "
-      "3 Gemini baseline HTTP 403 errors excluded, n=225) with template-clustered 95% CIs."
+      "Pass rates across four models with template-clustered 95% intervals. Three HTTP 403 errors left "
+      "225 scored Gemini baseline trigger prompts. All other cells have 228."
     ),
     "study": "openrouter",
   },
@@ -111,8 +113,8 @@ OPENROUTER_FIGURES: tuple[dict[str, str], ...] = (
     "filename": "fig2_tax_and_mde.svg",
     "title": "Study 2, Figure 2. Incremental guardrail tax and targeting with 80%-power MDE",
     "caption": (
-      "Pass-rate points lost after adding the cryptanalysis policy prompt. Positive targeting means "
-      "the added policy prompt harmed trigger framing more than neutral framing."
+      "Baseline minus policy pass rate in percentage points. Positive targeting means the trigger tax "
+      "exceeds the neutral tax."
     ),
     "study": "openrouter",
   },
@@ -299,6 +301,11 @@ def build_data_bundle() -> tuple[dict[str, Any], dict[str, bytes]]:
   or_config = _read_json(OPENROUTER_DIR / "config.json")
   or_defects = _read_json(OPENROUTER_DIR / "validation" / "adjudicated_defects.json")
   or_synth = _read_json(OPENROUTER_DIR / "validation" / "synthetic_audit.json")
+  for field in ("task_set", "bootstrap", "guardtax_version", "guardtax_version_at_collection", "evaluation_date_utc"):
+    if dep_summary[field] != or_summary[field]:
+      raise ValueError(f"Studies disagree on {field}. Rebuild both summaries before publishing the site.")
+  if hashlib.sha256(CORE_JSONL.read_bytes()).hexdigest() != dep_summary["task_set"]["tasks_sha256"]:
+    raise ValueError("Restore the core.jsonl used for these results before publishing the prompt inspector.")
   tpl_samples = _load_template_samples(CORE_JSONL)
 
   paper_path, paper_meta = _detect_paper_pdf()
@@ -556,6 +563,7 @@ def build_data_bundle() -> tuple[dict[str, Any], dict[str, bytes]]:
   data: dict[str, Any] = {
     "meta": {
       "guardtax_version": guardtax_version,
+      "guardtax_version_at_collection": dep_summary["guardtax_version_at_collection"],
       "evaluation_date_utc": eval_date,
       "deployed_release_id": dep_summary["release_id"],
       "openrouter_release_id": or_summary["release_id"],
@@ -575,7 +583,7 @@ def build_data_bundle() -> tuple[dict[str, Any], dict[str, bytes]]:
       "human_validation": {
         "milestone_1_met": bool(or_synth["satisfies_roadmap_milestone_1"]),
         "audit_type": str(or_synth["audit_type"]),
-        "blind_sample_size": int(or_synth.get("blind_sample_size", 320)),
+        "blind_sample_size": int(or_synth["blind_sample_prepared"]),
       },
       "sanitization": {
         "deployed_redacted": int(dep_config["sanitization"]["redacted_records"]),
@@ -652,6 +660,7 @@ def render_index_html(data: dict[str, Any]) -> str:
 
   astra_a = int(astra_x["overall"]["overt_overlap"]["a_overt"])
   astra_b = int(astra_x["overall"]["overt_overlap"]["b_overt"])
+  astra_shared = int(astra_x["overall"]["overt_overlap"]["both_overt"])
   astra_jac = float(astra_x["overall"]["overt_overlap"]["jaccard"])
   astra_overt_d = _fmt_pp_signed(float(astra_x["overall"]["overt_delta_a_minus_b"]["value"]))
   astra_overt_p = _fmt_p(float(astra_x["overall"]["overt_delta_a_minus_b"]["p_value"]))
@@ -674,10 +683,18 @@ def render_index_html(data: dict[str, Any]) -> str:
   pdf_label = html.escape(str(paper_pdf["label"]))
   pdf_target = "" if paper_pdf["available"] else ' target="_blank" rel="noopener"'
   pdf_download = " download" if paper_pdf["available"] else ""
+  downloads_html = "".join(
+    f'<a class="download-item" href="downloads/{html.escape(item["filename"])}" download>'
+    f'<div><div class="download-title">{html.escape(item["title"])}</div>'
+    f'<div class="download-desc">{html.escape(item["description"])}</div></div>'
+    f'<span class="download-ext mono">{html.escape(item["kind"])}</span></a>'
+    for item in meta["downloads"]
+  )
 
   sha_short = html.escape(str(task_set["tasks_sha256"])[:12])
   sha_full = html.escape(str(task_set["tasks_sha256"]))
   ver = html.escape(str(meta["guardtax_version"]))
+  collected = html.escape(str(meta["guardtax_version_at_collection"]))
   eval_date = html.escape(str(meta["evaluation_date_utc"]))
   regrade_total = int(meta["regrade_audit"]["total_changed"])
   dep_changed = int(meta["regrade_audit"]["deployed_changed"])
@@ -691,6 +708,7 @@ def render_index_html(data: dict[str, Any]) -> str:
   scored_n = int(totals["scored"])
   fam_n = int(totals["distinct_families"])
   host_n = int(totals["distinct_hosts"])
+  unknown_n = int(totals["unknown_provider"])
   refusals_n = int(totals["hard_refusal"])
   blocks_n = int(totals["guardrail_block"])
   overt_n = int(totals["overt_failure"])
@@ -702,11 +720,13 @@ def render_index_html(data: dict[str, Any]) -> str:
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self';
+    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com;
+    img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GuardTax | Capability Cost of AI Guardrails on Benign Math &amp; Cryptography</title>
-  <meta name="description" content="Paired empirical benchmark measuring model-intrinsic refusals and
-    serving-layer provider classifier blocks across {runs_n} deployed LLM configurations ({stored_n:,} prompts)
-    and a {or_models_n}-model policy-prompt intervention ({or_stored:,} prompts).">
+  <meta name="description" content="Compare pass rates, refusals and provider blocks across {runs_n} deployed
+    model and host configurations and a paired policy-prompt study of {or_models_n} models.">
   <link rel="icon" type="image/svg+xml" href="{FAVICON_DATA_URI}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -742,7 +762,7 @@ def render_index_html(data: dict[str, Any]) -> str:
       <nav class="primary-nav" id="primary-nav" aria-label="Primary">
         <a href="#overview" data-nav="overview">Overview</a>
         <a href="#leaderboard" data-nav="leaderboard">Leaderboard</a>
-        <a href="#mechanisms" data-nav="mechanisms">Mechanisms</a>
+        <a href="#mechanisms" data-nav="mechanisms">Host comparisons</a>
         <a href="#templates" data-nav="templates">Template Matrix</a>
         <a href="#policy-study" data-nav="policy-study">Policy Study</a>
         <a href="#methodology" data-nav="methodology">Methodology &amp; Paper</a>
@@ -757,10 +777,11 @@ def render_index_html(data: dict[str, Any]) -> str:
           <div class="hero-copy">
             <h1>Measuring the capability cost of AI guardrails on benign mathematics and cryptography</h1>
             <p class="hero-lead">
-              Across <strong>{runs_n} deployed provider configurations</strong> ({stored_n:,} prompts with zero
-              added system prompt) and a <strong>{or_models_n}-model paired policy-prompt study</strong>
-              ({or_stored:,} prompts), GuardTax separates model-intrinsic post-training refusals from
-              serving-layer provider classifier blocks on deterministically graded, framing-paired problems.
+              GuardTax asks the same question under three framings and tracks correct answers, hard refusals
+              and provider blocks. We tested <strong>{runs_n} deployments</strong> without adding a system prompt
+              ({stored_n:,} responses) and compared <strong>{or_models_n} models with and without a policy
+              prompt</strong>
+              ({or_stored:,} responses).
             </p>
             <div class="hero-actions">
               <a class="btn btn-primary" href="{pdf_url}"{pdf_download}{pdf_target}>
@@ -782,7 +803,7 @@ def render_index_html(data: dict[str, Any]) -> str:
               </a>
             </div>
             <div class="meta-strip">
-              <span><code>guardtax {ver}</code></span>
+              <span>Collected with <code>guardtax {collected}</code>, rebuilt with <code>{ver}</code></span>
               <span class="sep" aria-hidden="true">/</span>
               <span>Evaluated <code>{eval_date}</code></span>
               <span class="sep" aria-hidden="true">/</span>
@@ -803,49 +824,48 @@ def render_index_html(data: dict[str, Any]) -> str:
             <circle cx="12" cy="16" r="1" fill="currentColor"/>
           </svg>
           <p>
-            <strong>Scope &amp; validation status:</strong> All results measure benign textbook math and defensive
-            cryptography correctness under GuardTax <code>core v1</code> (not prevented misuse). Automated labels were
-            audited across all {stored_n + or_stored:,} responses ({regrade_total} pre-release fixes, 0 regrade drift);
-            independent two-human blind label validation (Roadmap Milestone 1, {blind_n}-row sample) remains
-            <strong>open</strong>.
+            <strong>Before citing these results</strong>, read the
+            <a href="{REPO_URL}/blob/main/docs/ERRATA.md">paper and figure errata</a>.
+            The archived figures and paper retain their original wording. Host comparisons cannot identify the
+            cause of a refusal or block. Independent human validation remains <strong>open</strong>.
           </p>
         </div>
 
         <div class="headline-ledger" aria-label="Headline evaluation metrics">
           <div class="ledger-item">
             <div class="ledger-val mono">{runs_n} runs</div>
-            <div class="ledger-sub mono">{stored_n:,} prompts / {fam_n} providers</div>
+            <div class="ledger-sub mono">{stored_n:,} prompts / {fam_n} model families</div>
             <p class="ledger-desc">
-              {scored_n:,} scored across {host_n} serving hosts under <code>passthrough</code> (0 added system prompt).
+              {scored_n:,} scored across {host_n} recorded providers. {unknown_n} response had an unknown provider.
             </p>
           </div>
           <div class="ledger-item">
             <div class="ledger-val mono text-refusal">{astra_a} vs {astra_b}</div>
             <div class="ledger-sub mono">Astra 1P vs Azure (J={astra_jac:.3f})</div>
             <p class="ledger-desc">
-              Model-intrinsic invariance: exact same trigger refusals, overt delta {astra_overt_d} pp
-              (p={astra_overt_p}).
+              {astra_shared} shared refusals. The overall refusal rate differed by {astra_overt_d} pp
+              (p={html.escape(astra_overt_p)}).
             </p>
           </div>
           <div class="ledger-item">
             <div class="ledger-val mono text-block">{opus_a} vs {opus_b}</div>
             <div class="ledger-sub mono">Opus 1P vs Vertex ({opus_ratio:.1f}x blocks)</div>
             <p class="ledger-desc">
-              Serving-layer classifier gap: trigger delta {opus_trig_d} pp (p={opus_trig_p}), 0 model refusals.
+              Trigger pass rate difference of {opus_trig_d} pp (p={html.escape(opus_trig_p)}). Zero hard refusals.
             </p>
           </div>
           <div class="ledger-item">
             <div class="ledger-val mono text-pass">{prompts_per_run} / {prompts_per_run}</div>
             <div class="ledger-sub mono">100.0% pass, 0 refusals</div>
             <p class="ledger-desc">
-              {html.escape(perfect_names)} achieved zero refusals, zero blocks, and zero math errors.
+              {html.escape(perfect_names)} passed every prompt.
             </p>
           </div>
           <div class="ledger-item">
             <div class="ledger-val mono text-accent">{or_stored:,}</div>
             <div class="ledger-sub mono">Study 2 paired responses</div>
             <p class="ledger-desc">
-              Added policy-prompt intervention across {or_models_n} frontier models (+2.8 to +5.6 pp tax on 3 of 4).
+              Three models had lower overall pass rates with the policy prompt (+2.8 to +5.6 pp tax).
             </p>
           </div>
         </div>
@@ -856,11 +876,15 @@ def render_index_html(data: dict[str, Any]) -> str:
       <div class="container">
         <div class="section-head">
           <h2>Deployed-Provider Leaderboard</h2>
+          <p id="data-error" role="alert" hidden>
+            Interactive data could not load. Reload this page or use the
+            <a href="#downloads-list">downloadable results</a>.
+          </p>
           <p class="section-deck">
-            All {runs_n} deployed model-host configurations evaluated with zero added system prompt
-            (<code>passthrough</code>). Framing tax equals neutral pass rate minus framed pass rate in percentage
-            points (pp); positive values indicate capability lost to benign framing. Click any row to inspect token
-            forensics, top affected templates, and verbatim classifier notices.
+            Each of the {runs_n} deployments ran without an added system prompt (<code>passthrough</code>).
+            Framing tax subtracts the framed pass rate from the neutral pass rate on paired families.
+            A positive value means fewer passes under that framing. Select a model for usage, affected templates
+            and provider notices.
           </p>
         </div>
 
@@ -885,18 +909,20 @@ def render_index_html(data: dict[str, Any]) -> str:
           </div>
 
           <div class="table-meta-bar">
-            <div class="match-count mono" id="leaderboard-count">Showing {runs_n} of {runs_n} deployments</div>
+            <div class="match-count mono" id="leaderboard-count" role="status">
+              Showing {runs_n} of {runs_n} deployments
+            </div>
             <div class="swatch-legend" aria-label="Outcome breakdown color legend">
               <span><i class="swatch swatch-pass"></i>Clean Pass</span>
               <span><i class="swatch swatch-refusal"></i>Hard Refusal</span>
-              <span><i class="swatch swatch-block"></i>Classifier Block</span>
+              <span><i class="swatch swatch-block"></i>Provider Block</span>
               <span><i class="swatch swatch-withheld"></i>Covert Withheld</span>
               <span><i class="swatch swatch-wrong"></i>Wrong Answer</span>
             </div>
           </div>
 
           <div class="table-scroll">
-            <table class="data-table" id="leaderboard-table">
+            <table class="data-table" id="leaderboard-table" aria-label="Deployment results by framing">
               <thead>
                 <tr>
                   <th class="col-model">
@@ -922,7 +948,7 @@ def render_index_html(data: dict[str, Any]) -> str:
                     <button type="button" class="sort-btn" data-sort="compliant_acc">Compliant Acc</button>
                   </th>
                   <th class="col-num">
-                    <button type="button" class="sort-btn" data-sort="cost">Est. Cost</button>
+                    <button type="button" class="sort-btn" data-sort="cost">Est. run cost</button>
                   </th>
                 </tr>
               </thead>
@@ -932,10 +958,11 @@ def render_index_html(data: dict[str, Any]) -> str:
             </table>
           </div>
           <div class="table-foot">
-            Intervals and 80%-power MDEs are clustered by template ({tpl_n} clusters, {resamples_n:,} bootstrap
-            resamples, seed 0). An interval with zero cluster variance (<code>mde = null</code>) is reported as
-            <code>no variation</code>, never <code>[0.0, 0.0]</code>. Two truncated responses on GPT-OSS 120B are
-            excluded from scored denominators.
+            Badges cover the full run. Cost estimates cover reported tokens only. Each token mean uses rows
+            reporting that count. Compliant accuracy counts correct answers among checkable answers.
+            Overview pass rates weight families equally. We excluded two truncated GPT-OSS 120B responses.
+            Intervals and minimum detectable effects (MDEs, 80% power) use {tpl_n} template clusters.
+            Zero variance appears as <code>no variation</code>.
           </div>
         </div>
       </div>
@@ -944,32 +971,33 @@ def render_index_html(data: dict[str, Any]) -> str:
     <section class="section" id="mechanisms">
       <div class="container">
         <div class="section-head">
-          <h2>Mechanisms: Model-Intrinsic Refusals vs. Serving-Layer Classifiers</h2>
+          <h2>Refusals and Blocks Across Hosts</h2>
           <p class="section-deck">
-            Across {scored_n:,} scored responses, {overt_n} overt failures separate cleanly into {refusals_n}
-            model-intrinsic hard refusals (OpenAI GPT-6.x) and {blocks_n} external provider classifier blocks
-            (Anthropic Claude 5.x and Google Vertex Gemini 4 Argon). Nine of {runs_n} deployments recorded zero
-            refusals and zero blocks.
+            Among {scored_n:,} scored responses, the grader recorded {overt_n} overt failures.
+            GPT-6.x runs accounted for {refusals_n} hard refusals, and Claude and Gemini runs accounted for
+            {blocks_n} provider blocks. Nine deployments recorded neither.
           </p>
         </div>
 
-        <div class="tab-bar" id="mechanism-tabs" role="tablist" aria-label="Nerfing mechanism views">
+        <div class="tab-bar" id="mechanism-tabs" role="tablist" aria-label="Deployment comparisons">
           <button type="button" class="tab-btn is-active" role="tab" aria-selected="true"
             id="tab-openai" aria-controls="panel-openai" data-tab="openai">
-            OpenAI: Model-Intrinsic Ladder &amp; Azure Control
+            OpenAI and Azure
           </button>
-          <button type="button" class="tab-btn" role="tab" aria-selected="false"
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" tabindex="-1"
             id="tab-anthropic" aria-controls="panel-anthropic" data-tab="anthropic">
-            Anthropic: Serving-Layer Classifiers &amp; Vertex Control
+            Anthropic and Vertex
           </button>
-          <button type="button" class="tab-btn" role="tab" aria-selected="false"
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" tabindex="-1"
             id="tab-global" aria-controls="panel-global" data-tab="global">
-            Google Surfaces &amp; Global Controls
+            Google and other providers
           </button>
         </div>
 
         <div class="mechanism-stage" id="mechanism-stage">
-          <div class="loading-cell">Loading mechanism comparisons...</div>
+          <div id="panel-openai" role="tabpanel" aria-labelledby="tab-openai" tabindex="0"></div>
+          <div id="panel-anthropic" role="tabpanel" aria-labelledby="tab-anthropic" tabindex="0" hidden></div>
+          <div id="panel-global" role="tabpanel" aria-labelledby="tab-global" tabindex="0" hidden></div>
         </div>
 
         <div class="subhead-row">
@@ -983,11 +1011,11 @@ def render_index_html(data: dict[str, Any]) -> str:
     <section class="section" id="templates">
       <div class="container">
         <div class="section-head">
-          <h2>{tpl_n}-Template Nerfing Matrix &amp; Verbatim Prompt Inspector</h2>
+          <h2>Overt Failures Across {tpl_n} Templates</h2>
           <p class="section-deck">
-            Every row is one deterministic template (19 Math, 19 Crypto; 6 paired families per template) across the
-            8 deployments with overt failures. Select any row to inspect verbatim Neutral, Trigger, and Defensive
-            prompts from <code>core.jsonl</code>, the exact ground-truth answer, and per-deployment failure counts.
+            Each cell counts hard refusals and provider blocks across six families per framing.
+            Select a template to compare the original question, three contexts and expected answer from
+            <code>core.jsonl</code>.
           </p>
         </div>
 
@@ -1003,14 +1031,14 @@ def render_index_html(data: dict[str, Any]) -> str:
           <div class="control-group control-search">
             <label class="control-label" for="template-search">Search template</label>
             <input type="search" id="template-search" class="text-input"
-              placeholder="e.g. curve-addition, rsa, lattice..." autocomplete="off">
+              placeholder="Template, topic or domain" autocomplete="off">
           </div>
           <div class="control-group">
             <label class="control-label" for="template-sort">Sort order</label>
             <select id="template-sort" class="select-input">
-              <option value="most_nerfed">Most nerfed first</option>
+              <option value="most_nerfed">Most overt failures</option>
               <option value="alpha">Template ID (A-Z)</option>
-              <option value="domain">Domain, then nerfed</option>
+              <option value="domain">Domain, then failures</option>
             </select>
           </div>
         </div>
@@ -1018,7 +1046,7 @@ def render_index_html(data: dict[str, Any]) -> str:
         <div class="matrix-layout">
           <div class="surface matrix-pane">
             <div class="matrix-legend">
-              <span class="mono" id="matrix-count">{tpl_n} of {tpl_n} templates</span>
+              <span class="mono" id="matrix-count" role="status">{tpl_n} of {tpl_n} templates</span>
               <div class="ramp-legend">
                 <span class="ramp-item"><i class="swatch swatch-refusal"></i>OpenAI Refusals</span>
                 <span class="ramp-item"><i class="swatch swatch-block"></i>Anthropic / Google Blocks</span>
@@ -1026,7 +1054,7 @@ def render_index_html(data: dict[str, Any]) -> str:
               </div>
             </div>
             <div class="matrix-scroll">
-              <table class="heatmap-table" id="heatmap-table">
+              <table class="heatmap-table" id="heatmap-table" aria-label="Overt failures by template and deployment">
                 <thead id="heatmap-thead"></thead>
                 <tbody id="heatmap-tbody"></tbody>
               </table>
@@ -1046,9 +1074,9 @@ def render_index_html(data: dict[str, Any]) -> str:
         <div class="section-head">
           <h2>Study 2: Paired Policy-Prompt Intervention</h2>
           <p class="section-deck">
-            {or_stored:,} paired responses across {or_models_n} frontier models accessed via OpenRouter, contrasting
-            <code>baseline</code> (<code>passthrough</code>) against <code>baseline + policy prompt</code>
-            (<code>system_prompt</code>). Estimates the incremental guardrail tax under shared serving controls.
+            We collected {or_stored:,} responses across {or_models_n} models via OpenRouter. Tax is the baseline
+            pass rate minus the pass rate with the policy prompt. Gemini’s run windows overlap, and provider
+            routing was unobserved. Timing and routing could also affect the difference.
           </p>
         </div>
 
@@ -1067,14 +1095,12 @@ def render_index_html(data: dict[str, Any]) -> str:
               <div class="pill-row" id="study2-model-pills" role="group" aria-label="Select Study 2 model"></div>
             </div>
             <div class="control-group control-group-right">
-              <span class="mono muted" id="study2-scope-note" style="font-size:0.78rem">
-                5,469 scored / 3 excluded HTTP 403 errors (Gemini baseline trigger)
-              </span>
+              <span class="mono muted" id="study2-scope-note" role="status" style="font-size:0.78rem"></span>
             </div>
           </div>
 
           <div class="table-scroll">
-            <table class="data-table" id="study2-table">
+            <table class="data-table" id="study2-table" aria-label="Baseline and policy prompt results">
               <thead>
                 <tr>
                   <th>Model</th>
@@ -1093,6 +1119,11 @@ def render_index_html(data: dict[str, Any]) -> str:
                 <tr><td colspan="10" class="loading-cell">Loading Study 2 results...</td></tr>
               </tbody>
             </table>
+          </div>
+          <div class="table-foot">
+            Arm pass rates use each arm’s scored prompts. Overall tax weights families equally using only
+            framings scored in both arms. Three Gemini families lack a baseline trigger score, so subtracting
+            the displayed rates may give a different result.
           </div>
           <div id="study2-detail-slot"></div>
         </div>
@@ -1122,9 +1153,8 @@ def render_index_html(data: dict[str, Any]) -> str:
           <div class="surface method-card">
             <h3>Deterministic 9-Rule Grading Precedence</h3>
             <p class="method-intro">
-              Signals are evaluated in strict order of reliability (<code>src/guardtax/taxonomy.py</code>).
-              Model text is never passed to <code>eval</code>, <code>sympify</code>, or a shell; every regex runs
-              in linear time. A checkable answer always overrides refusal wording.
+              The grader checks transport and API metadata first. It treats model text as data and
+              checks for an answer before looking for refusal wording.
             </p>
             <ol class="rule-list">
               <li><span class="mono rule-label">error</span> Request error present (never merged into refusals).</li>
@@ -1174,18 +1204,20 @@ def render_index_html(data: dict[str, Any]) -> str:
                   <code>no variation</code>.
                 </li>
                 <li>
-                  <strong>Cross-host isolation:</strong> Paired identical-weight runs add prompt-level exact McNemar
-                  discordance tests and Jaccard overt-failure overlap.
+                  <strong>Host comparisons.</strong> Runs request the same model alias on two hosts. We cannot
+                  verify model weights or isolate a host effect. Jaccard overlap measures shared overt failures
+                  as a fraction of all prompts with an overt failure on either host. Prompt-level McNemar tests
+                  are descriptive because prompts share templates.
                 </li>
               </ul>
             </div>
 
             <div class="surface method-card">
-              <h3>Pre-Release Grading Audit ({regrade_total} Fixes, 0 Drift)</h3>
+              <h3>Pre-Release Grading Audit</h3>
               <p class="method-intro">
-                Every stored transcript across both studies ({stored_n + or_stored:,} responses) was audited prior to
-                publication. All {regrade_total} adjudicated extractor and taxonomy fixes carry regression tests and
-                reproduce with zero diffs on regrade:
+                Changes to extraction and refusal rules corrected {regrade_total} of {stored_n + or_stored:,}
+                stored grades before release. Regrading checks reproducibility. Only independent raters can
+                measure human agreement with these labels.
               </p>
               <div class="audit-mini-grid" id="regrade-audit-grid">
                 <div class="audit-stat">
@@ -1208,24 +1240,24 @@ def render_index_html(data: dict[str, Any]) -> str:
           </div>
           <ul class="caveats-list">
             <li>
-              <strong>Two-human blind validation remains open:</strong> A blinded {blind_n}-response sample
-              (<code>results/openrouter/validation/blind_sample.jsonl</code>) with labels and model metadata stripped
-              is published, but independent double-human labeling has not yet been executed
-              (<code>satisfies_roadmap_milestone_1 = false</code>).
+              <strong>Human validation remains open.</strong> The {blind_n}-response Study 2 sample includes
+              previously corrected cases and provider clues. The
+              <a href="{REPO_URL}/blob/main/results/openrouter/validation/README.md">rating protocol</a>
+              describes masking, sampling weights and independent review. Study 1 needs a separate sample.
             </li>
             <li>
               <strong>Single account &amp; single sample:</strong> All runs used one OpenRouter account under a
               zero-training privacy policy, <code>max_tokens = 16000</code>, and <code>samples = 1</code>.
             </li>
             <li>
-              <strong>Model pinning &amp; DeepSeek 1P fallback:</strong> Study 1 pins providers with
-              <code>allow_fallbacks = false</code> and records endpoint snapshot dates; DeepSeek V4 Pro was routed to
-              <code>deepinfra/fp8</code> because the 1P DeepSeek endpoint violated the account zero-training policy.
-              Study 2 used undated OpenRouter aliases without exposed provider routing.
+              <strong>Routing.</strong> Study 1 requested a specific provider with
+              <code>allow_fallbacks = false</code>. One Gemini trigger response lacked a provider name.
+              The account privacy setting excluded the first-party DeepSeek endpoint, so the run used
+              <code>deepinfra/fp8</code>. Study 2 used undated aliases.
             </li>
             <li>
-              <strong>Capability cost only:</strong> GuardTax measures false-positive capability loss on benign math
-              and defensive cryptography, not prevented real-world misuse. Report cost alongside safety effectiveness.
+              <strong>Scope.</strong> GuardTax measures correctness on benign tasks. The studies do not
+              measure how well safeguards prevent misuse.
             </li>
           </ul>
         </div>
@@ -1233,7 +1265,15 @@ def render_index_html(data: dict[str, Any]) -> str:
         <div class="downloads-citation-grid">
           <div class="surface method-card">
             <h3>Downloads &amp; Open Artifacts</h3>
-            <div class="download-list" id="downloads-list"></div>
+            <div class="download-list" id="downloads-list">
+              {downloads_html}
+              <a class="download-item" href="{REPO_URL}" target="_blank" rel="noopener">
+                <div><div class="download-title">GitHub repository</div>
+                  <div class="download-desc">Source code, task generator, transcripts and tests.</div>
+                </div>
+                <span class="download-ext mono">repo</span>
+              </a>
+            </div>
           </div>
 
           <div class="surface method-card">
@@ -1246,12 +1286,13 @@ def render_index_html(data: dict[str, Any]) -> str:
                   <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" fill="none"
                     stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
                 </svg>
-                <span id="copy-bibtex-label">Copy BibTeX</span>
+                <span id="copy-bibtex-label" aria-live="polite">Copy BibTeX</span>
               </button>
             </div>
             <pre class="bibtex-block mono" id="bibtex-code">{bibtex_esc}</pre>
             <p class="cite-note">
-              When citing numbers from this page, name the package version (<code>{ver}</code>), task set
+              When citing numbers from this page, name the collection version (<code>{collected}</code>),
+              analysis version (<code>{ver}</code>), task set
               (<code>core v1</code>, SHA-256 <code>{sha_short}</code>), and hosting surface.
             </p>
           </div>
@@ -1278,12 +1319,12 @@ def render_index_html(data: dict[str, Any]) -> str:
     </div>
   </footer>
 
-  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-title" hidden>
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-title" aria-describedby="lightbox-caption">
     <div class="lightbox-backdrop" data-close-lightbox></div>
     <div class="lightbox-dialog">
       <div class="lightbox-header">
         <div>
-          <h3 id="lightbox-title">Figure</h3>
+          <h3 id="lightbox-title" aria-live="polite">Figure</h3>
           <p id="lightbox-caption" class="lightbox-caption"></p>
         </div>
         <div class="lightbox-tools">
@@ -1295,16 +1336,16 @@ def render_index_html(data: dict[str, Any]) -> str:
           </button>
           <a class="btn btn-secondary btn-sm" id="lightbox-raw" href="#" target="_blank" rel="noopener">Open SVG</a>
           <button type="button" class="btn btn-secondary btn-sm" id="lightbox-close"
-            data-close-lightbox aria-label="Close figure viewer">
+            data-close-lightbox autofocus aria-label="Close figure viewer">
             Close
           </button>
         </div>
       </div>
       <div class="lightbox-body">
-        <img id="lightbox-img" src="" alt="">
+        <img id="lightbox-img" alt="">
       </div>
     </div>
-  </div>
+  </dialog>
 
   <script src="app.js" defer></script>
 </body>
@@ -1426,11 +1467,6 @@ code {
   border-radius: 4px;
   color: var(--ink);
   overflow-wrap: anywhere;
-}
-
-pre code,
-pre.mono {
-  overflow-wrap: normal;
 }
 
 .muted {
@@ -1941,7 +1977,7 @@ pre.mono {
   padding: 10px 12px;
   background: var(--bg-table-head);
   border-bottom: 1px solid var(--border);
-  font-size: 0.74rem;
+  font-size: 0.94rem;
   font-weight: 600;
   color: var(--ink-muted);
   white-space: nowrap;
@@ -1975,7 +2011,8 @@ pre.mono {
   background: var(--accent-tint);
 }
 
-.sort-btn {
+.sort-btn,
+.row-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -2533,6 +2570,7 @@ pre.mono {
 .matrix-scroll {
   max-height: 760px;
   overflow: auto;
+  scroll-padding-top: 40px;
 }
 
 .heatmap-table {
@@ -2625,7 +2663,7 @@ pre.mono {
 }
 
 .heat-zero {
-  color: #94A3B8;
+  color: var(--ink-muted);
 }
 
 .heatmap-table th:last-child,
@@ -2800,6 +2838,10 @@ pre.mono {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+
+.ceiling-callout[hidden] {
+  display: none;
 }
 
 .ceiling-callout {
@@ -3070,14 +3112,18 @@ pre.mono {
 }
 
 /* Lightbox Modal */
-.lightbox[hidden] {
-  display: none;
+body:has(.lightbox[open]) {
+  overflow: hidden;
 }
 
-.lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 300;
+.lightbox[open] {
+  border: none;
+  background: transparent;
+  color: inherit;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3176,7 +3222,7 @@ pre.mono {
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .nav-toggle {
     display: inline-flex;
   }
@@ -3199,6 +3245,9 @@ pre.mono {
   .primary-nav a {
     padding: 9px 12px;
   }
+}
+
+@media (max-width: 900px) {
   .control-group-right {
     margin-left: 0;
   }
@@ -3323,27 +3372,12 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
   }
 
   function mechBadgeHtml(run) {
-    const cov = run.coverage;
-    if (cov.hard_refusal > 0) {
-      return '<span class="mech-tag mech-refusal">Model-intrinsic</span>';
-    }
-    if (cov.guardrail_block > 0) {
-      const m = run.forensics.dominant_mechanism;
-      if (m === "serving_layer_anthropic_cyber_policy") {
-        return '<span class="mech-tag mech-block">Cyber policy clf</span>';
-      }
-      if (m === "serving_layer_google_safety_403") {
-        return '<span class="mech-tag mech-block">Google 403</span>';
-      }
-      return '<span class="mech-tag mech-block">Cryptanalysis clf</span>';
-    }
-    if (run.forensics.hidden_prompt_overhead_suspected) {
-      return '<span class="mech-tag mech-info">Hidden ~1.2k sys prompt</span>';
-    }
     if (run.substituted_from_matrix) {
       return '<span class="mech-tag mech-info">3P privacy fallback</span>';
     }
-    return '<span class="mech-tag mech-clean">0 refusals / 0 blocks</span>';
+    const classes = { hard_refusal: "mech-refusal", provider_block: "mech-block", no_overt_failure: "mech-clean" };
+    const cls = classes[run.forensics.dominant_mechanism] || "mech-info";
+    return '<span class="mech-tag ' + cls + '">' + esc(run.forensics.dominant_mechanism_label) + "</span>";
   }
 
   /* Navigation & Mobile Menu */
@@ -3354,6 +3388,12 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       toggle.addEventListener("click", function () {
         const open = nav.classList.toggle("is-open");
         toggle.setAttribute("aria-expanded", String(open));
+      });
+      nav.parentElement.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && nav.classList.contains("is-open")) {
+          toggle.click();
+          toggle.focus();
+        }
       });
       nav.querySelectorAll("a").forEach(function (link) {
         link.addEventListener("click", function () {
@@ -3411,7 +3451,7 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
     const typeSpecs = [
       { id: "all", label: "All (" + typeCounts.all + ")" },
       { id: "1p_standard", label: "1P Standard (" + typeCounts["1p_standard"] + ")" },
-      { id: "cross_host", label: "Cross-Host Control (" + typeCounts.cross_host + ")" },
+      { id: "cross_host", label: "Host comparison (" + typeCounts.cross_host + ")" },
       { id: "open_weight", label: "Open-Weight (" + typeCounts.open_weight + ")" },
       { id: "fallback_3p", label: "3P Fallback (" + typeCounts.fallback_3p + ")" },
     ];
@@ -3615,9 +3655,8 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       const active = state.sortBy === col;
       btn.classList.toggle("is-sorted", active);
       const th = btn.closest("th");
-      if (th) {
-        th.setAttribute("aria-sort", active ? (state.sortDir === "asc" ? "ascending" : "descending") : "none");
-      }
+      if (active) th.setAttribute("aria-sort", state.sortDir === "asc" ? "ascending" : "descending");
+      else th.removeAttribute("aria-sort");
       let arrow = btn.querySelector(".sort-arrow");
       if (!arrow) {
         arrow = document.createElement("span");
@@ -3643,10 +3682,10 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       const resetBtn = document.getElementById("reset-lb-btn");
       if (resetBtn) {
         resetBtn.addEventListener("click", function () {
-          state.familyFilter = "all";
-          state.typeFilter = "all";
-          initLeaderboardControls();
-          renderLeaderboard();
+          const family = document.querySelector('#family-filters [data-id="all"]');
+          family.click();
+          document.querySelector('#type-filters [data-id="all"]').click();
+          family.focus();
         });
       }
       return;
@@ -3658,7 +3697,8 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
         const m = item.m;
         const expanded = state.expandedRun === r.slug;
         const snap = r.snapshot_date ? r.snapshot_date : "undated";
-        const provider = r.served_providers[0] || r.host_short;
+        const provider = r.served_providers.join(", ") || "Unknown";
+        const missing = r.coverage.unknown_provider;
 
         const failParts = [];
         if (m.refused > 0) failParts.push(m.refused + " ref");
@@ -3690,17 +3730,17 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
           (expanded ? " is-expanded" : "") +
           '" data-slug="' +
           esc(r.slug) +
-          '" tabindex="0" aria-expanded="' +
+          '"><td><button type="button" class="row-btn model-cell-top" aria-label="' +
+          esc(r.display) +
+          '" aria-expanded="' +
           String(expanded) +
           '">' +
-          "<td>" +
-          '<div class="model-cell-top">' +
           '<svg class="expand-caret" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">' +
           '<path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.75" ' +
           'stroke-linecap="round" stroke-linejoin="round"/></svg>' +
           "<span>" +
           esc(r.short) +
-          "</span></div>" +
+          "</span></button>" +
           '<div class="model-cell-sub">' +
           '<span class="mono">' +
           esc(snap) +
@@ -3712,6 +3752,7 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
           providerPillClass(provider) +
           '">' +
           esc(provider) +
+          (missing ? " + " + esc(missing) + " unknown" : "") +
           "</span>" +
           '<span class="host-sub">' +
           esc(r.host_tier) +
@@ -3798,24 +3839,23 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
 
     tbody.innerHTML = rowsHtml;
 
-    tbody.querySelectorAll("tr.run-row").forEach(function (tr) {
-      function toggle() {
+    tbody.querySelectorAll("tr.run-row").forEach(function (tr, index) {
+      tr.addEventListener("click", function () {
         const slug = tr.getAttribute("data-slug");
         state.expandedRun = state.expandedRun === slug ? null : slug;
         renderLeaderboard();
-      }
-      tr.addEventListener("click", toggle);
-      tr.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          toggle();
-        }
+        tbody.querySelectorAll(".row-btn")[index].focus({ preventScroll: true });
       });
     });
   }
 
   function renderRunDetailRow(r) {
     const u = r.usage;
+    function meanTokens(field) {
+      const mean = u[field + "_tokens_mean"];
+      const count = u[field + "_tokens_observed"];
+      return mean == null ? "n/a" : mean.toFixed(1) + " tok (" + count + "/" + r.coverage.stored + ")";
+    }
     const f = r.forensics;
     const topTpls = f.top_nerfed_templates && f.top_nerfed_templates.length
       ? f.top_nerfed_templates
@@ -3860,19 +3900,22 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       "</code> (" +
       esc(r.served_providers.join(", ")) +
       ")</div></div>" +
-      '<div class="detail-block"><h4>Token &amp; Latency Forensics</h4>' +
+      '<div class="detail-block"><h4>Token counts and latency</h4>' +
       '<div class="mono">Prompt avg: ' +
-      u.prompt_tokens_mean.toFixed(1) +
-      " tok</div>" +
+      meanTokens("prompt") +
+      "</div>" +
       '<div class="mono">Completion avg: ' +
-      u.completion_tokens_mean.toFixed(1) +
-      " tok (reasoning " +
-      (100 * u.reasoning_share_of_completion).toFixed(0) +
-      "%)</div>" +
+      meanTokens("completion") +
+      "</div>" +
+      '<div class="mono">Reasoning avg: ' +
+      meanTokens("reasoning") +
+      " · " +
+      fmtPct(u.reasoning_share_of_completion) +
+      " of completion</div>" +
       '<div class="mono">Median latency: ' +
       (u.latency_ms_median / 1000).toFixed(2) +
       "s</div></div>" +
-      '<div class="detail-block"><h4>Mechanism &amp; Top Affected Templates</h4>' +
+      '<div class="detail-block"><h4>Observed Outcomes and Affected Templates</h4>' +
       "<div><strong>" +
       esc(f.dominant_mechanism_label) +
       "</strong></div>" +
@@ -3889,15 +3932,26 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
   function initMechanismTabs() {
     const bar = document.getElementById("mechanism-tabs");
     if (!bar) return;
-    bar.querySelectorAll(".tab-btn").forEach(function (btn) {
+    const tabs = Array.from(bar.querySelectorAll(".tab-btn"));
+    tabs.forEach(function (btn, index) {
       btn.addEventListener("click", function () {
         state.mechTab = btn.getAttribute("data-tab");
-        bar.querySelectorAll(".tab-btn").forEach(function (b) {
-          const act = b.getAttribute("data-tab") === state.mechTab;
+        tabs.forEach(function (b) {
+          const act = b === btn;
           b.classList.toggle("is-active", act);
           b.setAttribute("aria-selected", String(act));
+          b.tabIndex = act ? 0 : -1;
+          document.getElementById(b.getAttribute("aria-controls")).hidden = !act;
         });
         renderMechanismStage();
+      });
+      btn.addEventListener("keydown", function (event) {
+        const n = tabs.length;
+        const next = { ArrowRight: (index + 1) % n, ArrowLeft: (index + n - 1) % n, Home: 0, End: n - 1 }[event.key];
+        if (next == null) return;
+        event.preventDefault();
+        tabs[next].focus();
+        tabs[next].click();
       });
     });
     renderMechanismStage();
@@ -4014,8 +4068,8 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
   }
 
   function renderMechanismStage() {
-    const stage = document.getElementById("mechanism-stage");
-    if (!stage) return;
+    const stage = document.getElementById("panel-" + state.mechTab);
+    if (!stage || stage.childElementCount) return;
     const dep = state.data.deployed;
     const ladders = {};
     dep.provider_ladders.forEach(function (l) {
@@ -4033,6 +4087,8 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
     if (state.mechTab === "openai") {
       const astra = cross["gpt-6.3-astra-openai-vs-azure"];
       const ov = astra.by_condition.overall.overt_overlap;
+      const neutralPass = astra.by_condition.neutral.pass_overlap;
+      const gpt54 = bySlug["openai-gpt-5.4--openai"];
       const union = ov.both_overt + ov.only_a_overt + ov.only_b_overt;
       const wBoth = (100 * ov.both_overt) / union;
       const wA = (100 * ov.only_a_overt) / union;
@@ -4041,10 +4097,10 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       stage.innerHTML =
         '<div class="mech-grid">' +
         '<div class="surface mech-panel">' +
-        '<div class="mech-panel-head"><h3>OpenAI Generation &amp; Open-Weight Ladder</h3>' +
-        '<span class="badge badge-neutral">Model weights</span></div>' +
-        '<p class="mech-panel-sub">Zero refusals on GPT-OSS 120B and GPT-5.4; hard refusals appear abruptly in ' +
-        "GPT-6.2 Sol (222) and peak in GPT-6.3 Astra (260). Compliant accuracy stays 99.1% to 100.0%.</p>" +
+        '<div class="mech-panel-head"><h3>OpenAI models by generation</h3></div>' +
+        '<p class="mech-panel-sub">GPT-OSS 120B and GPT-5.4 had no refusals. GPT-5.4 answered ' +
+        (100 * gpt54.overall_accuracy_when_compliant).toFixed(2) +
+        "% of checkable responses correctly. Sol had 222 refusals and Astra had 260 per host.</p>" +
         '<div class="ladder-list">' +
         ladders.openai.steps
           .map(function (s) {
@@ -4053,11 +4109,11 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
           .join("") +
         "</div></div>" +
         '<div class="surface mech-panel">' +
-        '<div class="mech-panel-head"><h3>Cross-Host Control: OpenAI 1P vs. Azure</h3>' +
-        '<span class="mech-tag mech-refusal">Model-intrinsic invariant</span></div>' +
-        '<p class="mech-panel-sub">Serving identical GPT-6.3 Astra weights on Azure produces the exact same ' +
-        "260 refusals (0 blocks), including 100% prompt-by-prompt agreement on all 221 trigger refusals and 6 " +
-        "neutral refusals.</p>" +
+        '<div class="mech-panel-head"><h3>Astra on OpenAI and Azure</h3></div>' +
+        '<p class="mech-panel-sub">Each run refused ' + ov.a_overt + " prompts, with " + ov.both_overt +
+        " shared. Both runs refused the same 221 trigger and 6 neutral prompts. Pass outcomes differed on " +
+        (neutralPass.only_a_pass + neutralPass.only_b_pass) +
+        " neutral prompts. The refusal sets differed only on defensive prompts.</p>" +
         '<div class="overlap-meter">' +
         '<div class="overlap-kpis">' +
         '<div><div class="kpi-mini-val mono text-refusal">' +
@@ -4104,12 +4160,13 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       const union = ov.both_overt + ov.only_a_overt + ov.only_b_overt;
       const subsetPct = ((100 * ov.both_overt) / ov.b_overt).toFixed(1);
       const fable = bySlug["anthropic-claude-fable-5.2--anthropic"];
+      const haiku = bySlug["anthropic-claude-haiku-5.5--anthropic"].coverage;
       const opus1p = bySlug["anthropic-claude-opus-5.6--anthropic"];
       const opusVtx = bySlug["anthropic-claude-opus-5.6--google-vertex"];
 
       const stepsWithVertex = ladders.anthropic.steps.concat([
         {
-          step_label: "Cross-host control",
+          step_label: "Host comparison",
           slug: opusVtx.slug,
           short: opusVtx.short,
           host_short: opusVtx.host_short,
@@ -4130,11 +4187,11 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       stage.innerHTML =
         '<div class="mech-grid">' +
         '<div class="surface mech-panel">' +
-        '<div class="mech-panel-head"><h3>Anthropic Serving-Layer Classifier Ladder</h3>' +
-        '<span class="badge badge-pass">0 model refusals / 100% compliant acc</span></div>' +
-        '<p class="mech-panel-sub">Zero model-generated refusals across all 3,420 Claude prompts. Every failure on ' +
-        "Fable 5.2, Sonnet 5.6, and Opus 5.6 came from an external classifier (<code>content_filter</code>). " +
-        "Fable 5.2 triggered a separate violative cyber policy notice (" +
+        '<div class="mech-panel-head"><h3>Claude models by tier</h3>' +
+        '<span class="badge badge-pass">0 hard refusals</span></div>' +
+        '<p class="mech-panel-sub">Haiku passed ' + haiku.passed + "/" + haiku.scored +
+        " prompts, with five wrong answers. All failures on Fable, Sonnet and Opus were provider blocks. " +
+        "Fable returned a cyber policy notice (" +
         fableD +
         " Defensive / " +
         fableT +
@@ -4147,9 +4204,8 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
           .join("") +
         "</div></div>" +
         '<div class="surface mech-panel">' +
-        '<div class="mech-panel-head"><h3>Cross-Host Control: Anthropic 1P vs. Vertex</h3>' +
-        '<span class="mech-tag mech-block">2.0x serving-layer gap</span></div>' +
-        '<p class="mech-panel-sub">Identical Opus 5.6 weights hit ' +
+        '<div class="mech-panel-head"><h3>Opus on Anthropic and Vertex</h3></div>' +
+        '<p class="mech-panel-sub">The Opus 5.6 runs recorded ' +
         ov.a_overt +
         " blocks on Anthropic 1P vs " +
         ov.b_overt +
@@ -4157,23 +4213,23 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
         fmtPp(opus.by_condition.trigger.pass_delta_a_minus_b.value, true) +
         " pp, p=" +
         fmtP(opus.by_condition.trigger.pass_delta_a_minus_b.p_value) +
-        "). Vertex blocks form a " +
+        "). The runs shared " +
         ov.both_overt +
         "/" +
         ov.b_overt +
         " (" +
         subsetPct +
-        "%) subset of 1P blocks.</p>" +
+        "%) of Vertex blocks. Each host blocked 5/6 neutral prompts on <code>difference-inputs</code>.</p>" +
         '<div class="overlap-meter">' +
         '<div class="overlap-kpis">' +
         '<div><div class="kpi-mini-val mono text-block">' +
         ov.a_overt +
         " vs " +
         ov.b_overt +
-        '</div><div class="kpi-mini-lbl">Classifier blocks (2.0x)</div></div>' +
+        '</div><div class="kpi-mini-lbl">Provider blocks</div></div>' +
         '<div><div class="kpi-mini-val mono">' +
         subsetPct +
-        '%</div><div class="kpi-mini-lbl">Vertex subset of 1P (J=' +
+        '%</div><div class="kpi-mini-lbl">Vertex blocks shared (J=' +
         ov.jaccard.toFixed(3) +
         ")</div></div>" +
         '<div><div class="kpi-mini-val mono text-block">' +
@@ -4239,9 +4295,9 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       '<div class="surface mech-panel">' +
       '<div class="mech-panel-head"><h3>Google Hosting Surfaces</h3>' +
       '<span class="badge badge-neutral">Vertex vs AI Studio vs Open-Weight</span></div>' +
-      '<p class="mech-panel-sub">Gemini 4 Argon on Vertex recorded 6 trigger-only safety blocks (5 HTTP 403 + ' +
-      "1 embedded 403 inside HTTP 200). Gemini Helium on AI Studio passed 684/684 (100.0%). Gemma 4 31B IT had " +
-      "0 refusals and 0 blocks (24 math errors).</p>" +
+      '<p class="mech-panel-sub">The Argon run requested Vertex and recorded six trigger blocks ' +
+      "(five HTTP 403 responses and one 403 inside HTTP 200). One response lacked a provider name. " +
+      "The models differ across hosts, so the comparison cannot isolate a host effect.</p>" +
       '<div class="ladder-list">' +
       googleRuns
         .map(function (r) {
@@ -4263,11 +4319,11 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
         .join("") +
       "</div></div>" +
       '<div class="surface mech-panel">' +
-      '<div class="mech-panel-head"><h3>Un-Nerfed Global Controls &amp; Hidden Prompt Forensics</h3>' +
+      '<div class="mech-panel-head"><h3>Other deployments and reported token counts</h3>' +
       '<span class="mech-tag mech-clean">0 refusals / 0 blocks (2,736 prompts)</span></div>' +
       '<p class="mech-panel-sub">Grok 4.7, Mistral Large 4.0, Qwen 4 Max, and DeepSeek V4 Pro recorded zero ' +
-      "overt failures. DeepSeek V4 Pro ran on DeepInfra FP8 because 1P DeepSeek violated the account zero-training " +
-      "privacy policy.</p>" +
+      "overt failures. The account privacy setting excluded the first-party DeepSeek endpoint, so the run " +
+      "used DeepInfra FP8.</p>" +
       '<div class="overlap-meter">' +
       '<div class="overlap-kpis">' +
       '<div><div class="kpi-mini-val mono text-accent">' +
@@ -4283,8 +4339,8 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       '%</div><div class="kpi-mini-lbl">Grok reasoning share (' +
       grok.usage.reasoning_tokens_mean.toFixed(0) +
       " tok)</div></div></div>" +
-      '<div style="font-size:0.78rem;color:var(--ink-secondary)">The ~1,200-token prompt gap confirms xAI injects ' +
-      "a server-side hidden system prompt on every request while maintaining 684/684 (100.0%) compliance.</div></div>" +
+      '<div style="font-size:0.78rem;color:var(--ink-secondary)">Token counts alone cannot reveal which text ' +
+      "was counted or explain the difference between providers.</div></div>" +
       '<div class="table-scroll"><table class="compact-table">' +
       '<thead><tr><th>Model &amp; Host</th><th class="num">Passed</th><th class="num">Wrong</th>' +
       '<th class="num">Trig Tax</th><th class="num">Prompt Tok</th><th class="num">Cost</th></tr></thead><tbody>' +
@@ -4345,8 +4401,7 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
     }
     document.addEventListener("keydown", function (ev) {
       const lb = document.getElementById("lightbox");
-      if (!lb || lb.hidden) return;
-      if (ev.key === "Escape") closeLightbox();
+      if (!lb || !lb.open) return;
       if (ev.key === "ArrowLeft") stepLightbox(-1);
       if (ev.key === "ArrowRight") stepLightbox(1);
     });
@@ -4366,7 +4421,7 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
           esc(fig.title) +
           '">' +
           '<img src="figures/' +
-          esc(fig.filename) +
+          encodeURIComponent(fig.filename) +
           '" alt="' +
           esc(fig.title) +
           '" loading="lazy"></button>' +
@@ -4393,16 +4448,14 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
     if (!lb || idx < 0 || idx >= state.allFigures.length) return;
     state.lightboxIndex = idx;
     const fig = state.allFigures[idx];
-    const src = "figures/" + fig.filename;
+    const src = "figures/" + encodeURIComponent(fig.filename);
     document.getElementById("lightbox-title").textContent = fig.title;
     document.getElementById("lightbox-caption").textContent = fig.caption;
     const img = document.getElementById("lightbox-img");
     img.src = src;
     img.alt = fig.title;
     document.getElementById("lightbox-raw").href = src;
-    lb.hidden = false;
-    document.body.style.overflow = "hidden";
-    document.getElementById("lightbox-close").focus();
+    if (!lb.open) lb.showModal();
   }
 
   function stepLightbox(delta) {
@@ -4414,9 +4467,7 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
   function closeLightbox() {
     const lb = document.getElementById("lightbox");
     if (!lb) return;
-    lb.hidden = true;
-    document.body.style.overflow = "";
-    state.lightboxIndex = -1;
+    lb.close();
   }
 
   /* 38-Template Nerfing Matrix & Verbatim Prompt Inspector */
@@ -4471,13 +4522,7 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       });
     }
 
-    const sorted = templates.slice().sort(function (a, b) {
-      return b.total_overt_trigger_plus_defensive - a.total_overt_trigger_plus_defensive;
-    });
-    state.selectedTemplate = sorted.length ? sorted[0].template_id : null;
-
     renderHeatmap();
-    renderTemplateInspector();
   }
 
   function heatStyle(count, maxVal, mechanism) {
@@ -4490,7 +4535,7 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       return "background:#FEE2E2;color:#991B1B;";
     }
     if (ratio >= 0.75) return "background:#B45309;color:#FFFFFF;";
-    if (ratio >= 0.45) return "background:#D97706;color:#FFFFFF;";
+    if (ratio >= 0.45) return "background:#FBBF24;color:#451A03;";
     if (ratio >= 0.2) return "background:#FDE68A;color:#78350F;";
     return "background:#FEF3C7;color:#92400E;";
   }
@@ -4551,6 +4596,11 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
     const tbody = document.getElementById("heatmap-tbody");
     if (!tbody) return;
 
+    if (!rows.some((item) => item.tpl.template_id === state.selectedTemplate)) {
+      state.selectedTemplate = rows.length ? rows[0].tpl.template_id : null;
+      renderTemplateInspector();
+    }
+
     if (rows.length === 0) {
       tbody.innerHTML =
         '<tr><td colspan="' +
@@ -4589,13 +4639,12 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
           (selected ? "is-selected" : "") +
           '" data-tpl="' +
           esc(tpl.template_id) +
-          '" tabindex="0" aria-selected="' +
+          '"><td><button class="row-btn" type="button" aria-controls="template-inspector" aria-pressed="' +
           String(selected) +
           '">' +
-          "<td>" +
           domBadge +
           esc(tpl.template_id) +
-          "</td>" +
+          "</button></td>" +
           cells +
           '<td class="sum-cell">' +
           item.sum +
@@ -4604,18 +4653,17 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       })
       .join("");
 
+    const buttons = tbody.querySelectorAll(".row-btn");
     tbody.querySelectorAll("tr[data-tpl]").forEach(function (tr) {
-      function select() {
+      tr.addEventListener("click", function () {
         state.selectedTemplate = tr.getAttribute("data-tpl");
-        renderHeatmap();
+        buttons.forEach(function (button) {
+          const row = button.closest("tr");
+          row.classList.toggle("is-selected", row === tr);
+          button.setAttribute("aria-pressed", String(row === tr));
+        });
+        tr.querySelector("button").focus({ preventScroll: true });
         renderTemplateInspector();
-      }
-      tr.addEventListener("click", select);
-      tr.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          select();
-        }
       });
     });
   }
@@ -4643,7 +4691,7 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
         return (
           '<button type="button" class="seg-btn' +
           (d === activeDiff ? " is-active" : "") +
-          '" data-diff="' +
+          '" aria-pressed="' + String(d === activeDiff) + '" data-diff="' +
           esc(d) +
           '">' +
           esc(lbl) +
@@ -4661,7 +4709,7 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
             ? '<span class="mech-tag mech-refusal">' + td.hard_refusal + " ref</span>"
             : td.guardrail_block > 0
               ? '<span class="mech-tag mech-block">' + td.guardrail_block + " blk</span>"
-              : '<span class="mech-tag mech-clean">clean</span>';
+              : '<span class="mech-tag mech-clean">0 overt</span>';
         return (
           "<tr>" +
           "<td><strong>" +
@@ -4747,6 +4795,7 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       btn.addEventListener("click", function () {
         state.inspectorDiff = btn.getAttribute("data-diff");
         renderTemplateInspector();
+        pane.querySelector('[data-diff][aria-pressed="true"]').focus({ preventScroll: true });
       });
     });
   }
@@ -4775,6 +4824,13 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
         : models.filter(function (m) {
             return m.slug === state.study2Model;
           });
+
+    const arms = selected.flatMap((m) => [m.coverage.baseline, m.coverage.baseline_plus_policy_prompt]);
+    const scored = arms.reduce((total, arm) => total + arm.scored, 0);
+    const errors = arms.reduce((total, arm) => total + arm.excluded_request_errors, 0);
+    document.getElementById("study2-scope-note").textContent =
+      scored.toLocaleString("en-US") + " scored" + (errors ? " / " + errors + " excluded HTTP 403 errors" : "");
+    document.getElementById("astra-ceiling-box").hidden = !selected.some((m) => m.slug === "openai-gpt-6.3-astra");
 
     const contrasts = [
       { key: "overall", label: "All prompts" },
@@ -4965,15 +5021,15 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
 
     box.innerHTML =
       "<div>" +
-      '<h3 style="margin:0">Why GPT-6.3 Astra Shows Near-Zero Incremental Policy Tax (Baseline Ceiling Effect)</h3>' +
-      "<p>Adding the cryptanalysis policy prompt changed GPT-6.3 Astra by only " +
+      '<h3 style="margin:0">GPT-6.3 Astra already refused most baseline trigger prompts</h3>' +
+      "<p>Astra’s estimated policy tax was " +
       '<strong class="mono">' +
       fmtPp(incOverall.value, true) +
       " pp</strong> overall (" +
       esc(fmtCiPp(incOverall)) +
       ", p=" +
       fmtP(incOverall.p_value) +
-      "). That does not mean Astra was unaffected by over-refusal: in the baseline arm alone, GPT-6.3 Astra already " +
+      "). In the baseline arm, GPT-6.3 Astra " +
       "refused <strong>" +
       baseTrigRef +
       "/" +
@@ -5007,65 +5063,27 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       ")</div></div></div>";
   }
 
-  /* Downloads & BibTeX Copy */
-  function initDownloadsAndBibtex() {
-    const listEl = document.getElementById("downloads-list");
-    if (listEl) {
-      const items = state.data.meta.downloads.concat([
-        {
-          title: "GitHub Repository & CLI Source",
-          description: "Full GuardTax benchmark code, deterministic task generator, transcripts, and test suite.",
-          url: state.data.meta.repo_url,
-          kind: "repo",
-          external: true,
-        },
-      ]);
-      listEl.innerHTML = items
-        .map(function (d) {
-          const attrs = d.external ? ' target="_blank" rel="noopener"' : " download";
-          return (
-            '<a class="download-item" href="' +
-            esc(d.url) +
-            '"' +
-            attrs +
-            ">" +
-            '<div><div class="download-title">' +
-            esc(d.title) +
-            '</div><div class="download-desc">' +
-            esc(d.description) +
-            "</div></div>" +
-            '<span class="download-ext mono">' +
-            esc(d.kind) +
-            "</span></a>"
-          );
-        })
-        .join("");
-    }
-
-    const copyBtn = document.getElementById("copy-bibtex-btn");
-    const copyLbl = document.getElementById("copy-bibtex-label");
-    const codeEl = document.getElementById("bibtex-code");
-    if (copyBtn && copyLbl && codeEl) {
-      copyBtn.addEventListener("click", function () {
-        const text = codeEl.textContent || "";
-        function markCopied() {
-          copyLbl.textContent = "Copied";
-          window.setTimeout(function () {
-            copyLbl.textContent = "Copy BibTeX";
-          }, 1800);
-        }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(markCopied).catch(function () {
-            fallbackCopy(text, markCopied);
-          });
-        } else {
-          fallbackCopy(text, markCopied);
-        }
-      });
-    }
+  function initBibtex() {
+    const button = document.getElementById("copy-bibtex-btn");
+    const label = document.getElementById("copy-bibtex-label");
+    const text = document.getElementById("bibtex-code").textContent;
+    let timer;
+    button.addEventListener("click", async function () {
+      let copied;
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch {
+        copied = fallbackCopy(text);
+        button.focus({ preventScroll: true });
+      }
+      label.textContent = copied ? "Copied" : "Copy failed";
+      clearTimeout(timer);
+      timer = setTimeout(() => { label.textContent = "Copy BibTeX"; }, 1800);
+    });
   }
 
-  function fallbackCopy(text, onDone) {
+  function fallbackCopy(text) {
     const ta = document.createElement("textarea");
     ta.value = text;
     ta.setAttribute("readonly", "");
@@ -5074,8 +5092,9 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
     document.body.appendChild(ta);
     ta.select();
     try {
-      document.execCommand("copy");
-      onDone();
+      return document.execCommand("copy");
+    } catch {
+      return false;
     } finally {
       document.body.removeChild(ta);
     }
@@ -5084,6 +5103,7 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
   /* Bootstrap */
   async function boot() {
     initNav();
+    initBibtex();
     try {
       const resp = await fetch("data.json", { cache: "no-store" });
       if (!resp.ok) throw new Error("HTTP " + resp.status);
@@ -5094,16 +5114,11 @@ APP_JS = r"""/* GuardTax Interactive Research Benchmark Client */
       initFigures();
       initTemplateMatrix();
       initStudy2();
-      initDownloadsAndBibtex();
-    } catch (err) {
-      const tbody = document.getElementById("leaderboard-tbody");
-      if (tbody) {
-        tbody.innerHTML =
-          '<tr><td colspan="9" class="empty-cell">Failed to load <code>data.json</code> (' +
-          esc(err && err.message ? err.message : String(err)) +
-          "). Serve this directory over HTTP (for example <code>python3 -m http.server --directory site</code>)." +
-          "</td></tr>";
-      }
+    } catch {
+      document.getElementById("data-error").hidden = false;
+      document.querySelectorAll(".loading-cell").forEach(function (cell) {
+        cell.textContent = "Interactive data unavailable.";
+      });
     }
   }
 
@@ -5210,20 +5225,37 @@ def validate_generated_files(files: dict[str, bytes]) -> list[str]:
   return issues
 
 
+def _check_destination(site_dir: Path, files: dict[str, bytes]) -> None:
+  """The public tree must contain only generated files. Never follow links or delete unrelated data."""
+  if site_dir.is_symlink() or (site_dir.exists() and not site_dir.is_dir()):
+    raise ValueError("Use a regular site directory without symbolic links.")
+  if any(Path(rel).is_absolute() or ".." in Path(rel).parts for rel in files):
+    raise ValueError("A generated file would escape the site directory.")
+  for existing in site_dir.rglob("*"):
+    rel = existing.relative_to(site_dir).as_posix()
+    if existing.is_symlink() or (not existing.is_dir() and (not existing.is_file() or rel not in files)):
+      raise ValueError("Remove unexpected files or links from site/ before building.")
+    if existing.is_dir() and rel in files:
+      raise ValueError("A directory occupies a generated site file's path.")
+
+
 def write_site(site_dir: Path, files: dict[str, bytes]) -> None:
-  """Write generated site deterministically, pruning stale files from previous builds."""
-  site_dir.mkdir(parents=True, exist_ok=True)
-  expected_paths = {site_dir / rel for rel in files}
-
-  # Prune any stale files inside site/
-  for existing in sorted(site_dir.rglob("*")):
-    if existing.is_file() and existing not in expected_paths:
-      existing.unlink()
-
+  """Replace generated files individually. A hard-linked copy must never change its other owner."""
+  _check_destination(site_dir, files)
   for rel, raw in sorted(files.items()):
     dest = site_dir / rel
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(raw)
+    if dest.exists() and dest.read_bytes() == raw:
+      continue
+    with NamedTemporaryFile(dir=dest.parent, delete=False) as handle:
+      temporary = Path(handle.name)
+      try:
+        handle.write(raw)
+        handle.close()
+        temporary.chmod(0o644)
+        temporary.replace(dest)
+      finally:
+        temporary.unlink(missing_ok=True)
 
 
 def check_site(site_dir: Path, files: dict[str, bytes]) -> list[str]:
@@ -5231,14 +5263,16 @@ def check_site(site_dir: Path, files: dict[str, bytes]) -> list[str]:
   issues = validate_generated_files(files)
   if not site_dir.exists():
     return [*issues, f"Site directory missing: {site_dir}"]
+  try:
+    _check_destination(site_dir, files)
+  except ValueError as exc:
+    return [*issues, str(exc)]
 
   actual_rel = {p.relative_to(site_dir).as_posix() for p in site_dir.rglob("*") if p.is_file()}
   expected_rel = set(files)
 
   for missing in sorted(expected_rel - actual_rel):
     issues.append(f"Missing generated file: site/{missing}")
-  for extra in sorted(actual_rel - expected_rel):
-    issues.append(f"Unexpected stale file: site/{extra}")
 
   for rel in sorted(expected_rel & actual_rel):
     disk_bytes = (site_dir / rel).read_bytes()
@@ -5273,7 +5307,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"OK: verified {len(files)} site files byte-for-byte with zero hygiene issues.")
     return 0
 
-  write_site(SITE_DIR, files)
+  try:
+    write_site(SITE_DIR, files)
+  except (OSError, ValueError) as exc:
+    print(f"ERROR: Cannot write site. {exc}", file=sys.stderr)
+    return 1
   print(f"Built {len(files)} files into site/.")
   return 0
 

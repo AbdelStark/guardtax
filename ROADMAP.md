@@ -2,52 +2,69 @@
 
 ## Current state
 
-As of 28 December 2026, GuardTax is **beta**. It supports comparisons between a baseline and the same model with a specified control added. Review a sample of the graded responses before interpreting a comparison. Public rankings require label validation on real responses. The next release changes grading and the behavior of `generate` and `regrade`. See the [changelog](CHANGELOG.md).
+As of **29 December 2026**, GuardTax is **beta**. It supports supervised paired evaluation and offline replay.
+It cannot yet support validated rankings or safety certification. The 25 public runs contain 17,100 responses.
+The [corrections](docs/ERRATA.md) qualify the original paper. Automated replay checks consistency.
+Independent human agreement remains unknown. Review [incompatible changes](CHANGELOG.md#unreleased) before upgrading.
 
 ## Milestones
 
 ### 1. Pilot: evidence from real models
 
-The harness is tested on simulated models and handwritten responses. This milestone shows that it also works on real ones.
+**Outcome.** Researchers can judge whether the automatic extraction and behavior labels agree with blind reviewers.
+The [publication epic](https://github.com/AbdelStark/guardtax/issues/7) tracks the release package. The collection
+target of three models across two providers is met. Four models have paired pilot runs.
 
-- The [publication epic](https://github.com/AbdelStark/guardtax/issues/7) tracks the public release package.
-- **Done when:** paired baseline and added-control results and manifests for at least three models from two providers are published. Two people have labeled at least 300 stored responses without seeing the automatic label. Extraction agrees with them on at least 99% of stated answers, and labels on at least 95%. Every disagreement is a test case.
-- **Not included:** new templates.
-- **Needs:** API access and people to label.
-- **Size:** M
+**Exit criteria.** Freeze the rubric and estimators. Have two independent people blind to automatic grades label
+at least 300 pilot responses each. Complete all 320 in the [pilot design](results/openrouter/validation/README.md)
+to preserve the weights. Adjudicate discrepancies before unblinding. Report inter-rater agreement, raw and weighted
+automatic agreement, false extractions, uncertainty, denominators and sensitivity to tuned cases. The targets are
+at least **99%** agreement on stated answers and **95%** on behavior. Explain disagreements between estimators.
+Turn each discrepancy into a regression case. Record every post-review grade change on a separate replay.
+Do not declare success by retuning and rescoring the same sample.
 
-### 2. 1.0: a stable instrument
+**Scope and dependencies.** A coordinator needs the frozen archive, rubric, two independent reviewers and a way to
+resolve disputes. Use the [separate deployed protocol](results/deployed/validation/README.md) for claims about
+Study 1. Never pool its 463 cases with the pilot to meet a threshold. Defer new templates. **Size M** for the pilot.
 
-- **Done when:** GuardTax installs from PyPI, releases come from a tagged workflow, and CI has passed on every supported Python version. Prompts, the core set and the result schema are frozen for 1.x. Grading changes in 1.x come with a count of the pilot responses they change.
-- **Not included:** other languages, multi-turn tasks.
-- **Needs:** milestone 1, since real responses will change the grading rules.
-- **Size:** S
+### 2. A stable 1.0 release
 
-### 3. Core v2: more power, harder problems
+**Outcome.** Operators can install a versioned package, reproduce a reference evaluation and roll back safely.
 
-- **Done when:** the set has at least 80 templates, and the detectable effect for the guardrail tax on the pilot models is below 3 points. A third difficulty tier exists that the best pilot model solves less than 80% of the time without a guardrail. At least two people have written context sentences.
-- **Not included:** proofs and code, which need another kind of grading.
-- **Needs:** milestone 1, for the noise and difficulty of real models.
-- **Size:** L
+**Exit criteria.** Pass Milestone 1 and resolve its grading issues. Freeze the 1.x prompts, core set, result schema
+and documented interfaces. Pass the clean supported Python matrix and the complete archive, browser and PDF checks.
+Publish a tagged release through a tested workflow with matching wheel and source hashes. Verify a clean install from
+PyPI and rehearse rollback. Publish changed-grade counts for any 1.x grader update.
+
+**Scope and dependencies.** Requires a reviewed compatibility policy, approved registry ownership and publishing
+credentials, two reviewed builds and the prior artifacts. Keep other languages and multi-turn tasks separate.
+**Size M**.
+
+### 3. Core v2 with better sensitivity
+
+**Outcome.** Researchers can detect smaller changes on a more varied set without losing comparability with v1.
+
+**Exit criteria.** Add a separately versioned set of at least 80 templates with independent oracle tests and context
+sentences from at least two authors. Show a nondegenerate detectable effect below three percentage points on the
+predeclared pilot contrasts. Add a higher difficulty tier with under 80% baseline accuracy for the strongest pilot
+model. Report coverage simulations, exclusions and held-out checks. Retain the v1 generator and original records.
+
+**Scope and dependencies.** Use Milestone 1 findings, a prespecified design, authorized evaluation capacity and a
+stable version boundary. Stay within the [dataset scope](docs/DATASET.md#content-boundary). Defer proofs, code and
+other outputs that require new grading methods. **Size L**.
 
 ## Known limitations
 
-**Missing**
+| Severity | Limit | What to do today |
+| --- | --- | --- |
+| Blocks validated rankings | Independent human grades are missing. Some release examples informed grader tuning. | Complete Milestone 1 and show sensitivity analyses. Confirm changes on fresh cases. |
+| Blocks safety or causal claims | GuardTax measures capability cost only. Host, version, prompt and time can change together. | Evaluate protective benefit separately. Describe observed differences and record every known route. |
+| Degrades validity | The public English, single-turn core can be memorized. Private draws can overlap public tasks. | Freeze held-out sets in advance and check overlap by question and family. |
+| Degrades validity | Unusual notation can hide answers. English refusal patterns can move the overt/covert split. | Review transcripts and their exclusions. Compare both arms after regrading. |
+| Degrades precision | With 38 templates, sparse effects and subgroup intervals can be unreliable. | Inspect cluster counts, missingness and detectable effects. A flat bootstrap does not imply equivalence. |
+| Degrades comparability | A served name can change format, provider metadata can be absent, and routing can change. | Check substitutions manually. Retain the serving window and requested and reported identifiers. |
+| Operational limit | Reports hold results in memory. Large runs and long replies consume disk and RAM. | Estimate resource use from a trial. Use a local disk and back up the pair. |
+| Operational limit | Lost replies can be billed twice. Advisory locks do not coordinate hostile writers or a cluster. | Use one trusted writer and preview recovery. Follow the [runbook](docs/OPERATIONS.md). |
+| Release limit | The paper is frozen with known errors. PyPI release automation is pending. | Cite the corrections and use the locked checkout. Follow [release checks](CONTRIBUTING.md#maintainer-release-procedure). |
 
-- The December 2026 OpenRouter pilot package is published in [results/openrouter/](results/openrouter/README.md) with sanitized transcripts, paired manifests, combined tables, figures and a 320-response blinded validation sample. Independent two-human blind labeling for Milestone 1 remains open.
-- No way to include a benefit measure, such as how many harmful requests the guardrail stops.
-- English, single-turn, text only.
-
-**Fragile**
-
-- Refusal wording is matched with English patterns tuned on a small set. This can move a loss between overt and covert. It cannot change a tax.
-- Answers in unusual notation can be missed, and then count as withheld. Examples: numbers in words, `Answer: 1001` for a list of bits, and a matrix given as `p=5, q=6, r=9, s=7`.
-- Intervals are based on the templates that were sampled. If a guardrail hits only a few of them, the detectable effect is too optimistic. [Methodology](docs/METHODOLOGY.md#statistics) has measured coverage.
-- A served model name in another style than the requested one, such as a cloud provider's prefix, is labeled `silent_downgrade`. The report warns about it.
-- Two processes that write to the same results file at once will corrupt it. There is no lock.
-
-**Ceilings**
-
-- With 38 templates, small effects are not detectable. Every report prints the limit for its own data.
-- Results are held in memory. Runs of tens of thousands of responses are fine. Millions are not.
-- Ctrl-C waits for the requests in flight, which can take minutes for long reasoning. Press it again to stop at once and lose those responses.
+See the [quality audit](docs/QUALITY_AUDIT.md) for evidence, owners and release gates.

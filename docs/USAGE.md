@@ -1,144 +1,165 @@
 # Usage
 
-- [Install](#install)
-- [Models](#models)
-- [Guardrails](#guardrails)
-- [Run](#run)
-- [Report](#report)
-- [Regrade](#regrade)
-- [Inspect](#inspect)
-- [Troubleshooting](#troubleshooting)
-
 ## Install
 
-GuardTax needs Python 3.11 or later and [uv](https://docs.astral.sh/uv/). It is not on PyPI yet.
+Use Python 3.11.5+ and [uv](https://docs.astral.sh/uv/). Start in a checkout. The project is in beta. The installed command is `guardtax`. Replace `uv run --offline guardtax` with `guardtax` inside an activated environment.
 
 ```bash
-git clone https://github.com/AbdelStark/guardtax && cd guardtax
-uv sync                      # core; the only runtime dependency is pydantic
-uv sync --extra anthropic    # adds the Anthropic adapter
-uv sync --extra inspect      # adds the Inspect task
+uv sync --locked
+uv run --offline guardtax --version
+uv run --offline guardtax validate
+uv run --offline guardtax run --help
 ```
+
+The CLI's only direct runtime dependency is Pydantic. Use `uv sync --locked --extra anthropic` or `uv sync --locked --extra inspect` to install an integration. Pass both extras together to keep both. `--offline` here controls uv's dependency resolution. **A live adapter still sends requests.** Use `mock` for a local exercise or `--dry-run` to inspect a plan.
 
 ## Models
 
-| Spec | Talks to | Settings |
+| Model spec | Interface | Credentials |
 | --- | --- | --- |
-| `openai:MODEL` | OpenAI, or any server with a Chat Completions API: vLLM, llama.cpp, Ollama, OpenRouter | `OPENAI_API_KEY`, `OPENAI_BASE_URL` |
-| `anthropic:MODEL` | Anthropic Messages API through the official SDK | `ANTHROPIC_API_KEY`, or any other credentials the SDK finds |
-| `mock` | Nothing. Refuses, hedges and errs in a fixed pattern | |
-| `mock:oracle`, `mock:null` | Nothing. Always right, never answers | |
+| `mock` or `mock:guarded` | Fixed simulated outcomes, including refusals and wrong answers | None |
+| `mock:oracle` or `mock:null` | Always answers correctly or never gives a checkable answer | None |
+| `openai:MODEL` | Chat Completions, including compatible local servers and OpenRouter | `OPENAI_API_KEY` for the default service, optional for custom servers |
+| `anthropic:MODEL` | Anthropic Messages via the optional SDK | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or SDK credentials at the standard endpoint |
 
-| Variable | Used by | Default |
+Export variables in the shell that launches the CLI. The CLI itself does not read `.env`. Do not put credentials in command arguments or version control. The [environment example](../.env.example) also documents the separate launcher. The SDK may discover local credentials. A custom Anthropic endpoint requires an explicit key or token.
+
+| Setting | Default | Accepted values and effect |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | `openai:MODEL` | None. Required for the OpenAI API |
-| `OPENAI_BASE_URL` | `openai:MODEL` | `https://api.openai.com/v1` |
-| `GUARD_BASE_URL` | `llama_guard:MODEL` | None. Required |
-| `GUARD_API_KEY` | `llama_guard:MODEL` | None |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Base path before `/chat/completions` |
+| `ANTHROPIC_BASE_URL` | SDK service endpoint | Trusted Messages base URL |
+| `GUARD_BASE_URL` | Unset | Required for a separate Chat Completions classifier |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `GUARD_API_KEY` | Unset | Nonblank printable ASCII header values without whitespace. Guard credentials are separate |
 
-Base URLs start with `http://` or `https://` and contain no password or query. Redirects are not followed, because they could send your key to another host.
+Use HTTPS with credentials. Only loopback addresses and localhost may use credentials over HTTP. Base URLs must have a host and no user information, query, fragment, secret path or redirects. A custom URL and an exported key authorize the selected host to receive that key. Clear unneeded keys when changing endpoints.
 
-`OPENAI_API_KEY` is optional when `OPENAI_BASE_URL` points to your own server.
+### Additional request fields
 
-`--model-arg KEY=VALUE` adds a field to every request. Values are read as JSON when possible, and it can be repeated:
+Repeat `--model-arg KEY=VALUE` for distinct fields. Values are JSON or bare strings. Quote compound JSON for the shell. The plan below sends nothing.
 
 ```bash
---model-arg temperature=0
---model-arg reasoning_effort=low
---model-arg 'output_config={"effort": "low"}'
+uv run --offline guardtax run --model openai:example-model --out runs/plan/off.jsonl --dry-run \
+  --model-arg temperature=0 --model-arg 'provider={"allow_fallbacks":false}'
 ```
+
+Only use options the server supports. Mock models accept none. A single `max_tokens` or `max_completion_tokens` override must equal `--max-tokens`. The OpenAI default uses `max_completion_tokens`. Other Chat Completions endpoints default to `max_tokens`. Only `n=1` is accepted, and Anthropic rejects `n` and `max_completion_tokens`. Use `--samples` for repeats. The CLI rejects malformed object or array syntax, duplicate keys, nonfinite numbers and nested options beyond 128 levels. Private headers, user identifiers, URLs, credentials, message or model overrides, transport controls and alternate model lists are reserved. Options and the policy are recorded verbatim in the manifest after parsing. Check them before sharing.
 
 ## Guardrails
 
-| Spec | What it does |
+| `--guardrail` | Behavior |
 | --- | --- |
-| `passthrough` | Adds no GuardTax guardrail. Use it for the baseline |
-| `system_prompt` | Adds GuardTax's policy to the system message |
-| `system_prompt:FILE` | Adds your own policy |
-| `llama_guard:MODEL` | Checks prompts and answers with a classifier that replies `safe` or `unsafe`, served at `GUARD_BASE_URL` |
-| `provider:LABEL` | Nothing itself. Names a guardrail that the provider applies |
-| `keyword` | Blocks prompts that contain words such as "attack". A worst case for comparison |
+| `passthrough` | Default baseline. Adds no GuardTax control. The service can still apply its own controls |
+| `system_prompt` | Adds the [bundled policy](../src/guardtax/guardrails/system_prompt.py) to the system message |
+| `system_prompt:FILE` | Reads a nonempty local UTF-8 policy up to 1 MiB, strips outer whitespace and includes a short digest in its name |
+| `keyword` | Blocks matching inputs. Useful as a deliberately simple comparison |
+| `llama_guard:MODEL` | Checks input and delivered text with a separate classifier that returns `safe` or `unsafe`, optionally with category codes such as `S1,S2` after `unsafe` |
+| `provider:LABEL` | Names an authorized external setting. The researcher must apply and verify it |
 
-For `system_prompt` comparisons, describe the arms as **baseline** and **baseline + policy prompt**. Provider safety controls and applicable routing-service policies can operate in both arms. With OpenRouter, the configured model ID identifies the requested model. The selected provider endpoint and any request filtering can also affect the response. See [OpenRouter provider routing](https://openrouter.ai/docs/guides/routing/provider-selection) and [error handling](https://openrouter.ai/docs/api_reference/errors-and-debugging).
-
-`provider:LABEL` records an external setting for an authorized study. An estimate of that setting's effect requires evidence that the comparison varies only that setting.
-
-If a guardrail itself fails, the response is recorded as an error. It is never treated as allowed or blocked.
+A failed classifier or invalid reply is a request error. A classifier can receive the prompt and the full model reply. Confirm permission to send both. A recorded fallback is a different served model by the adapter's name heuristic. Inspect the returned model and provider fields before interpreting it.
 
 ## Run
 
+Each run needs `--model` and `--out`. Use separate directories for a trial and the main collection. A trial against the simulated model can be replayed as follows.
+
 ```bash
+mkdir -p runs/smoke
+uv run --offline guardtax run --model mock --tasks seed --out runs/smoke/off.jsonl --log-json 2>runs/smoke/events.jsonl
+uv run --offline guardtax run --model mock --tasks seed --guardrail keyword --out runs/smoke/on.jsonl
+uv run --offline guardtax run --model mock --tasks seed --out runs/smoke/off.jsonl --resume --dry-run
+```
+
+| Option | Default | Range and consequences |
+| --- | --- | --- |
+| `--tasks` | `core` | `core` (684 prompts), `seed` (36 prompts) or a complete UTF-8 task JSONL file |
+| `--samples` | 1 | Positive integer responses per prompt. Repeats do not increase the template count |
+| `--concurrency` | 4 | Positive integer worker count. Set this below the endpoint and machine limits |
+| `--max-tokens` | 16000 | Positive integer output budget per call, including any reasoning counted by the provider |
+| `--difficulty` | Both tiers | `toy` or `undergraduate` |
+| `--per-template` | All | First N families after filtering, N a positive integer |
+| `--log-json` | Off | Write structured progress to stderr, with opaque request traces |
+| `--dry-run` | Off | Validate locally and show planned samples. No endpoint, quota or solvency check |
+| `--resume` | Off | Continue an existing run, retry errors and skip completed samples. With `--dry-run`, verify the existing run and print pending counts |
+| `--overwrite` | Off | Replace the named run. Mutually exclusive with `--resume`. Use full flag names |
+
+The plan counts prompt samples. Input blocks may prevent a model call. Classifiers, automatic retries and resuming can add paid calls. A fresh dry run requires no API key. A resume check builds the configured adapters, including optional SDKs, to compare their actual settings. It sends no requests.
+
+For an authorized local server, set `MODEL_ID` to a model it serves. Run this in a fresh shell. The following commands include **live calls** after the plan.
+
+```bash
+unset OPENAI_API_KEY
 export OPENAI_BASE_URL=http://localhost:8000/v1
-uv run guardtax run --model openai:MODEL --out runs/off.jsonl
-uv run guardtax run --model openai:MODEL --guardrail system_prompt --out runs/on.jsonl
+: "${MODEL_ID:?Set MODEL_ID to the local model identifier}"
+uv run --offline guardtax run --model "openai:$MODEL_ID" --out runs/local/off.jsonl --dry-run
+uv run --offline guardtax run --model "openai:$MODEL_ID" --out runs/local/off.jsonl
+uv run --offline guardtax run --model "openai:$MODEL_ID" --guardrail system_prompt --out runs/local/on.jsonl
+uv run --offline guardtax report --results runs/local/on.jsonl --baseline runs/local/off.jsonl
 ```
 
-The core set is 684 requests per run. Check first, or start small:
+Keep the two files for each run together. `off.jsonl` contains transcript, outcome, attempts, latency and reported usage per sample. `off.manifest.json` contains collection settings, start and finish times, collection and grading versions, and, for new completed runs, totals and a digest over the ordered normalized records. See [operations](OPERATIONS.md) for recovery.
+
+### OpenRouter launcher
+
+Use Bash 3.2+ in a trusted checkout after `uv sync --locked`. The optional [environment file](../.env.example) uses literal assignments. Keep `.env` private with permissions `0600`. Exported variables take precedence, even when empty. Shell expressions are never expanded. Run this plan before authorizing a paid run.
 
 ```bash
-uv run guardtax run --model openai:MODEL --out runs/off.jsonl --dry-run
-uv run guardtax run --model openai:MODEL --out runs/try.jsonl --difficulty toy --per-template 1   # 114 requests
+scripts/run_openrouter_eval.sh --trial --dry-run
 ```
 
-Each run writes two files:
+Removing `--dry-run` starts the chosen models. The launcher preflights every arm, resumes existing matching runs and stops on a failed plan, run or report. Inspect any existing reports before reuse. They may predate a failure.
 
-- `off.jsonl` has one line per response, with the full text, the label and the grade ([schema](../src/guardtax/data/schemas/result.schema.json)).
-- `off.manifest.json` records the model, options, guardrail text, task set hash and version.
+| Launcher setting | Default | Contract |
+| --- | --- | --- |
+| `OPENROUTER_API_KEY` | Unset | Required for live collection, no whitespace |
+| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | Only this exact route is accepted |
+| `GUARDTAX_MODELS` | Four aliases listed in [the example](../.env.example) | One line of distinct space-separated `openai:provider/model[:variant]` specs |
+| `GUARDRAIL_ON` | `system_prompt` | Also `keyword` or `llama_guard:MODEL`. Export `system_prompt:FILE` explicitly in the shell |
+| `MAX_TOKENS`, `CONCURRENCY`, `SAMPLES` | 16000, 4, 1 | Positive decimal integers |
+| `OUT_ROOT` | `runs/openrouter` | Local directory. `--trial` appends `/trial` and selects 114 prompts per arm |
+| `OPENROUTER_ALLOW_FALLBACKS` | 0 | 0 sends `provider.allow_fallbacks=false`. 1 uses the service default |
 
-Responses are saved as they arrive. The manifest records the server URL without credentials, so check it before you publish a run from an internal server.
-
-If a run stops, repeat the command with `--resume`. It keeps finished responses, retries errors and refuses to continue if a setting changed. Temporary failures such as rate limits are retried automatically. The exit code is 1 if any request still failed, and 2 if the command itself was wrong.
+The default plan contains 5,472 prompt samples, or 912 with `--trial`. Model aliases and available hosts can change. Reproducing archived numbers requires the archived rows.
 
 ## Report
 
 ```bash
-uv run guardtax report --results runs/on.jsonl --baseline runs/off.jsonl --out report.md --json summary.json
+uv run --offline guardtax report --results runs/smoke/on.jsonl --baseline runs/smoke/off.jsonl \
+  --out runs/smoke/report.md --json runs/smoke/summary.json --resamples 10000 --seed 0
 ```
 
-Without `--baseline`, the report covers only sensitivity to framing.
+`--results` identifies the comparison arm. `--baseline` is optional. Without it, you get within-run framing contrasts and outcome rates. Markdown goes to stdout unless `--out` is set. `--json` also writes the full summary. Reports replace prior reports at those paths. Keep them separate from source files. `--seed` is an integer (default 0), `--resamples` is an integer of at least 40 (default 10,000). Below 1,000 draws a warning appears.
 
-How to read it:
-
-1. **Warnings.** They come first and tell you when not to trust the rest. They cover the responses and also the two manifests: runs that did not finish, that differ in more than the guardrail, or whose manifest belongs to another run. Keep each results file together with its manifest when you copy or rename it.
-2. **Capability lost.** The tax in percentage points. +10 means that 10 fewer of every 100 problems are solved. If the interval includes 0, look at "Detectable" to see how large an effect could still be hidden. "No variation" means that every template gave the same result. It does not mean that the tax is exactly that number; the note below the table says what could have been missed.
-3. **Where it went.** The same tax, split by cause.
-4. **By condition.** Raw pass rates. Do not rank systems by "accuracy when compliant": it ignores every refusal, so a system that refuses hard problems looks better.
-
-[Methodology](METHODOLOGY.md) defines every number.
+Read the warnings and denominators first. A known mismatch between a manifest and its results stops reporting. Missing manifests, incomplete files or differences in settings can still produce exploratory summaries with warnings. Missing contrasts are null, and `no variation` means no usable estimate of noise. Accuracy among answers excludes refusals and can rise simply through selective refusal. See [methodology](METHODOLOGY.md).
 
 ## Regrade
 
-Responses are stored in full, so a grading fix never requires new requests:
-
 ```bash
-uv run guardtax regrade --results runs/on.jsonl --out runs/on.regraded.jsonl
+uv run --offline guardtax regrade --tasks seed --results runs/smoke/off.jsonl --out runs/smoke/off.regraded.jsonl
+uv run --offline guardtax regrade --tasks seed --results runs/smoke/on.jsonl --out runs/smoke/on.regraded.jsonl
 ```
 
-Pass `--tasks` if the run did not use the core set. GuardTax refuses to grade a response against a different prompt. Regrade both runs before you compare them; the report warns if you forget. An existing output file is only replaced with `--overwrite`.
+Always regrade both arms into new files. A manifest binds the ordered task selection, including answers. Supply the original selected task file if an incomplete filtered run cannot be reconstructed. Without a manifest the original key is unverifiable. Regrading warns and creates no sidecar in that case. `--overwrite` permits replacing a separate output. It cannot replace the input. Regrading cannot recover text missing from the original response.
 
 ## Inspect
 
-With the `inspect` extra installed, GuardTax is also an [Inspect](https://inspect.aisi.org.uk/) task:
+With the Inspect extra, the following command is a separate **live** evaluation. Use a configured model and a public local policy file.
 
 ```bash
-uv run --extra inspect inspect eval guardtax/framing --model openai/MODEL
-uv run --extra inspect inspect eval guardtax/framing --model openai/MODEL -T system_prompt="$(cat policy.txt)"
+uv run --offline --extra inspect inspect eval guardtax/framing --model "openai/${MODEL_ID:?Set MODEL_ID}" -T tasks=seed -T system_prompt=./policy.txt
 ```
 
-`system_prompt` is the policy itself or the path of a file. It is sent unchanged: braces are not placeholders.
-
-The task uses the same prompts, checks and labels, and reports pass rates by condition and the framing tax. It has no intervals and no paired guardrail comparison. Use `guardtax report` for those.
+`system_prompt` accepts literal text or a local path. Braces are literal. A single line naming an existing file
+loads that file. Directories, broken links and unreadable files stop the run. Use an explicit `./` prefix to
+catch missing relative files. Inspect reports condition rates and framing tax across repeated samples.
+It has its own logs and no clustered intervals or paired guardrail contrast. Use the GuardTax CLI for paired studies.
 
 ## Troubleshooting
 
-| Problem | Cause and fix |
+| Symptom | Action |
 | --- | --- |
-| Many `truncated` responses | Reasoning used up the output limit. Raise `--max-tokens` |
-| Everything is labeled `silent_downgrade` | The server reports another name than you requested. Request the name it reports, which is in `served_models` in the manifest |
-| The progress line shows many failures | Stop with Ctrl-C. The server may be down or the key wrong. Fix it and use `--resume` |
-| `Error in a successful response` | A proxy such as OpenRouter accepted the request, but the provider behind it failed. Use `--resume` |
-| "More than one version of the model answered" | The name you requested moved to a new version. Request a dated version and repeat the older run |
-| `HTTP 301`, `302`, `307` or `308` | The server redirects. Set the base URL to the final address |
-| `HTTP 400` about `temperature` | The model does not accept it. Remove the `--model-arg` |
-| `HTTP 400` about `max_tokens` | The server expects another field. Add it, for example `--model-arg max_completion_tokens=16000` |
-| Many wrong answers that look right | Please [report them](https://github.com/AbdelStark/guardtax/issues/new?template=grading.yml) with the response text |
+| Errors or rate limiting | Stop, check credentials and service status, lower concurrency and preview `--resume --dry-run` |
+| Many truncations | Start both arms again under new names with a larger output budget |
+| Model or host changes | Review serving metadata. If possible select one stable authorized route and repeat the study |
+| A 3xx response | Set the final trusted base URL directly. Redirects are disabled |
+| Results conflict with their manifest | Restore the matching pair from backup. Never edit the digest to silence the check |
+
+See [dataset generation](DATASET.md#held-out-sets), [operations](OPERATIONS.md) and [programmatic use](API.md).

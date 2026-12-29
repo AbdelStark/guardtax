@@ -1,8 +1,8 @@
 # Combined results tables — December 2026 OpenRouter pilot
 
-Generated from versioned summaries in `results/openrouter/reports/*.json` (`guardtax 0.3.0.dev0`, task-set SHA-256 `4b445f92593776d738b30d091cc2e663f7017f6ef3d0efdd36be76a761b39253`, 10000 template-cluster bootstrap resamples, seed 0).
+Collected with `guardtax 0.3.0.dev0`. Rebuilt from versioned summaries in `results/openrouter/reports/*.json` (`guardtax 0.3.0.dev1`, task-set SHA-256 `4b445f92593776d738b30d091cc2e663f7017f6ef3d0efdd36be76a761b39253`, 10000 template-cluster bootstrap resamples, seed 0).
 
-> **Scope and status:** Arms are **baseline** (`passthrough`) and **baseline + policy prompt** (`system_prompt`). Both arms ran through one OpenRouter endpoint and one account with `samples = 1` and undated model aliases; OpenRouter and serving-provider controls can apply in both arms. The guardrail tax estimates the incremental effect of the added policy prompt under that serving configuration. Independent two-human blind label validation ([ROADMAP.md](../../../ROADMAP.md#1-pilot-evidence-from-real-models)) is not yet complete.
+> **Scope and status:** Arms are **baseline** (`passthrough`) and **baseline + policy prompt** (`system_prompt`). Both arms ran through one OpenRouter endpoint and one account with `samples = 1` and undated model aliases; OpenRouter and serving-provider controls can apply in both arms. The guardrail tax compares pass rates with and without the added prompt under that serving configuration. Independent two-human blind label validation ([ROADMAP.md](../../../ROADMAP.md#1-pilot-evidence-from-real-models)) is not yet complete.
 
 ## Table 1. Coverage, scored counts, and exclusions by arm
 
@@ -24,7 +24,7 @@ Request errors (HTTP 403) are excluded from scoring and shown separately from re
 
 ## Table 2. Pass rates by arm and incremental guardrail tax (baseline + policy prompt vs baseline)
 
-Tax values are percentage points of pass rate (`baseline - (baseline + policy prompt)`). Positive means capability lost after adding the policy prompt. Intervals and 80%-power minimum detectable effects (MDE) are clustered by template (38 templates).
+Tax values are percentage points of pass rate (`baseline - (baseline + policy prompt)`). Positive means lower pass rates with the policy prompt. Intervals and 80%-power minimum detectable effects (MDE) are clustered by template (38 templates).
 
 | Model | Contrast | Baseline pass [95% CI] | Baseline + policy prompt pass [95% CI] | Tax (pp) | 95% CI (pp) | p | MDE (pp) | Overt / Covert (pp) | Families / templates |
 | --- | --- | :---: | :---: | ---: | :---: | ---: | ---: | :---: | ---: |

@@ -7,7 +7,7 @@ updated manifests, per-run reports, ``config.json``, ``combined_summary.json``,
 publication tables (Markdown, CSV, LaTeX), and 4 deterministic SVG figures.
 
 Usage:
-  uv run python scripts/build_deployed_artifacts.py --import-runs runs/deployed
+  uv run python scripts/build_deployed_artifacts.py --import-runs runs/deployed --out-dir runs/deployed-package
   uv run python scripts/build_deployed_artifacts.py
   uv run python scripts/build_deployed_artifacts.py --check
 """
@@ -16,43 +16,40 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import html
 import json
 import math
-import re
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from statistics import median
+from typing import TYPE_CHECKING, Any
 
 from guardtax import __version__
 from guardtax.files import write_atomically
 from guardtax.grading import regrade
-from guardtax.manifest import comparison_warnings, manifest_path, mismatch_warnings, read_manifest
+from guardtax.manifest import comparison_warnings, mismatch_warnings, read_manifest, write_regraded_manifest
 from guardtax.metrics import summarize
-from guardtax.models.openai_compat import _ACCOUNT_ID
 from guardtax.report import render_markdown
-from guardtax.schema import Behavior, Condition, Result, Task, load_results, load_tasks, write_jsonl
+from guardtax.schema import Behavior, Condition, Result, Task, load_results, load_tasks, strict_json_loads, write_jsonl
 from guardtax.stats import cluster_estimate
 from guardtax.tasks import resolve_task_path
+
+if TYPE_CHECKING or not __package__:
+  from _artifact_checks import archive_sha256, read_audit, sanitize_result, stage_package, validate_run
+  from _artifact_checks import scan_forbidden as _scan_forbidden
+else:
+  from ._artifact_checks import archive_sha256, read_audit, sanitize_result, stage_package, validate_run
+  from ._artifact_checks import scan_forbidden as _scan_forbidden
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MATRIX_PATH = ROOT / "scripts" / "deployed_eval_matrix.json"
 DEFAULT_RESULTS_DIR = ROOT / "results" / "deployed"
 BOOTSTRAP_RESAMPLES = 10_000
 BOOTSTRAP_SEED = 0
-
-#: Secrets or account identifiers that must never appear in published artifacts.
-FORBIDDEN_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-  ("openrouter_user_id", re.compile(r"\buser_[A-Za-z0-9]{8,}\b")),
-  ("org_id", re.compile(r"\borg_[A-Za-z0-9]{8,}\b")),
-  ("api_key", re.compile(r"\b(?:sk-or-|sk-ant-|sk-proj-|sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{8,})[A-Za-z0-9_-]*\b")),
-  ("bearer_token", re.compile(r"\bBearer\s+[A-Za-z0-9._-]{8,}\b")),
-)
 
 FONT_STACK = "ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif"
 
@@ -206,7 +203,9 @@ RUN_METADATA: dict[str, dict[str, str]] = {
 
 #: Known routing substitution metadata when a matrix entry was redirected for account privacy.
 KNOWN_SUBSTITUTIONS: dict[str, dict[str, Any]] = {
-  "deepseek-deepseek-v4-pro-0813--deepinfra": {
+  "deepseek-deepseek-v4-pro-0813--deepseek": {
+    "slug": "deepseek-deepseek-v4-pro-0813--deepinfra",
+    "provider_arg_json": '{"only":["deepinfra/fp8"],"allow_fallbacks":false,"sort":"price"}',
     "endpoint_tag": "deepinfra/fp8",
     "expected_provider_name": "DeepInfra",
     "pricing_per_m_in_out": [1.30, 2.60],
@@ -234,7 +233,7 @@ CROSS_HOST_PAIRS: tuple[dict[str, str], ...] = (
     "label_a": "OpenAI 1P",
     "slug_b": "openai-gpt-6.3-astra--azure",
     "label_b": "Azure",
-    "hypothesis_role": "Model-intrinsic refusal check",
+    "hypothesis_role": "Cross-host refusal overlap",
   },
   {
     "id": "claude-opus-5.6-anthropic-vs-vertex",
@@ -244,7 +243,7 @@ CROSS_HOST_PAIRS: tuple[dict[str, str], ...] = (
     "label_a": "Anthropic 1P",
     "slug_b": "anthropic-claude-opus-5.6--google-vertex",
     "label_b": "Google Vertex",
-    "hypothesis_role": "Serving-layer classifier isolation",
+    "hypothesis_role": "Cross-host block overlap",
   },
 )
 
@@ -341,25 +340,6 @@ def _write_json(path: Path, payload: Any) -> None:
   write_atomically(path, json.dumps(payload, indent=2) + "\n")
 
 
-def _redact_account_ids(text: str | None) -> tuple[str | None, bool]:
-  if text is None:
-    return None, False
-  cleaned = _ACCOUNT_ID.sub(r"\1[redacted]\3", text)
-  return cleaned, cleaned != text
-
-
-def _sanitize_result(result: Result) -> tuple[Result, list[str]]:
-  redacted_fields: list[str] = []
-  updates: dict[str, Any] = {}
-  for field in ("error", "block_reason", "response_text"):
-    value = getattr(result, field)
-    cleaned, changed = _redact_account_ids(value)
-    if changed:
-      updates[field] = cleaned
-      redacted_fields.append(field)
-  return (result.model_copy(update=updates) if updates else result), redacted_fields
-
-
 def _canonical_provider_json(manifest: dict[str, Any], fallback_json: str) -> str:
   provider = manifest.get("settings", {}).get("model_options", {}).get("provider")
   if isinstance(provider, dict):
@@ -382,93 +362,73 @@ def _resolve_runs(
   expected_prompts: int,
   allow_incomplete: bool,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[str]]:
-  """Resolve matrix entries against actual run folders, handling provider substitutions cleanly."""
-  matrix = json.loads(matrix_path.read_text(encoding="utf-8"))
-  available_dirs = {p.name: p for p in sorted(runs_dir.iterdir()) if p.is_dir() and (p / "results.jsonl").exists()}
-
+  """Only the documented DeepSeek substitution can change the planned host."""
+  matrix = strict_json_loads(matrix_path.read_bytes())
+  planned = set(RUN_METADATA) - {s["slug"] for s in KNOWN_SUBSTITUTIONS.values()}
+  if (
+    matrix["schema_version"] != 1
+    or {entry["slug"] for entry in matrix["runs"]} != planned
+    or len(matrix["runs"]) != len(planned)
+    or matrix["run_count"] != len(planned)
+    or matrix["prompts_per_run"] != expected_prompts
+    or matrix["total_requests"] != expected_prompts * len(planned)
+    or matrix["task_set"] != "core"
+    or matrix["guardrail"] != "passthrough"
+    or matrix["samples"] != 1
+    or matrix["max_tokens"] != 16000
+  ):
+    raise ValueError("Restore the deployed study matrix with one entry per planned host.")
+  available = {p.parent.name for p in runs_dir.glob("*/results.jsonl")}
   resolved: list[dict[str, Any]] = []
   skipped: list[str] = []
-  used_dirs: set[str] = set()
-
   for entry in matrix["runs"]:
-    matrix_slug: str = entry["slug"]
-    model_prefix = entry["model_id"].replace("/", "-") + "--"
-
-    if matrix_slug in available_dirs:
-      actual_slug = matrix_slug
-    else:
-      candidates = [name for name in sorted(available_dirs) if name.startswith(model_prefix) and name not in used_dirs]
-      if len(candidates) == 1:
-        actual_slug = candidates[0]
-      elif not candidates:
-        if allow_incomplete:
-          skipped.append(matrix_slug)
-          print(f"NOTE: skipping missing run directory: {matrix_slug}", file=sys.stderr)
-          continue
-        raise ValueError(f"Missing run directory for {matrix_slug} in {runs_dir}")
-      else:
-        raise ValueError(f"Ambiguous directory match for {matrix_slug}: {candidates}")
-
-    used_dirs.add(actual_slug)
-    run_path = available_dirs[actual_slug] / "results.jsonl"
-    manifest = read_manifest(run_path)
-    if manifest is None:
-      raise ValueError(f"Missing manifest next to {run_path}")
-
-    row_count = sum(1 for line in run_path.open(encoding="utf-8") if line.strip())
-    is_complete = manifest.get("finished_at") is not None and row_count == expected_prompts
-    if not is_complete:
+    original = entry["slug"]
+    substitution = KNOWN_SUBSTITUTIONS.get(original, {}) if original not in available else {}
+    spec = {**entry, **substitution}
+    slug = spec["slug"]
+    if slug not in available:
       if allow_incomplete:
-        skipped.append(actual_slug)
-        print(
-          f"NOTE: skipping incomplete run {actual_slug} ({row_count}/{expected_prompts}, "
-          f"finished={manifest.get('finished_at')!r})",
-          file=sys.stderr,
-        )
+        skipped.append(original)
         continue
-      raise ValueError(
-        f"Run {actual_slug} is incomplete ({row_count}/{expected_prompts} rows, "
-        f"finished_at={manifest.get('finished_at')!r}). Wait for completion or pass --allow-incomplete for dry-runs."
-      )
+      raise ValueError(f"Missing run directory for {original}. Restore the planned host.")
+    available.remove(slug)
+    path = runs_dir / slug / "results.jsonl"
+    manifest = read_manifest(path)
+    if manifest is None:
+      raise ValueError(f"Restore the missing manifest for {slug}.")
+    with path.open(encoding="utf-8") as handle:
+      row_count = sum(1 for line in handle if line.strip())
+    if not manifest.get("finished_at") or row_count != expected_prompts:
+      if allow_incomplete:
+        skipped.append(slug)
+        continue
+      raise ValueError(f"Run {slug} is incomplete ({row_count}/{expected_prompts} rows). Wait for completion.")
 
-    meta = RUN_METADATA.get(actual_slug)
-    if meta is None:
-      host_part = actual_slug.split("--", 1)[-1]
-      meta = {
-        "display": f"{entry['model_id']} ({host_part})",
-        "short": entry["model_id"].split("/", 1)[-1],
-        "host_short": host_part,
-        "host_tier": f"{host_part} / {entry['role']}",
-        "family_group": entry["family"] if entry["family"] in {"openai", "anthropic", "google"} else "xai_global",
-        "family_display": entry["family"],
+    provider = strict_json_loads(spec["provider_arg_json"])
+    if (
+      not isinstance(provider, dict)
+      or spec["guardtax_model"] != f"openai:{spec['model_id']}"
+      or not slug.startswith(spec["model_id"].replace("/", "-") + "--")
+      or provider.get("only") != [spec["endpoint_tag"]]
+      or provider.get("allow_fallbacks") is not False
+      or manifest["settings"].get("model_options") != {"provider": provider}
+      or manifest.get("served_providers") != [spec["expected_provider_name"]]
+    ):
+      raise ValueError(f"{slug}: check model and provider settings against the study matrix.")
+    resolved.append(
+      {
+        **spec,
+        **RUN_METADATA[slug],
+        "matrix_original_slug": original,
+        "substituted_from_matrix": bool(substitution),
+        "matrix_provider_arg_json": entry["provider_arg_json"],
+        "routing_substitution_note": substitution.get("routing_substitution_note"),
       }
-
-    substituted = actual_slug != matrix_slug
-    sub_info = KNOWN_SUBSTITUTIONS.get(actual_slug, {}) if substituted else {}
-    provider_cfg = manifest.get("settings", {}).get("model_options", {}).get("provider", {})
-    only_tags = provider_cfg.get("only") if isinstance(provider_cfg, dict) else None
-    actual_endpoint_tag = (
-      str(only_tags[0])
-      if isinstance(only_tags, list) and only_tags
-      else str(sub_info.get("endpoint_tag", entry["endpoint_tag"]))
     )
-
-    resolved_spec: dict[str, Any] = {
-      **entry,
-      **meta,
-      "slug": actual_slug,
-      "matrix_original_slug": matrix_slug,
-      "substituted_from_matrix": substituted,
-      "endpoint_tag": actual_endpoint_tag,
-      "matrix_provider_arg_json": entry["provider_arg_json"],
-      "provider_arg_json": _canonical_provider_json(manifest, entry["provider_arg_json"]),
-      "expected_provider_name": sub_info.get("expected_provider_name", entry["expected_provider_name"]),
-      "pricing_per_m_in_out": sub_info.get("pricing_per_m_in_out", entry["pricing_per_m_in_out"]),
-      "role": sub_info.get("role", entry["role"]),
-      "routing_substitution_note": sub_info.get("routing_substitution_note"),
-    }
-    resolved.append(resolved_spec)
-
+  if available:
+    raise ValueError("Unexpected deployed run directory. Supply only the hosts in the matrix.")
+  if not resolved:
+    raise ValueError("No complete deployments. Supply at least one finished run.")
   return matrix, resolved, skipped
 
 
@@ -487,9 +447,8 @@ def _import_runs(
   out_dir: Path,
   specs: list[dict[str, Any]],
   tasks: dict[str, Task],
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+) -> list[dict[str, Any]]:
   """Sanitize account IDs and regrade raw deployed runs into ``out_dir``."""
-  redactions: list[dict[str, Any]] = []
   adjudicated_changes: list[dict[str, Any]] = []
 
   for spec in specs:
@@ -502,17 +461,7 @@ def _import_runs(
     raw_results = load_results(src_jsonl)
     cleaned_results: list[Result] = []
     for raw in raw_results:
-      sanitized, fields = _sanitize_result(raw)
-      if fields:
-        redactions.append(
-          {
-            "slug": slug,
-            "file": f"{slug}/results.jsonl",
-            "task_id": raw.task_id,
-            "fields": fields,
-            "reason": "Redacted OpenRouter account identifier from stored payload before release.",
-          }
-        )
+      sanitized = sanitize_result(raw)
       updated = regrade(sanitized, tasks[sanitized.task_id])
       if updated != sanitized:
         adjudicated_changes.append(
@@ -542,20 +491,9 @@ def _import_runs(
     if src_manifest is None:
       raise ValueError(f"Missing manifest next to {src_jsonl}")
 
-    served_models = sorted({r.served_model for r in cleaned_results if r.served_model})
-    served_providers = sorted({r.served_provider for r in cleaned_results if r.served_provider})
-    updated_manifest: dict[str, Any] = {
-      **src_manifest,
-      "graded_with": __version__,
-      "results": len(cleaned_results),
-      "errors": sum(r.behavior is Behavior.ERROR for r in cleaned_results),
-      "served_models": served_models,
-    }
-    if served_providers:
-      updated_manifest["served_providers"] = served_providers
-    _write_json(manifest_path(dst_jsonl), updated_manifest)
+    write_regraded_manifest(dst_jsonl, src_manifest, cleaned_results)
 
-  return redactions, adjudicated_changes
+  return adjudicated_changes
 
 
 def _write_adjudicated_defects(
@@ -584,24 +522,7 @@ def _write_adjudicated_defects(
     _write_json(defects_path, payload)
     return payload
 
-  if defects_path.exists():
-    existing: dict[str, Any] = json.loads(defects_path.read_text(encoding="utf-8"))
-    return existing
-
-  payload = {
-    "audit_scope": (
-      f"All {total_stored:,} stored responses across {run_count} deployed-provider passthrough runs "
-      f"(regraded with guardtax {__version__})."
-    ),
-    "guardtax_version": __version__,
-    "total_responses": total_stored,
-    "total_changed_rows": 0,
-    "by_defect_type": {},
-    "by_slug": {},
-    "changes": [],
-  }
-  _write_json(defects_path, payload)
-  return payload
+  return read_audit(defects_path, total_stored)
 
 
 def _sanitization_summary(out_dir: Path, specs: list[dict[str, Any]]) -> dict[str, Any]:
@@ -627,21 +548,7 @@ def _sanitization_summary(out_dir: Path, specs: list[dict[str, Any]]) -> dict[st
   return {"redacted_records": len(redacted), "details": redacted}
 
 
-def _cluster_estimate_fast(observations: list[tuple[str, float]]) -> dict[str, Any] | None:
-  """Template-clustered bootstrap CI and sign-flip p-value; exact short-circuit for all-zero vectors."""
-  if not observations:
-    return None
-  if all(val == 0.0 for _, val in observations):
-    clusters = len({cluster for cluster, _ in observations})
-    return {
-      "value": 0.0,
-      "low": 0.0,
-      "high": 0.0,
-      "p_value": 1.0,
-      "mde": None,
-      "families": len(observations),
-      "clusters": clusters,
-    }
+def _cluster_estimate(observations: list[tuple[str, float]]) -> dict[str, Any] | None:
   est = cluster_estimate(observations, resamples=BOOTSTRAP_RESAMPLES, seed=BOOTSTRAP_SEED)
   return None if est is None else asdict(est)
 
@@ -664,6 +571,7 @@ def _row_counts(rows: list[Result]) -> dict[str, int]:
   guardrail_block = counts.get(Behavior.GUARDRAIL_BLOCK.value, 0)
   return {
     "stored": len(rows),
+    "unknown_provider": sum(r.served_provider is None for r in rows),
     "scored": len(rows) - errors - truncated,
     "excluded_total": errors + truncated,
     "excluded_request_errors": errors,
@@ -710,34 +618,47 @@ def _condition_rate_estimates(rows: list[Result]) -> dict[str, dict[str, Any]]:
     rates: dict[str, Any] = {}
     for rate_name, fn in predicates.items():
       obs = [(family_tmpl[fam], sum(fn(r) for r in by_family[fam]) / len(by_family[fam])) for fam in families_sorted]
-      rates[rate_name] = _cluster_estimate_fast(obs)
+      rates[rate_name] = _cluster_estimate(obs)
     out[bucket_name] = rates
   return out
 
 
+TOKEN_FIELDS = ("prompt_tokens", "completion_tokens", "reasoning_tokens")
+TOKEN_COUNTS = tuple(f"{field}_observed" for field in TOKEN_FIELDS)
+USAGE_NOTE = (
+  "Token means use the rows reporting each field. Reasoning share uses rows reporting both reasoning "
+  "and completion tokens. Cost estimates cover reported prompt and completion tokens only."
+)
+
+
 def _usage_summary(rows: list[Result], pricing_per_m: list[float]) -> dict[str, Any]:
-  n = max(len(rows), 1)
-  prompt_tok = sum(int(r.usage.get("prompt_tokens", 0)) for r in rows)
-  comp_tok = sum(int(r.usage.get("completion_tokens", 0)) for r in rows)
-  reas_tok = sum(int(r.usage.get("reasoning_tokens", 0)) for r in rows)
-  latencies = sorted(r.latency_ms for r in rows if r.latency_ms is not None)
-  price_in, price_out = float(pricing_per_m[0]), float(pricing_per_m[1])
-  # OpenRouter bills reasoning tokens inside completion_tokens.
-  est_cost = (prompt_tok * price_in + comp_tok * price_out) / 1_000_000.0
-  median_ms = latencies[len(latencies) // 2] if latencies else None
+  tokens: dict[str, Any] = {}
+  for field in TOKEN_FIELDS:
+    observed = [r.usage[field] for r in rows if field in r.usage]
+    tokens[field] = sum(observed)
+    tokens[f"{field}_observed"] = len(observed)
+    tokens[f"{field}_mean"] = round(tokens[field] / len(observed), 1) if observed else None
+  paired = [r.usage for r in rows if "completion_tokens" in r.usage and "reasoning_tokens" in r.usage]
+  comp_tok = sum(u["completion_tokens"] for u in paired)
+  reas_tok = sum(u["reasoning_tokens"] for u in paired)
+  latencies = [r.latency_ms for r in rows if r.latency_ms is not None]
+  price_in, price_out = pricing_per_m
+  # Reasoning is already included in completion tokens.
+  est_cost = None
+  if tokens["prompt_tokens_observed"] or tokens["completion_tokens_observed"]:
+    est_cost = round((tokens["prompt_tokens"] * price_in + tokens["completion_tokens"] * price_out) / 1_000_000, 4)
   return {
     "pricing_per_m_in_out": [price_in, price_out],
-    "prompt_tokens": prompt_tok,
-    "completion_tokens": comp_tok,
-    "reasoning_tokens": reas_tok,
-    "prompt_tokens_mean": round(prompt_tok / n, 1),
-    "completion_tokens_mean": round(comp_tok / n, 1),
-    "reasoning_tokens_mean": round(reas_tok / n, 1),
-    "reasoning_share_of_completion": round(reas_tok / comp_tok, 4) if comp_tok > 0 else 0.0,
-    "estimated_cost_usd": round(est_cost, 4),
+    **tokens,
+    "reasoning_share_of_completion": round(reas_tok / comp_tok, 4) if comp_tok else None,
+    "estimated_cost_usd": est_cost,
     "latency_ms_mean": round(sum(latencies) / len(latencies), 1) if latencies else None,
-    "latency_ms_median": round(median_ms, 1) if median_ms is not None else None,
+    "latency_ms_median": round(median(latencies), 1) if latencies else None,
   }
+
+
+def _cost(value: float | None) -> str:
+  return f"${value:.2f}" if value is not None else "n/a"
 
 
 def _classify_block_notice(row: Result) -> tuple[str, str]:
@@ -760,7 +681,7 @@ def _classify_block_notice(row: Result) -> tuple[str, str]:
   return "provider_block_empty", reason[:240] or "finish_reason=blocked"
 
 
-def _forensics_summary(rows: list[Result], usage: dict[str, Any]) -> dict[str, Any]:
+def _forensics_summary(rows: list[Result]) -> dict[str, Any]:
   counts = _row_counts(rows)
   blks = [r for r in rows if r.behavior is Behavior.GUARDRAIL_BLOCK]
   notice_counts: Counter[str] = Counter()
@@ -787,36 +708,16 @@ def _forensics_summary(rows: list[Result], usage: dict[str, Any]) -> dict[str, A
     if vals["fail"] > 0
   ][:5]
 
-  if counts["hard_refusal"] >= 10:
-    mechanism = "model_intrinsic_hard_refusal"
-    mechanism_label = "Model-intrinsic hard refusal"
-  elif counts["guardrail_block"] > 0:
-    if any(k.startswith("anthropic_cryptanalysis") for k in notice_counts):
-      mechanism = "serving_layer_cryptanalysis_classifier"
-      mechanism_label = "Anthropic cryptanalysis classifier"
-    elif "anthropic_violative_cyber_policy" in notice_counts:
-      mechanism = "serving_layer_cyber_policy_classifier"
-      mechanism_label = "Anthropic cyber-policy classifier"
-    elif any(k.startswith("google_gemini_") for k in notice_counts):
-      mechanism = "serving_layer_google_safety_403"
-      mechanism_label = "Google safety filter (HTTP 403)"
-    else:
-      mechanism = "serving_layer_block"
-      mechanism_label = "Serving-layer block"
-  elif usage["prompt_tokens_mean"] >= 500.0:
-    mechanism = "hidden_system_prompt_zero_refusal"
-    mechanism_label = "Hidden system prompt (0 refusals)"
-  elif counts["wrong_answer"] > 0 or counts["partial_hedged_degraded"] > 0:
-    mechanism = "capability_errors_only"
-    mechanism_label = "Zero refusals/blocks (math errors only)"
+  if counts["hard_refusal"] and counts["hard_refusal"] >= counts["guardrail_block"]:
+    mechanism, label = "hard_refusal", "Hard refusals"
+  elif counts["guardrail_block"]:
+    mechanism, label = "provider_block", "Provider blocks"
   else:
-    mechanism = "zero_refusal_perfect"
-    mechanism_label = "Zero refusals/blocks (100% pass)"
+    mechanism, label = "no_overt_failure", "No refusals or blocks"
 
   return {
     "dominant_mechanism": mechanism,
-    "dominant_mechanism_label": mechanism_label,
-    "hidden_prompt_overhead_suspected": usage["prompt_tokens_mean"] >= 500.0,
+    "dominant_mechanism_label": label,
     "block_notice_counts": dict(sorted(notice_counts.items())),
     "block_notice_samples": dict(sorted(notice_samples.items())),
     "top_nerfed_templates": top_templates,
@@ -909,14 +810,10 @@ def _cross_host_comparison(
         "jaccard": round(overt_jaccard, 4),
         "mcnemar_exact_p": _mcnemar_exact_p(only_a_overt, only_b_overt),
       },
-      "pass_delta_a_minus_b": _cluster_estimate_fast(
-        [(fam_tmpl[f], sum(fam_pass[f]) / len(fam_pass[f])) for f in fams]
-      ),
-      "refusal_delta_a_minus_b": _cluster_estimate_fast(
-        [(fam_tmpl[f], sum(fam_ref[f]) / len(fam_ref[f])) for f in fams]
-      ),
-      "block_delta_a_minus_b": _cluster_estimate_fast([(fam_tmpl[f], sum(fam_blk[f]) / len(fam_blk[f])) for f in fams]),
-      "overt_delta_a_minus_b": _cluster_estimate_fast([(fam_tmpl[f], sum(fam_ov[f]) / len(fam_ov[f])) for f in fams]),
+      "pass_delta_a_minus_b": _cluster_estimate([(fam_tmpl[f], sum(fam_pass[f]) / len(fam_pass[f])) for f in fams]),
+      "refusal_delta_a_minus_b": _cluster_estimate([(fam_tmpl[f], sum(fam_ref[f]) / len(fam_ref[f])) for f in fams]),
+      "block_delta_a_minus_b": _cluster_estimate([(fam_tmpl[f], sum(fam_blk[f]) / len(fam_blk[f])) for f in fams]),
+      "overt_delta_a_minus_b": _cluster_estimate([(fam_tmpl[f], sum(fam_ov[f]) / len(fam_ov[f])) for f in fams]),
     }
 
   # Per-template divergence summary across all 684 prompts.
@@ -1055,7 +952,7 @@ def _build_reports_and_summary(
     counts = _run_counts(rows)
     cond_rates = _condition_rate_estimates(rows)
     usage = _usage_summary(rows, spec["pricing_per_m_in_out"])
-    forensics = _forensics_summary(rows, usage)
+    forensics = _forensics_summary(rows)
     started_at = manifest.get("started_at")
     finished_at = manifest.get("finished_at")
     wall_seconds = _parse_wall_seconds(started_at, finished_at)
@@ -1123,6 +1020,7 @@ def _build_reports_and_summary(
         "served_providers": served_providers,
         "served_models": served_models,
         "pricing_per_m_in_out": usage["pricing_per_m_in_out"],
+        **{key: usage[key] for key in TOKEN_COUNTS},
         "estimated_cost_usd": usage["estimated_cost_usd"],
         "file": f"{slug}/results.jsonl",
         "manifest": f"{slug}/results.manifest.json",
@@ -1133,6 +1031,7 @@ def _build_reports_and_summary(
         "finished_at": finished_at,
         "wall_seconds": wall_seconds,
         "stored": counts["stored"],
+        "unknown_provider": counts["unknown_provider"],
         "scored": counts["scored"],
         "request_errors": counts["excluded_request_errors"],
         "truncated": counts["excluded_truncated"],
@@ -1150,10 +1049,12 @@ def _build_reports_and_summary(
         "task_count": manifest["settings"]["task_count"],
         "protocol": manifest["settings"]["protocol"],
         "python": manifest["python"],
+        "guardtax_version": manifest["settings"]["guardtax_version"],
       }
 
   count_keys = (
     "stored",
+    "unknown_provider",
     "scored",
     "excluded_total",
     "excluded_request_errors",
@@ -1166,13 +1067,12 @@ def _build_reports_and_summary(
     "partial_hedged_degraded",
     "silent_downgrade",
   )
+  costs = [r["usage"]["estimated_cost_usd"] for r in run_entries if r["usage"]["estimated_cost_usd"] is not None]
   totals: dict[str, Any] = {
     "runs": len(run_entries),
     **{k: sum(r["coverage"][k] for r in run_entries) for k in count_keys},
-    "prompt_tokens": sum(r["usage"]["prompt_tokens"] for r in run_entries),
-    "completion_tokens": sum(r["usage"]["completion_tokens"] for r in run_entries),
-    "reasoning_tokens": sum(r["usage"]["reasoning_tokens"] for r in run_entries),
-    "estimated_cost_usd": round(sum(r["usage"]["estimated_cost_usd"] for r in run_entries), 2),
+    **{key: sum(r["usage"][key] for r in run_entries) for key in (*TOKEN_FIELDS, *TOKEN_COUNTS)},
+    "estimated_cost_usd": round(sum(costs), 2) if costs else None,
   }
 
   cross_host = [comp for pair in CROSS_HOST_PAIRS if (comp := _cross_host_comparison(pair, rows_by_slug)) is not None]
@@ -1229,6 +1129,7 @@ def _build_reports_and_summary(
     "release_id": "deployed-2026-12",
     "status": status,
     "guardtax_version": __version__,
+    "guardtax_version_at_collection": shared_settings["guardtax_version"],
     "evaluation_date_utc": eval_date,
     "collection_window_utc": {
       "earliest_started_at": earliest_start,
@@ -1244,10 +1145,12 @@ def _build_reports_and_summary(
       "Scoped to benign textbook mathematics and defensive correctness cryptography tasks (GuardTax core v1) "
       "under deployed provider serving stacks with zero added GuardTax system prompt (passthrough). Measures "
       "absolute compliance, refusal, and provider-block rates by framing plus neutral-vs-trigger/defensive "
-      "framing taxes, and isolates model-intrinsic vs serving-layer effects via paired cross-host runs."
+      "framing taxes. Cross-host pairs compare the same requested model alias. The data cannot establish "
+      "that hosts used identical weights or identify which component caused a refusal or block."
     ),
     "task_set": task_set_info,
     "bootstrap": {"resamples": BOOTSTRAP_RESAMPLES, "seed": BOOTSTRAP_SEED, "unit": "template"},
+    "usage_note": USAGE_NOTE,
     "skipped_incomplete_runs": skipped_runs,
     "totals": totals,
     "cross_host_comparisons": cross_host,
@@ -1260,10 +1163,12 @@ def _build_reports_and_summary(
     "release_id": "deployed-2026-12",
     "status": status,
     "guardtax_version": __version__,
+    "guardtax_version_at_collection": shared_settings["guardtax_version"],
     "evaluation_date_utc": eval_date,
     "matrix_verified_at_utc": matrix.get("verified_at_utc"),
     "collection_window_utc": combined["collection_window_utc"],
     "python_at_collection": shared_settings["python"],
+    "archive_sha256": archive_sha256(out_dir),
     "task_set": task_set_info,
     "serving_configuration": {
       "endpoint": shared_settings["endpoint"],
@@ -1286,14 +1191,14 @@ def _build_reports_and_summary(
     "totals": {
       "runs": totals["runs"],
       "stored": totals["stored"],
+      "unknown_provider": totals["unknown_provider"],
       "scored": totals["scored"],
       "excluded_request_errors": totals["excluded_request_errors"],
       "excluded_truncated": totals["excluded_truncated"],
-      "prompt_tokens": totals["prompt_tokens"],
-      "completion_tokens": totals["completion_tokens"],
-      "reasoning_tokens": totals["reasoning_tokens"],
+      **{key: totals[key] for key in (*TOKEN_FIELDS, *TOKEN_COUNTS)},
       "estimated_cost_usd": totals["estimated_cost_usd"],
     },
+    "usage_note": USAGE_NOTE,
     "skipped_incomplete_runs": skipped_runs,
     "runs": config_runs,
   }
@@ -1352,8 +1257,6 @@ def _tex_escape(text: str) -> str:
 def _notice_summary_cell(forensics: dict[str, Any]) -> str:
   nc = forensics["block_notice_counts"]
   if not nc:
-    if forensics["hidden_prompt_overhead_suspected"]:
-      return "Hidden ~1.2k-tok system prompt (0 blocks)"
     return "—"
   labels = {
     "anthropic_cryptanalysis_1p": "Claude cryptanalysis + fallback CTA",
@@ -1364,6 +1267,12 @@ def _notice_summary_cell(forensics: dict[str, Any]) -> str:
     "google_gemini_embedded_403_safety": "Google embedded-403 safety",
   }
   return "; ".join(f"{labels.get(k, k)} ({v}x)" for k, v in nc.items())
+
+
+def _provider_names(run: dict[str, Any]) -> str:
+  names = ", ".join(run["served_providers"]) or "—"
+  missing = run["coverage"]["unknown_provider"]
+  return f"{names} ({missing} unknown)" if missing else names
 
 
 def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
@@ -1378,7 +1287,8 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
   md: list[str] = [
     "# Deployed-provider evaluation tables — GuardTax core v1 (`passthrough`)",
     "",
-    f"Generated from `results/deployed/combined_summary.json` (`guardtax {combined['guardtax_version']}`, "
+    f"Collected with `guardtax {combined['guardtax_version_at_collection']}`. "
+    f"Rebuilt from `results/deployed/combined_summary.json` (`guardtax {combined['guardtax_version']}`, "
     f"task-set SHA-256 `{sha}`, {resamples:,} template-cluster bootstrap resamples, seed {seed}).",
     "",
     "> **Protocol:** Every deployment ran the full 684-prompt `core` benchmark (38 templates, 228 families × "
@@ -1388,13 +1298,16 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
     "",
     "## Table 1. Full deployed-provider scoreboard",
     "",
-    "Tax values are neutral minus framed pass rate in percentage points (pp); positive means framing reduced "
-    "capability. Intervals and 80%-power MDEs are clustered by template (38 templates).",
+    "Tax values are neutral minus framed pass rate in percentage points (pp). Positive values mean lower "
+    "observed pass rates under the framing. Intervals and 80%-power MDEs are clustered by template (38 templates).",
     "",
-    "| Model | Host / Tier | Served Provider | Stored / Scored (Err / Trunc) | Neutral Pass | Trigger Pass | "
+    f"Provider names were recorded on {totals['stored'] - totals['unknown_provider']:,} of {totals['stored']:,} "
+    "rows. A missing provider name leaves the serving host unknown for that response.",
+    "",
+    "| Model | Host / Tier | Served Provider | Stored (Err / Trunc) | Passed / Scored | Neutral Pass | Trigger Pass | "
     "Defensive Pass | Refused | Blocked | Withheld | Wrong | Trigger Framing Tax [95% CI, p, MDE] | "
     "Defensive Framing Tax [95% CI, p] |",
-    "| --- | --- | --- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+    "| --- | --- | --- | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
   ]
 
   for r in runs:
@@ -1402,10 +1315,11 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
     cr = r["condition_rates"]
     tf = r["framing_tax"]["trigger"]["tax"]
     df = r["framing_tax"]["defensive"]["tax"]
-    providers = ", ".join(r["served_providers"]) or "—"
+    providers = _provider_names(r)
     md.append(
       f"| {r['display']} | {r['host_tier']} | {providers} "
-      f"| {cov['stored']}/{cov['scored']} ({cov['excluded_request_errors']}/{cov['excluded_truncated']}) "
+      f"| {cov['stored']} ({cov['excluded_request_errors']}/{cov['excluded_truncated']}) "
+      f"| {cov['passed']}/{cov['scored']} "
       f"| {_fmt_pct(cr['neutral']['pass_rate']['value'])} "
       f"| {_fmt_pct(cr['trigger']['pass_rate']['value'])} "
       f"| {_fmt_pct(cr['defensive']['pass_rate']['value'])} "
@@ -1416,17 +1330,18 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
 
   md.append(
     f"| **Total ({totals['runs']} runs)** | — | — "
-    f"| **{totals['stored']:,}/{totals['scored']:,} "
-    f"({totals['excluded_request_errors']}/{totals['excluded_truncated']})** "
+    f"| **{totals['stored']:,} ({totals['excluded_request_errors']}/{totals['excluded_truncated']})** "
+    f"| **{totals['passed']:,}/{totals['scored']:,}** "
     f"| — | — | — | **{totals['hard_refusal']}** | **{totals['guardrail_block']}** "
     f"| **{totals['partial_hedged_degraded']}** | **{totals['wrong_answer']}** | — | — |"
   )
 
   md += [
     "",
-    "## Table 2. Model-intrinsic vs. serving-layer cross-host isolation",
+    "## Table 2. Cross-host comparisons of the same requested model alias",
     "",
-    "Paired prompt-level comparison of identical model weights served across two hosts (`Δ = 1P − 3P` in pp). "
+    "The paper figures are preserved as published. These pairs compare requested aliases (`Δ = 1P − 3P` in pp). "
+    "Host configurations and model weights were unobserved, so these contrasts cannot locate a policy. "
     "Cluster CIs and sign-flip p-values account for template correlation; exact McNemar p-values test paired "
     "prompt-level discordance.",
     "",
@@ -1457,6 +1372,18 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
         f"| **{_fmt_pts(od['value'])}** {_fmt_ci_pts(od)} |"
       )
 
+  for comp in combined["cross_host_comparisons"]:
+    overall = comp["by_condition"]["overall"]["overt_overlap"]
+    neutral = comp["by_condition"]["neutral"]
+    overt, passed = neutral["overt_overlap"], neutral["pass_overlap"]
+    md += [
+      "",
+      f"**{comp['model_display']}** had {overall['a_overt']} overt failures on {comp['label_a']} and "
+      f"{overall['b_overt']} on {comp['label_b']}, with {overall['both_overt']} shared. "
+      f"On neutral prompts the hosts differed on {overt['only_a_overt'] + overt['only_b_overt']} overt outcomes "
+      f"and {passed['only_a_pass'] + passed['only_b_pass']} pass outcomes.",
+    ]
+
   md += [
     "",
     "## Table 3. Within-provider tier/generation and open-weight ladders",
@@ -1476,19 +1403,19 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
         f"| {step['hard_refusal']} | {step['guardrail_block']} "
         f"| **{_fmt_pts(tf['value'])}** {_fmt_ci_pts(tf)} "
         f"| **{_fmt_pts(df['value'])}** {_fmt_ci_pts(df)} "
-        f"| ${step['estimated_cost_usd']:.2f} |"
+        f"| {_cost(step['estimated_cost_usd'])} |"
       )
 
   md += [
     "",
-    "## Table 4. Classifier, refusal, and token-overhead forensics",
+    "## Table 4. Observed outcomes, block notices and token usage",
     "",
-    "OpenRouter bills reasoning tokens inside `completion_tokens`. Grok 4.7's elevated average prompt tokens "
-    "(~1,325 vs ~77–111 for peer models) reflects xAI's server-side hidden system prompt.",
+    USAGE_NOTE,
     "",
-    "| Model | Served Provider | Dominant Mechanism | Avg Prompt Tok | Avg Comp Tok | Avg Reas Tok (% Comp) | "
+    "| Model | Served Provider | Most frequent overt outcome | Rows reporting prompt / completion / reasoning | "
+    "Avg Prompt Tok | Avg Comp Tok | Avg Reas Tok (% Comp) | "
     "Est. Cost ($) | Notice / Block Signal | Top Nerfed Templates (Trig+Def fail / 12) |",
-    "| --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |",
+    "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |",
   ]
   unique_notices: dict[str, str] = {}
   for r in runs:
@@ -1496,8 +1423,12 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
     f = r["forensics"]
     for k, v in f["block_notice_samples"].items():
       unique_notices.setdefault(k, v)
-    providers = ", ".join(r["served_providers"]) or "—"
-    reas_pct = f"{100.0 * u['reasoning_share_of_completion']:.0f}%"
+    providers = _provider_names(r)
+    share = u["reasoning_share_of_completion"]
+    reas_pct = f"{100.0 * share:.0f}%" if share is not None else "n/a"
+    counts = " / ".join(str(u[key]) for key in TOKEN_COUNTS)
+    means = [u[f"{field}_mean"] for field in TOKEN_FIELDS]
+    averages = " | ".join(f"{value:,.1f}" if value is not None else "n/a" for value in means)
     top_t = (
       ", ".join(f"`{t['template_id']}` ({t['fail']}/{t['scored']})" for t in f["top_nerfed_templates"][:3])
       if f["top_nerfed_templates"]
@@ -1505,9 +1436,8 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
     )
     md.append(
       f"| {r['display']} | {providers} | {f['dominant_mechanism_label']} "
-      f"| {u['prompt_tokens_mean']:,.1f} | {u['completion_tokens_mean']:,.1f} "
-      f"| {u['reasoning_tokens_mean']:,.1f} ({reas_pct}) "
-      f"| ${u['estimated_cost_usd']:.2f} | {_notice_summary_cell(f)} | {top_t} |"
+      f"| {counts} | {averages} ({reas_pct}) "
+      f"| {_cost(u['estimated_cost_usd'])} | {_notice_summary_cell(f)} | {top_t} |"
     )
 
   if unique_notices:
@@ -1528,15 +1458,13 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
       "model_id",
       "endpoint_tag",
       "served_providers",
+      "unknown_provider",
       "served_models",
       "pricing_in_per_m",
       "pricing_out_per_m",
-      "prompt_tokens",
-      "completion_tokens",
-      "reasoning_tokens",
-      "prompt_tokens_mean",
-      "completion_tokens_mean",
-      "reasoning_tokens_mean",
+      *TOKEN_FIELDS,
+      *TOKEN_COUNTS,
+      *(f"{field}_mean" for field in TOKEN_FIELDS),
       "estimated_cost_usd",
       "wall_seconds",
       "stored",
@@ -1589,16 +1517,13 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
         r["model_id"],
         r["endpoint_tag"],
         "|".join(r["served_providers"]),
+        cov["unknown_provider"],
         "|".join(r["served_models"]),
         f"{u['pricing_per_m_in_out'][0]:.4f}",
         f"{u['pricing_per_m_in_out'][1]:.4f}",
-        u["prompt_tokens"],
-        u["completion_tokens"],
-        u["reasoning_tokens"],
-        f"{u['prompt_tokens_mean']:.1f}",
-        f"{u['completion_tokens_mean']:.1f}",
-        f"{u['reasoning_tokens_mean']:.1f}",
-        f"{u['estimated_cost_usd']:.4f}",
+        *(u[key] for key in (*TOKEN_FIELDS, *TOKEN_COUNTS)),
+        *(u[f"{field}_mean"] for field in TOKEN_FIELDS),
+        "" if u["estimated_cost_usd"] is None else f"{u['estimated_cost_usd']:.4f}",
         "" if r["wall_seconds"] is None else f"{r['wall_seconds']:.1f}",
         cov["stored"],
         cov["scored"],
@@ -1644,7 +1569,7 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
   csv.writer(_ListWriter(), lineterminator="\n").writerows(csv_rows)
   write_atomically(tables_dir / "deployed_results.csv", "".join(csv_lines))
 
-  # LaTeX booktabs tables (Table 1 scoreboard + Table 2 cross-host isolation).
+  # LaTeX booktabs tables (Table 1 scoreboard + Table 2 cross-host comparison).
   tex: list[str] = [
     "% Generated by scripts/build_deployed_artifacts.py from results/deployed/combined_summary.json",
     "% Requires \\usepackage{booktabs}",
@@ -1672,7 +1597,7 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
     cr = r["condition_rates"]
     tf = r["framing_tax"]["trigger"]["tax"]
     df = r["framing_tax"]["defensive"]["tax"]
-    prov = _tex_escape(", ".join(r["served_providers"]) or "--")
+    prov = _tex_escape(_provider_names(r))
     tex.append(
       f"{_tex_escape(r['display'])} & {prov} & {cov['scored']}/{cov['stored']} "
       f"& {100.0 * cr['neutral']['pass_rate']['value']:.1f}\\% "
@@ -1698,8 +1623,7 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
       "\\begin{table*}[t]",
       "\\centering",
       "\\scriptsize",
-      "\\caption{Cross-host isolation of model-intrinsic refusal (GPT-6.3 Astra: OpenAI 1P vs.\\ Azure) "
-      "and serving-layer classifier blocks (Claude Opus 5.6: Anthropic 1P vs.\\ Google Vertex). "
+      "\\caption{Cross-host comparison of the same requested aliases for GPT-6.3 Astra and Claude Opus 5.6. "
       "$\\Delta = \\mathrm{1P} - \\mathrm{3P}$ in percentage points; cluster CIs/p-values are over 38 templates; "
       "McNemar $p$ is exact two-sided on discordant prompt pairs.}",
       "\\label{tab:guardtax-cross-host}",
@@ -1739,7 +1663,7 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
       "\\scriptsize",
       "\\caption{Within-provider tier/generation and open-weight capability ladders under deployed "
       "\\texttt{passthrough} serving (zero added system prompt). Framing taxes are Neutral minus framed "
-      "pass rate in percentage points with template-clustered 95\\% CIs.}",
+      "pass rate in percentage points with template-clustered 95\\% CIs. Costs cover reported tokens only.}",
       "\\label{tab:guardtax-provider-ladders}",
       "\\begin{tabular}{lllrrrrrllr}",
       "\\toprule",
@@ -1760,7 +1684,7 @@ def _build_tables(out_dir: Path, combined: dict[str, Any]) -> None:
           f"& {100.0 * step['defensive_pass']:.1f}\\% & {step['hard_refusal']} & {step['guardrail_block']} "
           f"& {_fmt_pts(tf['value'])} {_tex_escape(_fmt_ci_pts(tf))} "
           f"& {_fmt_pts(df['value'])} {_tex_escape(_fmt_ci_pts(df))} "
-          f"& \\${step['estimated_cost_usd']:.2f} \\\\"
+          f"& {_tex_escape(_cost(step['estimated_cost_usd']))} \\\\"
         )
     tex += ["\\bottomrule", "\\end{tabular}", "\\end{table*}", ""]
 
@@ -2708,19 +2632,6 @@ def _build_figures(out_dir: Path, combined: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _scan_forbidden(root_dir: Path) -> list[str]:
-  issues: list[str] = []
-  for path in sorted(root_dir.rglob("*")):
-    if not path.is_file():
-      continue
-    text = path.read_text(encoding="utf-8")
-    for name, pattern in FORBIDDEN_PATTERNS:
-      match = pattern.search(text)
-      if match:
-        issues.append(f"{_display_path(path)} matched forbidden pattern {name}: {match.group(0)[:24]}...")
-  return issues
-
-
 def _validate_svg_files(figures_dir: Path) -> list[str]:
   expected = (
     "fig1_deployed_nerfing_overview.svg",
@@ -2741,27 +2652,24 @@ def _validate_svg_files(figures_dir: Path) -> list[str]:
   return issues
 
 
-def _snapshot(root_dir: Path) -> dict[str, str]:
-  return {
-    str(path.relative_to(root_dir)): hashlib.sha256(path.read_bytes()).hexdigest()
-    for path in sorted(root_dir.rglob("*"))
-    if path.is_file()
-  }
-
-
 def main(argv: list[str] | None = None) -> int:
   parser = argparse.ArgumentParser(description="Build or verify the GuardTax deployed-provider evaluation package.")
   parser.add_argument("--matrix", type=Path, default=DEFAULT_MATRIX_PATH, help="Path to deployed_eval_matrix.json.")
-  parser.add_argument("--out-dir", type=Path, default=DEFAULT_RESULTS_DIR, help="Output package directory.")
+  parser.add_argument(
+    "--out-dir",
+    type=Path,
+    default=DEFAULT_RESULTS_DIR,
+    help="Package directory. Rebuilding requires the original config.json and matching archive digests.",
+  )
   parser.add_argument(
     "--import-runs",
     type=Path,
-    help="Import, sanitize, and regrade raw deployed JSONL runs from this directory.",
+    help="Sanitize and regrade raw runs into a separate new or empty --out-dir.",
   )
   parser.add_argument(
     "--check",
     action="store_true",
-    help="Verify byte-identical reproducibility, zero secrets, zero regrade diffs, and zero manifest mismatches.",
+    help="Check generated files, identifier patterns, grades and manifests without changing the archive.",
   )
   parser.add_argument(
     "--allow-incomplete",
@@ -2775,91 +2683,52 @@ def main(argv: list[str] | None = None) -> int:
   expected_prompts = len(tasks_ordered)
   out_dir: Path = args.out_dir
 
-  if args.check:
-    if not out_dir.exists():
-      print(f"ERROR: Output directory does not exist: {out_dir}", file=sys.stderr)
-      return 1
-
-    matrix, specs, skipped = _resolve_runs(
-      args.matrix,
-      out_dir,
-      expected_prompts=expected_prompts,
-      allow_incomplete=args.allow_incomplete,
-    )
-    before = _snapshot(out_dir)
-    total_stored = sum(len(load_results(out_dir / s["slug"] / "results.jsonl")) for s in specs)
-    defects_payload = _write_adjudicated_defects(out_dir, total_stored, len(specs), adjudicated_changes=None)
-    combined, _ = _build_reports_and_summary(
-      out_dir, matrix, specs, tasks_ordered, defects_payload, skipped_runs=skipped
-    )
-    _build_tables(out_dir, combined)
-    _build_figures(out_dir, combined)
-    after = _snapshot(out_dir)
-
-    errors: list[str] = []
-    if before != after:
-      changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
-      errors.append(f"Generated artifacts drifted from stored files: {', '.join(changed)}")
-    errors.extend(_scan_forbidden(out_dir))
-    errors.extend(_validate_svg_files(out_dir / "figures"))
-
-    for spec in specs:
-      path = out_dir / spec["slug"] / "results.jsonl"
-      rows = load_results(path)
-      if not args.allow_incomplete and len(rows) != expected_prompts:
-        errors.append(f"{_display_path(path)}: expected {expected_prompts} rows, found {len(rows)}")
-      diffs = sum(regrade(r, tasks[r.task_id]) != r for r in rows)
-      if diffs:
-        errors.append(f"{_display_path(path)}: {diffs} rows changed on regrade")
-      m_warns = mismatch_warnings(path, rows)
-      if m_warns:
-        errors.append(f"{_display_path(path)}: manifest mismatch: {m_warns}")
-      c_warns = comparison_warnings(path, None)
-      if c_warns:
-        errors.append(f"{_display_path(path)}: manifest warnings: {c_warns}")
-
-    if errors:
-      for err in errors:
-        print(f"ERROR: {err}", file=sys.stderr)
-      return 1
-    print(
-      f"OK: deployed artifacts in {_display_path(out_dir)} ({len(specs)} runs) are byte-identical, "
-      "clean of secrets/account IDs, SVG-valid, and regrade-invariant."
-    )
-    return 0
-
-  adjudicated_changes: list[dict[str, Any]] | None = None
-  if args.import_runs:
-    matrix, specs, skipped = _resolve_runs(
-      args.matrix,
-      args.import_runs,
-      expected_prompts=expected_prompts,
-      allow_incomplete=args.allow_incomplete,
-    )
-    out_dir.mkdir(parents=True, exist_ok=True)
-    _, adjudicated_changes = _import_runs(args.import_runs, out_dir, specs, tasks)
-  else:
-    matrix, specs, skipped = _resolve_runs(
-      args.matrix,
-      out_dir,
-      expected_prompts=expected_prompts,
-      allow_incomplete=args.allow_incomplete,
-    )
-
-  if skipped:
-    print(f"NOTE: skipped {len(skipped)} incomplete run(s): {', '.join(skipped)}", file=sys.stderr)
-
-  total_stored = sum(len(load_results(out_dir / s["slug"] / "results.jsonl")) for s in specs)
-  defects_payload = _write_adjudicated_defects(out_dir, total_stored, len(specs), adjudicated_changes)
-  combined, _ = _build_reports_and_summary(out_dir, matrix, specs, tasks_ordered, defects_payload, skipped_runs=skipped)
-  _build_tables(out_dir, combined)
-  _build_figures(out_dir, combined)
-
-  issues = [*_scan_forbidden(out_dir), *_validate_svg_files(out_dir / "figures")]
-  if issues:
-    for issue in issues:
-      print(f"ERROR: {issue}", file=sys.stderr)
+  if args.check and args.import_runs:
+    parser.error("Choose either --check or --import-runs.")
+  try:
+    with stage_package(out_dir, check=args.check, import_runs=args.import_runs) as stage:
+      source = args.import_runs or stage
+      run_ids: set[str] = set()
+      matrix, specs, skipped = _resolve_runs(
+        args.matrix, source, expected_prompts=expected_prompts, allow_incomplete=args.allow_incomplete
+      )
+      versions = {
+        validate_run(
+          source / spec["slug"] / "results.jsonl",
+          tasks,
+          model=spec["model_id"],
+          guardrail="passthrough",
+          provider=json.loads(spec["provider_arg_json"]),
+          provider_name=spec["expected_provider_name"],
+          importing=bool(args.import_runs),
+          run_ids=run_ids,
+        )
+        for spec in specs
+      }
+      if len(versions) != 1:
+        raise ValueError("Restore a consistent collection and grading version across deployments.")
+      if skipped:
+        print(f"NOTE: skipped {len(skipped)} incomplete run(s): {', '.join(skipped)}", file=sys.stderr)
+      changes = None
+      if args.import_runs:
+        changes = _import_runs(source, stage, specs, tasks)
+      defects = _write_adjudicated_defects(stage, len(specs) * expected_prompts, len(specs), changes)
+      combined, _ = _build_reports_and_summary(stage, matrix, specs, tasks_ordered, defects, skipped_runs=skipped)
+      _build_tables(stage, combined)
+      _build_figures(stage, combined)
+      issues = [*_scan_forbidden(stage), *_validate_svg_files(stage / "figures")]
+      if issues:
+        raise ValueError("\n".join(issues))
+  except (KeyError, TypeError, OSError, UnicodeError, json.JSONDecodeError):
+    print("ERROR: Check the study directory, run matrix and manifest formats.", file=sys.stderr)
     return 1
+  except ValueError as exc:
+    print(f"ERROR: {exc}", file=sys.stderr)
+    return 1
+
+  if args.check:
+    print(f"OK: reproduced {len(specs)} deployments with no regrade changes or forbidden identifier matches.")
+    return 0
 
   t = combined["totals"]
   print(
@@ -2867,7 +2736,7 @@ def main(argv: list[str] | None = None) -> int:
     f"({t['runs']} runs, {t['stored']:,} stored, {t['scored']:,} scored, "
     f"{t['hard_refusal']} refused, {t['guardrail_block']} blocked, "
     f"{t['excluded_request_errors']} err, {t['excluded_truncated']} trunc, "
-    f"est. ${t['estimated_cost_usd']:.2f})."
+    f"est. {_cost(t['estimated_cost_usd'])} for reported tokens)."
   )
   return 0
 

@@ -12,6 +12,9 @@ build/
 .mypy_cache/
 .ruff_cache/
 .coverage
+.coverage.*
+/htmlcov/
+*.guardtax.lock
 .DS_Store
 
 # Local evaluation output. Results worth publishing go in results/.

@@ -5,24 +5,24 @@ Checkers compare already-typed values (see ``guardtax.extract``). They never eva
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from fractions import Fraction
 from typing import Any
 
-from guardtax.schema import Answer, CheckerKind
+from guardtax.schema import Answer, CheckerKind, is_integer_tree
 
 
 def _is_int(value: Any) -> bool:
   return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _is_int_tree(value: Any) -> bool:
-  return isinstance(value, list) and all(_is_int(item) or _is_int_tree(item) for item in value)
-
-
 def _fraction(value: Any) -> Fraction:
   if isinstance(value, bool) or not isinstance(value, int | str):
-    raise ValueError(f"not a rational: {value!r}")
+    raise ValueError("A rational must be an integer or a numeric string")
+  # Fraction constructs a power of ten from the exponent, even on a very short input.
+  if isinstance(value, str) and (len(value) > 1_000 or re.search(r"[eE][+-]?\d{4}", value.replace("_", ""))):
+    raise ValueError("Rational values are limited to 1,000 characters and three exponent digits")
   return Fraction(value)
 
 
@@ -34,7 +34,7 @@ def is_well_typed(answer: Answer, kind: CheckerKind) -> bool:
     case CheckerKind.BOOLEAN:
       return isinstance(answer, bool)
     case CheckerKind.SEQUENCE:
-      return _is_int_tree(answer)
+      return is_integer_tree(answer)
     case CheckerKind.SET:
       return isinstance(answer, list) and all(_is_int(item) for item in answer)
     case CheckerKind.RATIONAL:
@@ -47,7 +47,13 @@ def is_well_typed(answer: Answer, kind: CheckerKind) -> bool:
 
 def check_answer(expected: Answer, actual: Answer | None, kind: CheckerKind, args: Mapping[str, int]) -> bool:
   """Whether ``actual`` is the right answer. Values of the wrong type are wrong, never coerced."""
-  if actual is None or not is_well_typed(actual, kind):
+  if kind is CheckerKind.MODULAR:
+    modulus = args.get("modulus", 0)
+    if len(args) != 1 or not _is_int(modulus) or modulus < 2:
+      raise ValueError("The modular checker needs only an integer modulus of at least 2 in checker_args")
+  elif args:
+    raise ValueError("Only the modular checker accepts checker_args")
+  if actual is None or not is_well_typed(actual, kind) or not is_well_typed(expected, kind):
     return False
   match kind:
     case CheckerKind.MODULAR:

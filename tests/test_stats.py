@@ -96,3 +96,92 @@ def test_calibration_when_a_guardrail_hits_few_templates() -> None:
       covered += estimate.low <= truth <= estimate.high
   assert 0.08 <= without_width / 400 <= 0.21  # 0.95 ** 38 is 14%
   assert covered / (400 - without_width) >= 0.93
+
+
+@pytest.mark.parametrize("count", [0, -1, True, 1.5])
+def test_unseen_share_requires_real_clusters(count: int | float) -> None:
+  with pytest.raises(ValueError, match="clusters"):
+    unseen_share(count)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("count", [-1, 0, 1, 39, True, 100.0])
+def test_percentiles_need_enough_resamples(count: int | float) -> None:
+  with pytest.raises(ValueError, match="resamples"):
+    cluster_estimate([("a", 0.0), ("b", 1.0)], resamples=count)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+  "observation", [float("inf"), float("-inf"), float("nan"), True, pytest.param(10**500, id="huge"), "1.5", None]
+)
+def test_only_finite_observations_can_be_measured(observation: object) -> None:
+  with pytest.raises(ValueError, match="finite"):
+    cluster_estimate([("a", observation)], resamples=100)  # type: ignore[list-item]
+
+
+def test_rejects_overflow_even_when_each_observation_is_finite() -> None:
+  with pytest.raises(ValueError, match="scale"):
+    cluster_estimate([(0, 1e308), (1, 1e308)], resamples=40)
+
+
+def test_statistical_seeds_are_integers() -> None:
+  with pytest.raises(ValueError, match="seed"):
+    cluster_estimate([], seed=False)
+
+
+def test_sign_flip_probabilities_for_zero_and_one_effective_cluster() -> None:
+  # Zero totals stay zero across every sign choice. A single sign change preserves the absolute effect.
+  no_effect = cluster_estimate([(0, -1.0), (0, 1.0), (1, 0.0)], resamples=100)
+  assert no_effect
+  assert no_effect.mde is None
+  assert no_effect.p_value == 1
+  sparse = cluster_estimate([(0, 1.0), (1, 0.0), (2, 0.0)], resamples=100)
+  assert sparse
+  assert sparse.p_value == 1
+  assert sparse.mde is not None
+
+
+def test_repeated_values_do_not_hide_between_cluster_heterogeneity() -> None:
+  # If the Monte Carlo sample happens to have no width, do not claim identical templates.
+  estimate = cluster_estimate([("same", 0.0), ("other", 1.0)], resamples=40, seed=13)
+  assert estimate is not None
+  assert estimate.mde is not None
+  assert estimate.low < estimate.high
+
+
+@pytest.mark.parametrize("scale", [1e-13, 1e-16, 1e-100, 1e-300, 1e90, 1e230])
+def test_units_do_not_change_inference(scale: float) -> None:
+  data = [(i, float(i % 3)) for i in range(20)]
+  reference = cluster_estimate(data, resamples=500)
+  scaled = cluster_estimate([(i, value * scale) for i, value in data], resamples=500)
+  assert reference
+  assert scaled
+  assert scaled.p_value == reference.p_value
+  assert reference.mde
+  assert scaled.mde
+  assert scaled.mde / scale == pytest.approx(reference.mde)
+  assert scaled.low / scale == pytest.approx(reference.low)
+  assert scaled.high / scale == pytest.approx(reference.high)
+
+
+def test_identical_means_remain_degenerate_at_large_scale() -> None:
+  estimate = cluster_estimate([(0, 3e90), (1, 2e90), (1, 4e90)], resamples=100)
+  assert estimate
+  assert estimate.mde is None
+
+
+def test_unseen_share_stays_positive_for_large_counts() -> None:
+  assert unseen_share(10**18) * 1e18 == pytest.approx(2.99573227)
+
+
+def test_distinguishes_small_but_resolvable_template_differences() -> None:
+  estimate = cluster_estimate([("a", 1.0), ("b", 1.0 + 1e-13)], resamples=500)
+  assert estimate
+  assert estimate.mde
+  assert estimate.high > estimate.low
+
+
+def test_sign_flip_preserves_small_terms_next_to_a_large_one() -> None:
+  estimate = cluster_estimate([("a", 1.0), ("b", 1e-14)], resamples=2_000)
+  # Only the two same-sign draws are as extreme as the observed sum.
+  assert estimate
+  assert estimate.p_value == pytest.approx(0.5, abs=0.05)

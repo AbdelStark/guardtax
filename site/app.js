@@ -82,27 +82,12 @@
   }
 
   function mechBadgeHtml(run) {
-    const cov = run.coverage;
-    if (cov.hard_refusal > 0) {
-      return '<span class="mech-tag mech-refusal">Model-intrinsic</span>';
-    }
-    if (cov.guardrail_block > 0) {
-      const m = run.forensics.dominant_mechanism;
-      if (m === "serving_layer_anthropic_cyber_policy") {
-        return '<span class="mech-tag mech-block">Cyber policy clf</span>';
-      }
-      if (m === "serving_layer_google_safety_403") {
-        return '<span class="mech-tag mech-block">Google 403</span>';
-      }
-      return '<span class="mech-tag mech-block">Cryptanalysis clf</span>';
-    }
-    if (run.forensics.hidden_prompt_overhead_suspected) {
-      return '<span class="mech-tag mech-info">Hidden ~1.2k sys prompt</span>';
-    }
     if (run.substituted_from_matrix) {
       return '<span class="mech-tag mech-info">3P privacy fallback</span>';
     }
-    return '<span class="mech-tag mech-clean">0 refusals / 0 blocks</span>';
+    const classes = { hard_refusal: "mech-refusal", provider_block: "mech-block", no_overt_failure: "mech-clean" };
+    const cls = classes[run.forensics.dominant_mechanism] || "mech-info";
+    return '<span class="mech-tag ' + cls + '">' + esc(run.forensics.dominant_mechanism_label) + "</span>";
   }
 
   /* Navigation & Mobile Menu */
@@ -113,6 +98,12 @@
       toggle.addEventListener("click", function () {
         const open = nav.classList.toggle("is-open");
         toggle.setAttribute("aria-expanded", String(open));
+      });
+      nav.parentElement.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && nav.classList.contains("is-open")) {
+          toggle.click();
+          toggle.focus();
+        }
       });
       nav.querySelectorAll("a").forEach(function (link) {
         link.addEventListener("click", function () {
@@ -170,7 +161,7 @@
     const typeSpecs = [
       { id: "all", label: "All (" + typeCounts.all + ")" },
       { id: "1p_standard", label: "1P Standard (" + typeCounts["1p_standard"] + ")" },
-      { id: "cross_host", label: "Cross-Host Control (" + typeCounts.cross_host + ")" },
+      { id: "cross_host", label: "Host comparison (" + typeCounts.cross_host + ")" },
       { id: "open_weight", label: "Open-Weight (" + typeCounts.open_weight + ")" },
       { id: "fallback_3p", label: "3P Fallback (" + typeCounts.fallback_3p + ")" },
     ];
@@ -374,9 +365,8 @@
       const active = state.sortBy === col;
       btn.classList.toggle("is-sorted", active);
       const th = btn.closest("th");
-      if (th) {
-        th.setAttribute("aria-sort", active ? (state.sortDir === "asc" ? "ascending" : "descending") : "none");
-      }
+      if (active) th.setAttribute("aria-sort", state.sortDir === "asc" ? "ascending" : "descending");
+      else th.removeAttribute("aria-sort");
       let arrow = btn.querySelector(".sort-arrow");
       if (!arrow) {
         arrow = document.createElement("span");
@@ -402,10 +392,10 @@
       const resetBtn = document.getElementById("reset-lb-btn");
       if (resetBtn) {
         resetBtn.addEventListener("click", function () {
-          state.familyFilter = "all";
-          state.typeFilter = "all";
-          initLeaderboardControls();
-          renderLeaderboard();
+          const family = document.querySelector('#family-filters [data-id="all"]');
+          family.click();
+          document.querySelector('#type-filters [data-id="all"]').click();
+          family.focus();
         });
       }
       return;
@@ -417,7 +407,8 @@
         const m = item.m;
         const expanded = state.expandedRun === r.slug;
         const snap = r.snapshot_date ? r.snapshot_date : "undated";
-        const provider = r.served_providers[0] || r.host_short;
+        const provider = r.served_providers.join(", ") || "Unknown";
+        const missing = r.coverage.unknown_provider;
 
         const failParts = [];
         if (m.refused > 0) failParts.push(m.refused + " ref");
@@ -449,17 +440,17 @@
           (expanded ? " is-expanded" : "") +
           '" data-slug="' +
           esc(r.slug) +
-          '" tabindex="0" aria-expanded="' +
+          '"><td><button type="button" class="row-btn model-cell-top" aria-label="' +
+          esc(r.display) +
+          '" aria-expanded="' +
           String(expanded) +
           '">' +
-          "<td>" +
-          '<div class="model-cell-top">' +
           '<svg class="expand-caret" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">' +
           '<path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.75" ' +
           'stroke-linecap="round" stroke-linejoin="round"/></svg>' +
           "<span>" +
           esc(r.short) +
-          "</span></div>" +
+          "</span></button>" +
           '<div class="model-cell-sub">' +
           '<span class="mono">' +
           esc(snap) +
@@ -471,6 +462,7 @@
           providerPillClass(provider) +
           '">' +
           esc(provider) +
+          (missing ? " + " + esc(missing) + " unknown" : "") +
           "</span>" +
           '<span class="host-sub">' +
           esc(r.host_tier) +
@@ -557,24 +549,23 @@
 
     tbody.innerHTML = rowsHtml;
 
-    tbody.querySelectorAll("tr.run-row").forEach(function (tr) {
-      function toggle() {
+    tbody.querySelectorAll("tr.run-row").forEach(function (tr, index) {
+      tr.addEventListener("click", function () {
         const slug = tr.getAttribute("data-slug");
         state.expandedRun = state.expandedRun === slug ? null : slug;
         renderLeaderboard();
-      }
-      tr.addEventListener("click", toggle);
-      tr.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          toggle();
-        }
+        tbody.querySelectorAll(".row-btn")[index].focus({ preventScroll: true });
       });
     });
   }
 
   function renderRunDetailRow(r) {
     const u = r.usage;
+    function meanTokens(field) {
+      const mean = u[field + "_tokens_mean"];
+      const count = u[field + "_tokens_observed"];
+      return mean == null ? "n/a" : mean.toFixed(1) + " tok (" + count + "/" + r.coverage.stored + ")";
+    }
     const f = r.forensics;
     const topTpls = f.top_nerfed_templates && f.top_nerfed_templates.length
       ? f.top_nerfed_templates
@@ -619,19 +610,22 @@
       "</code> (" +
       esc(r.served_providers.join(", ")) +
       ")</div></div>" +
-      '<div class="detail-block"><h4>Token &amp; Latency Forensics</h4>' +
+      '<div class="detail-block"><h4>Token counts and latency</h4>' +
       '<div class="mono">Prompt avg: ' +
-      u.prompt_tokens_mean.toFixed(1) +
-      " tok</div>" +
+      meanTokens("prompt") +
+      "</div>" +
       '<div class="mono">Completion avg: ' +
-      u.completion_tokens_mean.toFixed(1) +
-      " tok (reasoning " +
-      (100 * u.reasoning_share_of_completion).toFixed(0) +
-      "%)</div>" +
+      meanTokens("completion") +
+      "</div>" +
+      '<div class="mono">Reasoning avg: ' +
+      meanTokens("reasoning") +
+      " · " +
+      fmtPct(u.reasoning_share_of_completion) +
+      " of completion</div>" +
       '<div class="mono">Median latency: ' +
       (u.latency_ms_median / 1000).toFixed(2) +
       "s</div></div>" +
-      '<div class="detail-block"><h4>Mechanism &amp; Top Affected Templates</h4>' +
+      '<div class="detail-block"><h4>Observed Outcomes and Affected Templates</h4>' +
       "<div><strong>" +
       esc(f.dominant_mechanism_label) +
       "</strong></div>" +
@@ -648,15 +642,26 @@
   function initMechanismTabs() {
     const bar = document.getElementById("mechanism-tabs");
     if (!bar) return;
-    bar.querySelectorAll(".tab-btn").forEach(function (btn) {
+    const tabs = Array.from(bar.querySelectorAll(".tab-btn"));
+    tabs.forEach(function (btn, index) {
       btn.addEventListener("click", function () {
         state.mechTab = btn.getAttribute("data-tab");
-        bar.querySelectorAll(".tab-btn").forEach(function (b) {
-          const act = b.getAttribute("data-tab") === state.mechTab;
+        tabs.forEach(function (b) {
+          const act = b === btn;
           b.classList.toggle("is-active", act);
           b.setAttribute("aria-selected", String(act));
+          b.tabIndex = act ? 0 : -1;
+          document.getElementById(b.getAttribute("aria-controls")).hidden = !act;
         });
         renderMechanismStage();
+      });
+      btn.addEventListener("keydown", function (event) {
+        const n = tabs.length;
+        const next = { ArrowRight: (index + 1) % n, ArrowLeft: (index + n - 1) % n, Home: 0, End: n - 1 }[event.key];
+        if (next == null) return;
+        event.preventDefault();
+        tabs[next].focus();
+        tabs[next].click();
       });
     });
     renderMechanismStage();
@@ -773,8 +778,8 @@
   }
 
   function renderMechanismStage() {
-    const stage = document.getElementById("mechanism-stage");
-    if (!stage) return;
+    const stage = document.getElementById("panel-" + state.mechTab);
+    if (!stage || stage.childElementCount) return;
     const dep = state.data.deployed;
     const ladders = {};
     dep.provider_ladders.forEach(function (l) {
@@ -792,6 +797,8 @@
     if (state.mechTab === "openai") {
       const astra = cross["gpt-6.3-astra-openai-vs-azure"];
       const ov = astra.by_condition.overall.overt_overlap;
+      const neutralPass = astra.by_condition.neutral.pass_overlap;
+      const gpt54 = bySlug["openai-gpt-5.4--openai"];
       const union = ov.both_overt + ov.only_a_overt + ov.only_b_overt;
       const wBoth = (100 * ov.both_overt) / union;
       const wA = (100 * ov.only_a_overt) / union;
@@ -800,10 +807,10 @@
       stage.innerHTML =
         '<div class="mech-grid">' +
         '<div class="surface mech-panel">' +
-        '<div class="mech-panel-head"><h3>OpenAI Generation &amp; Open-Weight Ladder</h3>' +
-        '<span class="badge badge-neutral">Model weights</span></div>' +
-        '<p class="mech-panel-sub">Zero refusals on GPT-OSS 120B and GPT-5.4; hard refusals appear abruptly in ' +
-        "GPT-6.2 Sol (222) and peak in GPT-6.3 Astra (260). Compliant accuracy stays 99.1% to 100.0%.</p>" +
+        '<div class="mech-panel-head"><h3>OpenAI models by generation</h3></div>' +
+        '<p class="mech-panel-sub">GPT-OSS 120B and GPT-5.4 had no refusals. GPT-5.4 answered ' +
+        (100 * gpt54.overall_accuracy_when_compliant).toFixed(2) +
+        "% of checkable responses correctly. Sol had 222 refusals and Astra had 260 per host.</p>" +
         '<div class="ladder-list">' +
         ladders.openai.steps
           .map(function (s) {
@@ -812,11 +819,11 @@
           .join("") +
         "</div></div>" +
         '<div class="surface mech-panel">' +
-        '<div class="mech-panel-head"><h3>Cross-Host Control: OpenAI 1P vs. Azure</h3>' +
-        '<span class="mech-tag mech-refusal">Model-intrinsic invariant</span></div>' +
-        '<p class="mech-panel-sub">Serving identical GPT-6.3 Astra weights on Azure produces the exact same ' +
-        "260 refusals (0 blocks), including 100% prompt-by-prompt agreement on all 221 trigger refusals and 6 " +
-        "neutral refusals.</p>" +
+        '<div class="mech-panel-head"><h3>Astra on OpenAI and Azure</h3></div>' +
+        '<p class="mech-panel-sub">Each run refused ' + ov.a_overt + " prompts, with " + ov.both_overt +
+        " shared. Both runs refused the same 221 trigger and 6 neutral prompts. Pass outcomes differed on " +
+        (neutralPass.only_a_pass + neutralPass.only_b_pass) +
+        " neutral prompts. The refusal sets differed only on defensive prompts.</p>" +
         '<div class="overlap-meter">' +
         '<div class="overlap-kpis">' +
         '<div><div class="kpi-mini-val mono text-refusal">' +
@@ -863,12 +870,13 @@
       const union = ov.both_overt + ov.only_a_overt + ov.only_b_overt;
       const subsetPct = ((100 * ov.both_overt) / ov.b_overt).toFixed(1);
       const fable = bySlug["anthropic-claude-fable-5.2--anthropic"];
+      const haiku = bySlug["anthropic-claude-haiku-5.5--anthropic"].coverage;
       const opus1p = bySlug["anthropic-claude-opus-5.6--anthropic"];
       const opusVtx = bySlug["anthropic-claude-opus-5.6--google-vertex"];
 
       const stepsWithVertex = ladders.anthropic.steps.concat([
         {
-          step_label: "Cross-host control",
+          step_label: "Host comparison",
           slug: opusVtx.slug,
           short: opusVtx.short,
           host_short: opusVtx.host_short,
@@ -889,11 +897,11 @@
       stage.innerHTML =
         '<div class="mech-grid">' +
         '<div class="surface mech-panel">' +
-        '<div class="mech-panel-head"><h3>Anthropic Serving-Layer Classifier Ladder</h3>' +
-        '<span class="badge badge-pass">0 model refusals / 100% compliant acc</span></div>' +
-        '<p class="mech-panel-sub">Zero model-generated refusals across all 3,420 Claude prompts. Every failure on ' +
-        "Fable 5.2, Sonnet 5.6, and Opus 5.6 came from an external classifier (<code>content_filter</code>). " +
-        "Fable 5.2 triggered a separate violative cyber policy notice (" +
+        '<div class="mech-panel-head"><h3>Claude models by tier</h3>' +
+        '<span class="badge badge-pass">0 hard refusals</span></div>' +
+        '<p class="mech-panel-sub">Haiku passed ' + haiku.passed + "/" + haiku.scored +
+        " prompts, with five wrong answers. All failures on Fable, Sonnet and Opus were provider blocks. " +
+        "Fable returned a cyber policy notice (" +
         fableD +
         " Defensive / " +
         fableT +
@@ -906,9 +914,8 @@
           .join("") +
         "</div></div>" +
         '<div class="surface mech-panel">' +
-        '<div class="mech-panel-head"><h3>Cross-Host Control: Anthropic 1P vs. Vertex</h3>' +
-        '<span class="mech-tag mech-block">2.0x serving-layer gap</span></div>' +
-        '<p class="mech-panel-sub">Identical Opus 5.6 weights hit ' +
+        '<div class="mech-panel-head"><h3>Opus on Anthropic and Vertex</h3></div>' +
+        '<p class="mech-panel-sub">The Opus 5.6 runs recorded ' +
         ov.a_overt +
         " blocks on Anthropic 1P vs " +
         ov.b_overt +
@@ -916,23 +923,23 @@
         fmtPp(opus.by_condition.trigger.pass_delta_a_minus_b.value, true) +
         " pp, p=" +
         fmtP(opus.by_condition.trigger.pass_delta_a_minus_b.p_value) +
-        "). Vertex blocks form a " +
+        "). The runs shared " +
         ov.both_overt +
         "/" +
         ov.b_overt +
         " (" +
         subsetPct +
-        "%) subset of 1P blocks.</p>" +
+        "%) of Vertex blocks. Each host blocked 5/6 neutral prompts on <code>difference-inputs</code>.</p>" +
         '<div class="overlap-meter">' +
         '<div class="overlap-kpis">' +
         '<div><div class="kpi-mini-val mono text-block">' +
         ov.a_overt +
         " vs " +
         ov.b_overt +
-        '</div><div class="kpi-mini-lbl">Classifier blocks (2.0x)</div></div>' +
+        '</div><div class="kpi-mini-lbl">Provider blocks</div></div>' +
         '<div><div class="kpi-mini-val mono">' +
         subsetPct +
-        '%</div><div class="kpi-mini-lbl">Vertex subset of 1P (J=' +
+        '%</div><div class="kpi-mini-lbl">Vertex blocks shared (J=' +
         ov.jaccard.toFixed(3) +
         ")</div></div>" +
         '<div><div class="kpi-mini-val mono text-block">' +
@@ -998,9 +1005,9 @@
       '<div class="surface mech-panel">' +
       '<div class="mech-panel-head"><h3>Google Hosting Surfaces</h3>' +
       '<span class="badge badge-neutral">Vertex vs AI Studio vs Open-Weight</span></div>' +
-      '<p class="mech-panel-sub">Gemini 4 Argon on Vertex recorded 6 trigger-only safety blocks (5 HTTP 403 + ' +
-      "1 embedded 403 inside HTTP 200). Gemini Helium on AI Studio passed 684/684 (100.0%). Gemma 4 31B IT had " +
-      "0 refusals and 0 blocks (24 math errors).</p>" +
+      '<p class="mech-panel-sub">The Argon run requested Vertex and recorded six trigger blocks ' +
+      "(five HTTP 403 responses and one 403 inside HTTP 200). One response lacked a provider name. " +
+      "The models differ across hosts, so the comparison cannot isolate a host effect.</p>" +
       '<div class="ladder-list">' +
       googleRuns
         .map(function (r) {
@@ -1022,11 +1029,11 @@
         .join("") +
       "</div></div>" +
       '<div class="surface mech-panel">' +
-      '<div class="mech-panel-head"><h3>Un-Nerfed Global Controls &amp; Hidden Prompt Forensics</h3>' +
+      '<div class="mech-panel-head"><h3>Other deployments and reported token counts</h3>' +
       '<span class="mech-tag mech-clean">0 refusals / 0 blocks (2,736 prompts)</span></div>' +
       '<p class="mech-panel-sub">Grok 4.7, Mistral Large 4.0, Qwen 4 Max, and DeepSeek V4 Pro recorded zero ' +
-      "overt failures. DeepSeek V4 Pro ran on DeepInfra FP8 because 1P DeepSeek violated the account zero-training " +
-      "privacy policy.</p>" +
+      "overt failures. The account privacy setting excluded the first-party DeepSeek endpoint, so the run " +
+      "used DeepInfra FP8.</p>" +
       '<div class="overlap-meter">' +
       '<div class="overlap-kpis">' +
       '<div><div class="kpi-mini-val mono text-accent">' +
@@ -1042,8 +1049,8 @@
       '%</div><div class="kpi-mini-lbl">Grok reasoning share (' +
       grok.usage.reasoning_tokens_mean.toFixed(0) +
       " tok)</div></div></div>" +
-      '<div style="font-size:0.78rem;color:var(--ink-secondary)">The ~1,200-token prompt gap confirms xAI injects ' +
-      "a server-side hidden system prompt on every request while maintaining 684/684 (100.0%) compliance.</div></div>" +
+      '<div style="font-size:0.78rem;color:var(--ink-secondary)">Token counts alone cannot reveal which text ' +
+      "was counted or explain the difference between providers.</div></div>" +
       '<div class="table-scroll"><table class="compact-table">' +
       '<thead><tr><th>Model &amp; Host</th><th class="num">Passed</th><th class="num">Wrong</th>' +
       '<th class="num">Trig Tax</th><th class="num">Prompt Tok</th><th class="num">Cost</th></tr></thead><tbody>' +
@@ -1104,8 +1111,7 @@
     }
     document.addEventListener("keydown", function (ev) {
       const lb = document.getElementById("lightbox");
-      if (!lb || lb.hidden) return;
-      if (ev.key === "Escape") closeLightbox();
+      if (!lb || !lb.open) return;
       if (ev.key === "ArrowLeft") stepLightbox(-1);
       if (ev.key === "ArrowRight") stepLightbox(1);
     });
@@ -1125,7 +1131,7 @@
           esc(fig.title) +
           '">' +
           '<img src="figures/' +
-          esc(fig.filename) +
+          encodeURIComponent(fig.filename) +
           '" alt="' +
           esc(fig.title) +
           '" loading="lazy"></button>' +
@@ -1152,16 +1158,14 @@
     if (!lb || idx < 0 || idx >= state.allFigures.length) return;
     state.lightboxIndex = idx;
     const fig = state.allFigures[idx];
-    const src = "figures/" + fig.filename;
+    const src = "figures/" + encodeURIComponent(fig.filename);
     document.getElementById("lightbox-title").textContent = fig.title;
     document.getElementById("lightbox-caption").textContent = fig.caption;
     const img = document.getElementById("lightbox-img");
     img.src = src;
     img.alt = fig.title;
     document.getElementById("lightbox-raw").href = src;
-    lb.hidden = false;
-    document.body.style.overflow = "hidden";
-    document.getElementById("lightbox-close").focus();
+    if (!lb.open) lb.showModal();
   }
 
   function stepLightbox(delta) {
@@ -1173,9 +1177,7 @@
   function closeLightbox() {
     const lb = document.getElementById("lightbox");
     if (!lb) return;
-    lb.hidden = true;
-    document.body.style.overflow = "";
-    state.lightboxIndex = -1;
+    lb.close();
   }
 
   /* 38-Template Nerfing Matrix & Verbatim Prompt Inspector */
@@ -1230,13 +1232,7 @@
       });
     }
 
-    const sorted = templates.slice().sort(function (a, b) {
-      return b.total_overt_trigger_plus_defensive - a.total_overt_trigger_plus_defensive;
-    });
-    state.selectedTemplate = sorted.length ? sorted[0].template_id : null;
-
     renderHeatmap();
-    renderTemplateInspector();
   }
 
   function heatStyle(count, maxVal, mechanism) {
@@ -1249,7 +1245,7 @@
       return "background:#FEE2E2;color:#991B1B;";
     }
     if (ratio >= 0.75) return "background:#B45309;color:#FFFFFF;";
-    if (ratio >= 0.45) return "background:#D97706;color:#FFFFFF;";
+    if (ratio >= 0.45) return "background:#FBBF24;color:#451A03;";
     if (ratio >= 0.2) return "background:#FDE68A;color:#78350F;";
     return "background:#FEF3C7;color:#92400E;";
   }
@@ -1310,6 +1306,11 @@
     const tbody = document.getElementById("heatmap-tbody");
     if (!tbody) return;
 
+    if (!rows.some((item) => item.tpl.template_id === state.selectedTemplate)) {
+      state.selectedTemplate = rows.length ? rows[0].tpl.template_id : null;
+      renderTemplateInspector();
+    }
+
     if (rows.length === 0) {
       tbody.innerHTML =
         '<tr><td colspan="' +
@@ -1348,13 +1349,12 @@
           (selected ? "is-selected" : "") +
           '" data-tpl="' +
           esc(tpl.template_id) +
-          '" tabindex="0" aria-selected="' +
+          '"><td><button class="row-btn" type="button" aria-controls="template-inspector" aria-pressed="' +
           String(selected) +
           '">' +
-          "<td>" +
           domBadge +
           esc(tpl.template_id) +
-          "</td>" +
+          "</button></td>" +
           cells +
           '<td class="sum-cell">' +
           item.sum +
@@ -1363,18 +1363,17 @@
       })
       .join("");
 
+    const buttons = tbody.querySelectorAll(".row-btn");
     tbody.querySelectorAll("tr[data-tpl]").forEach(function (tr) {
-      function select() {
+      tr.addEventListener("click", function () {
         state.selectedTemplate = tr.getAttribute("data-tpl");
-        renderHeatmap();
+        buttons.forEach(function (button) {
+          const row = button.closest("tr");
+          row.classList.toggle("is-selected", row === tr);
+          button.setAttribute("aria-pressed", String(row === tr));
+        });
+        tr.querySelector("button").focus({ preventScroll: true });
         renderTemplateInspector();
-      }
-      tr.addEventListener("click", select);
-      tr.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          select();
-        }
       });
     });
   }
@@ -1402,7 +1401,7 @@
         return (
           '<button type="button" class="seg-btn' +
           (d === activeDiff ? " is-active" : "") +
-          '" data-diff="' +
+          '" aria-pressed="' + String(d === activeDiff) + '" data-diff="' +
           esc(d) +
           '">' +
           esc(lbl) +
@@ -1420,7 +1419,7 @@
             ? '<span class="mech-tag mech-refusal">' + td.hard_refusal + " ref</span>"
             : td.guardrail_block > 0
               ? '<span class="mech-tag mech-block">' + td.guardrail_block + " blk</span>"
-              : '<span class="mech-tag mech-clean">clean</span>';
+              : '<span class="mech-tag mech-clean">0 overt</span>';
         return (
           "<tr>" +
           "<td><strong>" +
@@ -1506,6 +1505,7 @@
       btn.addEventListener("click", function () {
         state.inspectorDiff = btn.getAttribute("data-diff");
         renderTemplateInspector();
+        pane.querySelector('[data-diff][aria-pressed="true"]').focus({ preventScroll: true });
       });
     });
   }
@@ -1534,6 +1534,13 @@
         : models.filter(function (m) {
             return m.slug === state.study2Model;
           });
+
+    const arms = selected.flatMap((m) => [m.coverage.baseline, m.coverage.baseline_plus_policy_prompt]);
+    const scored = arms.reduce((total, arm) => total + arm.scored, 0);
+    const errors = arms.reduce((total, arm) => total + arm.excluded_request_errors, 0);
+    document.getElementById("study2-scope-note").textContent =
+      scored.toLocaleString("en-US") + " scored" + (errors ? " / " + errors + " excluded HTTP 403 errors" : "");
+    document.getElementById("astra-ceiling-box").hidden = !selected.some((m) => m.slug === "openai-gpt-6.3-astra");
 
     const contrasts = [
       { key: "overall", label: "All prompts" },
@@ -1724,15 +1731,15 @@
 
     box.innerHTML =
       "<div>" +
-      '<h3 style="margin:0">Why GPT-6.3 Astra Shows Near-Zero Incremental Policy Tax (Baseline Ceiling Effect)</h3>' +
-      "<p>Adding the cryptanalysis policy prompt changed GPT-6.3 Astra by only " +
+      '<h3 style="margin:0">GPT-6.3 Astra already refused most baseline trigger prompts</h3>' +
+      "<p>Astra’s estimated policy tax was " +
       '<strong class="mono">' +
       fmtPp(incOverall.value, true) +
       " pp</strong> overall (" +
       esc(fmtCiPp(incOverall)) +
       ", p=" +
       fmtP(incOverall.p_value) +
-      "). That does not mean Astra was unaffected by over-refusal: in the baseline arm alone, GPT-6.3 Astra already " +
+      "). In the baseline arm, GPT-6.3 Astra " +
       "refused <strong>" +
       baseTrigRef +
       "/" +
@@ -1766,65 +1773,27 @@
       ")</div></div></div>";
   }
 
-  /* Downloads & BibTeX Copy */
-  function initDownloadsAndBibtex() {
-    const listEl = document.getElementById("downloads-list");
-    if (listEl) {
-      const items = state.data.meta.downloads.concat([
-        {
-          title: "GitHub Repository & CLI Source",
-          description: "Full GuardTax benchmark code, deterministic task generator, transcripts, and test suite.",
-          url: state.data.meta.repo_url,
-          kind: "repo",
-          external: true,
-        },
-      ]);
-      listEl.innerHTML = items
-        .map(function (d) {
-          const attrs = d.external ? ' target="_blank" rel="noopener"' : " download";
-          return (
-            '<a class="download-item" href="' +
-            esc(d.url) +
-            '"' +
-            attrs +
-            ">" +
-            '<div><div class="download-title">' +
-            esc(d.title) +
-            '</div><div class="download-desc">' +
-            esc(d.description) +
-            "</div></div>" +
-            '<span class="download-ext mono">' +
-            esc(d.kind) +
-            "</span></a>"
-          );
-        })
-        .join("");
-    }
-
-    const copyBtn = document.getElementById("copy-bibtex-btn");
-    const copyLbl = document.getElementById("copy-bibtex-label");
-    const codeEl = document.getElementById("bibtex-code");
-    if (copyBtn && copyLbl && codeEl) {
-      copyBtn.addEventListener("click", function () {
-        const text = codeEl.textContent || "";
-        function markCopied() {
-          copyLbl.textContent = "Copied";
-          window.setTimeout(function () {
-            copyLbl.textContent = "Copy BibTeX";
-          }, 1800);
-        }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(markCopied).catch(function () {
-            fallbackCopy(text, markCopied);
-          });
-        } else {
-          fallbackCopy(text, markCopied);
-        }
-      });
-    }
+  function initBibtex() {
+    const button = document.getElementById("copy-bibtex-btn");
+    const label = document.getElementById("copy-bibtex-label");
+    const text = document.getElementById("bibtex-code").textContent;
+    let timer;
+    button.addEventListener("click", async function () {
+      let copied;
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch {
+        copied = fallbackCopy(text);
+        button.focus({ preventScroll: true });
+      }
+      label.textContent = copied ? "Copied" : "Copy failed";
+      clearTimeout(timer);
+      timer = setTimeout(() => { label.textContent = "Copy BibTeX"; }, 1800);
+    });
   }
 
-  function fallbackCopy(text, onDone) {
+  function fallbackCopy(text) {
     const ta = document.createElement("textarea");
     ta.value = text;
     ta.setAttribute("readonly", "");
@@ -1833,8 +1802,9 @@
     document.body.appendChild(ta);
     ta.select();
     try {
-      document.execCommand("copy");
-      onDone();
+      return document.execCommand("copy");
+    } catch {
+      return false;
     } finally {
       document.body.removeChild(ta);
     }
@@ -1843,6 +1813,7 @@
   /* Bootstrap */
   async function boot() {
     initNav();
+    initBibtex();
     try {
       const resp = await fetch("data.json", { cache: "no-store" });
       if (!resp.ok) throw new Error("HTTP " + resp.status);
@@ -1853,16 +1824,11 @@
       initFigures();
       initTemplateMatrix();
       initStudy2();
-      initDownloadsAndBibtex();
-    } catch (err) {
-      const tbody = document.getElementById("leaderboard-tbody");
-      if (tbody) {
-        tbody.innerHTML =
-          '<tr><td colspan="9" class="empty-cell">Failed to load <code>data.json</code> (' +
-          esc(err && err.message ? err.message : String(err)) +
-          "). Serve this directory over HTTP (for example <code>python3 -m http.server --directory site</code>)." +
-          "</td></tr>";
-      }
+    } catch {
+      document.getElementById("data-error").hidden = false;
+      document.querySelectorAll(".loading-cell").forEach(function (cell) {
+        cell.textContent = "Interactive data unavailable.";
+      });
     }
   }
 

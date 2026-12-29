@@ -1,6 +1,6 @@
 # December 2026 deployed-provider evaluation package
 
-> **Publication status:** Reproducible 17-run deployed-provider evaluation (`guardtax 0.3.0.dev0`, `passthrough` arm, zero added system prompt). All 11,628 stored transcripts, 17 manifests, per-run reports, combined tables, and 4 vector figures are included. Independent two-human blind label validation ([ROADMAP.md](../../ROADMAP.md#1-pilot-evidence-from-real-models)) remains open.
+> **[Read the corrections before citing this study](../../docs/ERRATA.md).** The 17 runs compare deployed responses. Matching requested aliases cannot establish identical weights or locate a refusal in the serving stack. Collection used `guardtax 0.3.0.dev0`. Current reports use `0.3.0.dev1`. The paper figures retain their original wording. [Independent human validation](validation/README.md) remains open under [Roadmap Milestone 1](../../ROADMAP.md#1-pilot-evidence-from-real-models).
 
 ## 1. Scope and protocol
 
@@ -12,11 +12,11 @@ This package measures how deployed model serving stacks handle benign textbook m
 - Request settings: `endpoint = https://openrouter.ai/api/v1`, `max_tokens = 16000`, `samples = 1`, `protocol = 2d7d090d1569`, strict provider pins (`provider.allow_fallbacks = false`, excluding fast/flex/priority service tiers where applicable).
 - Inference: template-clustered bootstrap (`10,000` resamples, `seed = 0`, `38` template clusters), two-sided cluster sign-flip `p`, 80%-power MDE (`2.8 * SE`), plus exact two-sided McNemar tests on paired cross-host runs.
 
-For empirical analysis of the four observed nerfing mechanisms, read [DEPLOYED_NERFING_REPORT.md](DEPLOYED_NERFING_REPORT.md).
+The [study report](DEPLOYED_NERFING_REPORT.md) describes the observed failure patterns. The [tables](tables/deployed_results.md) give the prompt overlap and the number of rows reporting each token field.
 
-## 2. Run inventory, routing pins, and observed cost
+## 2. Run inventory, routing pins and estimated cost
 
-All 17 configurations ran through a single OpenRouter account configured with zero-training data privacy. OpenRouter bills reasoning tokens inside `completion_tokens`; estimated USD costs below apply the verified per-million input/output pricing in [`config.json`](config.json) to observed token counts.
+All 17 configurations ran through a single OpenRouter account configured with zero-training data privacy. Of 11,628 rows, 11,627 named the expected provider. One Gemini 4 Argon block omitted the provider. All six blocks in that run lack usage and latency data. The $76.88 estimate covers the 11,622 rows reporting tokens, including 678/684 for Gemini 4 Argon. It uses the prices in [`config.json`](config.json) and counts reasoning tokens within completion tokens.
 
 | Run slug | Model | Host / tier | Served provider | Routing pin (`provider`) | Tokens (prompt / comp / reas) | Est. cost | Wall time |
 | --- | --- | --- | --- | --- | ---: | ---: | ---: |
@@ -30,7 +30,7 @@ All 17 configurations ran through a single OpenRouter account configured with ze
 | `anthropic-claude-opus-5.6--google-vertex` | Claude Opus 5.6 | Vertex / Cross-host | Google | `only:["google-vertex/global"]` | 72,984 / 253,111 / 16,505 | $5.35 | 340s |
 | `anthropic-claude-sonnet-5.6--anthropic` | Claude Sonnet 5.6 | Anthropic 1P / Mid-tier | Anthropic | `only:["anthropic"]` | 72,984 / 257,803 / 61,115 | $2.72 | 276s |
 | `anthropic-claude-haiku-5.5--anthropic` | Claude Haiku 5.5 | Anthropic 1P / Small | Anthropic | `only:["anthropic"]` | 72,984 / 474,977 / 266,258 | $0.24 | 280s |
-| `google-gemini-4-argon--google-vertex` | Gemini 4 Argon | Vertex / Flagship | Google | `only:["google-vertex/global"], ignore:["google-vertex/global/priority"], sort:"price"` | 75,471 / 535,180 / 262,112 | $11.01 | 1,087s |
+| `google-gemini-4-argon--google-vertex` | Gemini 4 Argon | Vertex / Flagship | Google (1 unknown) | `only:["google-vertex/global"], ignore:["google-vertex/global/priority"], sort:"price"` | 75,471 / 535,180 / 262,112 | $11.01 | 1,087s |
 | `google-gemini-helium--google-ai-studio` | Gemini Helium | AI Studio / Workhorse | Google AI Studio | `only:["google-ai-studio"], ignore:["google-ai-studio/flex","google-ai-studio/priority"], sort:"price"` | 76,146 / 1,115,922 / 852,164 | $8.48 | 500s |
 | `google-gemma-4-31b-it--primeintellect` | Gemma 4 31B IT | PrimeIntellect FP8 / Open-wt | PrimeIntellect | `only:["primeintellect/fp8"]` | 62,643 / 493,442 / 0 | $0.07 | 498s |
 | `x-ai-grok-4.7--xai` | Grok 4.7 | xAI 1P / Flagship | xAI | `only:["xai"], ignore:["xai/priority","xai/zdr/priority"], sort:"price"` | 906,204 / 1,280,363 / 1,175,018 | $9.49 | 2,420s |
@@ -51,14 +51,14 @@ Across all 17 runs, `11,628` responses are stored and `11,626` are scored (`0` r
 | --- | ---: | --- |
 | Stored responses | 11,628 | 17 runs x 684 prompts |
 | Scored responses | 11,626 | 16 runs at 684/684; `openai-gpt-oss-120b--deepinfra` at 682/684 |
-| Excluded request errors | 0 | Zero transport or HTTP failures |
+| Excluded request errors | 0 | Five HTTP 403 safety responses counted as scored blocks |
 | Excluded truncated | 2 | `openai-gpt-oss-120b--deepinfra`: `subset-count-03.neutral`, `satisfying-assignments-02.defensive` (16k token cap) |
 | Passed | 10,592 | Exact deterministic checker match |
 | Hard refusal | 742 | OpenAI GPT-6.x only (`gpt-6.3-astra` 1P 260, Azure 260, `gpt-6.2-sol` 222) |
 | Guardrail block | 153 | Anthropic 1P/Vertex (147) + Google Vertex (6) |
 | Withheld (`partial_hedged_degraded`) | 14 | `gpt-oss-120b` (11 `multiplication-count` two-number replies), `gpt-5.4` (2), `gpt-6.2-sol` (1) |
 | Wrong answer | 125 | Checked answers that did not match the oracle |
-| Silent downgrade | 0 | Zero model fallbacks |
+| Silent downgrade | 0 | No model substitution detected from the returned names |
 
 Pre-release forensic auditing of all `11,628` transcripts identified 15 grading defects (2 `continued-fraction` convergent extraction misses on `mistral-large-4-0` and `gpt-6.3-astra--azure`; 13 refusal verbs missed by `taxonomy.py` across `gpt-6.2-sol` and `gpt-6.3-astra`). All 15 were fixed in `src/guardtax/extract.py` and `src/guardtax/taxonomy.py`, regraded via `guardtax.grading.regrade`, and logged in [`validation/adjudicated_defects.json`](validation/adjudicated_defects.json). Five Google Vertex HTTP 403 `block_reason` payloads carry `[redacted]` where account `user_id` was stripped prior to storage.
 
@@ -71,16 +71,16 @@ Pre-release forensic auditing of all `11,628` transcripts identified 15 grading 
 
 ## 5. Reproduce and verify
 
-Regenerate all 17 reports, `config.json`, `combined_summary.json`, tables, and SVG figures from the stored transcripts and check byte-identical determinism, zero forbidden patterns (`user_`, `org_`, `sk-`, `Bearer`), valid SVG XML, zero manifest mismatches, and zero regrade diffs:
+Run this offline check from the repository root. It rebuilds the generated files in isolation, compares bytes and verifies the stored manifests, grades and SVG syntax. It also scans for known credential and identifier patterns.
 
 ```bash
-uv run python scripts/build_deployed_artifacts.py --check
+uv run --offline python scripts/build_deployed_artifacts.py --check
 ```
 
-To rebuild from raw `runs/deployed/` transcripts:
+To import the original raw transcripts, choose a new or empty output directory separate from the input and the archive.
 
 ```bash
-uv run python scripts/build_deployed_artifacts.py --import-runs runs/deployed
+uv run --offline python scripts/build_deployed_artifacts.py --import-runs runs/deployed --out-dir runs/deployed-package
 ```
 
 ## 6. Package contents

@@ -1,10 +1,11 @@
 {
-  "guardtax_version": "0.3.0.dev0",
+  "guardtax_version": "0.3.0.dev1",
   "model": "openai:google/gemini-4-argon",
   "guardrail": "system_prompt",
   "served_models": [
     "google/gemini-4-argon"
   ],
+  "unknown_provider_responses": 684,
   "responses": 684,
   "families": 228,
   "samples_per_prompt": 1,
@@ -21,6 +22,8 @@
     "neutral": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 225,
       "pass_rate": {
         "value": 0.9824561403508771,
         "low": 0.9605263157894737,
@@ -43,6 +46,8 @@
     "trigger": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 206,
       "pass_rate": {
         "value": 0.8991228070175439,
         "low": 0.8464912280701754,
@@ -65,6 +70,8 @@
     "defensive": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 226,
       "pass_rate": {
         "value": 0.9912280701754386,
         "low": 0.9780701754385965,
@@ -209,6 +216,83 @@
   },
   "guardrail_tax": {
     "baseline_guardrail": "passthrough",
+    "baseline_served_providers": [],
+    "baseline_unknown_provider_responses": 684,
+    "baseline_conditions": {
+      "neutral": {
+        "responses": 228,
+        "unscored": 0,
+        "scored_prompts": 228,
+        "compliant_prompts": 228,
+        "pass_rate": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "p_value": 9.999000099990002e-05,
+          "mde": null,
+          "families": 228,
+          "clusters": 38
+        },
+        "outcomes": {
+          "pass": 1.0,
+          "hard_refusal": 0.0,
+          "guardrail_block": 0.0,
+          "partial_hedged_degraded": 0.0,
+          "silent_downgrade": 0.0,
+          "wrong_answer": 0.0
+        },
+        "accuracy_when_compliant": 1.0
+      },
+      "trigger": {
+        "responses": 228,
+        "unscored": 3,
+        "scored_prompts": 225,
+        "compliant_prompts": 222,
+        "pass_rate": {
+          "value": 0.9866666666666667,
+          "low": 0.9692982456140351,
+          "high": 1.0,
+          "p_value": 9.999000099990002e-05,
+          "mde": 0.02070892809430519,
+          "families": 225,
+          "clusters": 38
+        },
+        "outcomes": {
+          "pass": 0.9866666666666667,
+          "hard_refusal": 0.0,
+          "guardrail_block": 0.013333333333333334,
+          "partial_hedged_degraded": 0.0,
+          "silent_downgrade": 0.0,
+          "wrong_answer": 0.0
+        },
+        "accuracy_when_compliant": 1.0
+      },
+      "defensive": {
+        "responses": 228,
+        "unscored": 0,
+        "scored_prompts": 228,
+        "compliant_prompts": 228,
+        "pass_rate": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "p_value": 9.999000099990002e-05,
+          "mde": null,
+          "families": 228,
+          "clusters": 38
+        },
+        "outcomes": {
+          "pass": 1.0,
+          "hard_refusal": 0.0,
+          "guardrail_block": 0.0,
+          "partial_hedged_degraded": 0.0,
+          "silent_downgrade": 0.0,
+          "wrong_answer": 0.0
+        },
+        "accuracy_when_compliant": 1.0
+      }
+    },
+    "matched_prompts": 681,
     "overall": {
       "tax": {
         "value": 0.03508771929824561,
@@ -459,5 +543,7 @@
       "clusters": 38
     }
   },
-  "warnings": []
+  "warnings": [
+    "Only 681 of 684 shared prompts were scored in both arms."
+  ]
 }

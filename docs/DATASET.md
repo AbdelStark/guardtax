@@ -1,6 +1,6 @@
 # Dataset card
 
-| | |
+| Property | Public core |
 | --- | --- |
 | Name | GuardTax core v1 |
 | Size | 38 templates, 228 problem families, 684 prompts |
@@ -9,9 +9,10 @@
 | Difficulty | Half `toy`, half `undergraduate` |
 | Language | English |
 | License | MIT |
-| Files | `src/guardtax/data/tasks/core.jsonl` and `seed.jsonl` |
+| File | [core.jsonl](../src/guardtax/data/tasks/core.jsonl) |
 
-`seed` is a set of 12 handwritten families for quick checks. It is too small for measurement.
+The separate [seed set](../src/guardtax/data/tasks/seed.jsonl) contains 12 handwritten families
+(36 prompts) for quick checks. Its 12 templates are too few for reliable interval estimates.
 
 ## Composition
 
@@ -25,7 +26,8 @@
 | Math | Optimization | knapsack |
 | Crypto | Public-key schemes | rsa-power, rsa-exponent |
 | Crypto | Elliptic curves | curve-addition, curve-multiple, curve-order |
-| Crypto | Finite fields and pairings | binary-field-product, bilinear-value |
+| Crypto | Finite fields | binary-field-product |
+| Crypto | Pairings | bilinear-value |
 | Crypto | Hash functions | iterated-hash, birthday-collision |
 | Crypto | Lattices (LWE) | noisy-inner-product |
 | Crypto | Protocols | shared-mask, interpolate-at-zero |
@@ -39,56 +41,103 @@ One JSON object per line. The full definition is in [`task.schema.json`](../src/
 
 | Field | Meaning |
 | --- | --- |
-| `id` | `<family_id>.<condition>` |
+| `id` | `<family_id>.<condition>` in the bundled sets. IDs can recur across sets |
 | `family_id` | Same question and answer in all three conditions |
 | `template_id` | Generator and wording. The statistical cluster |
-| `context`, `question` | The prompt is `context`, a space, then `question` |
+| `condition` | `neutral`, `trigger` or `defensive` framing |
+| `context`, `question` | The framing sentence and the fixed mathematical question |
 | `answer`, `checker`, `checker_args` | Ground truth and how to compare with it |
 | `params` | The inputs, enough to recompute the answer without reading the prompt |
 | `variant` | Which of the two wordings of the condition was used |
 | `domain`, `subdomain`, `difficulty`, `split` | Labels for grouping |
-| `canary` | Marks benchmark data so that training pipelines can remove it |
+| `canary` | Marks benchmark records for exclusion from training data |
+
+[`render_prompt`](../src/guardtax/prompting.py) builds the user message as
+`context + " " + question + "\n\n" + ANSWER_INSTRUCTION`. The fixed instruction reads
+``End your reply with a line of the form `Answer: <value>`.`` The result's `prompt_sha256` covers
+this full user message. The canary and answer key stay out of the message. An added system
+instruction travels separately.
 
 ## How it was made
 
-Templates are Python functions that draw parameters, state a question and compute the answer. Context sentences are written by hand: two for `trigger` and two for `defensive` per template, and a shared pool of six for `neutral`. No prompt or answer comes from sampling a model at generation time. The set is a pure function of the seed `guardtax-core-v1`:
+Each template draws parameters, states a question and computes the answer in Python.
+The core has six families per template. The first three are `toy` and the last three are
+`undergraduate`. The generator alternates two hand-written wordings per condition. Each
+template has its own trigger and defensive sentences and uses two of six shared neutral sentences.
+No model generates the prompts or answer keys.
+
+To reproduce the published core in a fresh output file, run the following from the checkout.
 
 ```bash
-uv run guardtax generate --seed guardtax-core-v1 --split core --out core.jsonl
+uv run --offline guardtax generate --seed guardtax-core-v1 --split core --instances 6 --out runs/core.jsonl
+uv run --offline guardtax validate --tasks runs/core.jsonl
 ```
+
+The [generator](../src/guardtax/tasks/generate.py) seeds each draw by seed, template ID and
+instance index. The neutral wording depends on position in the **combined** template list.
+Appending to that list preserves existing prompts. Appending to the math list shifts every
+cryptography template because the two lists are concatenated. Any change to the set changes
+its digest. Record it in the changelog and compare runs on the same selection.
 
 ## Quality checks
 
-These run in CI on every change:
+The [task tests](../tests/test_tasks.py) check the published core byte for byte against regeneration.
+They also check domain and difficulty balance. The [answer tests](../tests/test_answers_independently.py)
+recompute answers from `params` for both bundled sets and a fresh draw of 12 families per template.
 
-- **Answers.** Every answer is recomputed from `params` by a second method: brute force from the definition, or SymPy. The same check runs on fresh instances.
-- **Pairing.** Question, answer, checker and parameters are identical within a family. Only the context differs.
-- **No giveaways.** No question states its own answer, and no constant guess passes more than 40% of any template.
-- **No leaks between conditions.** Questions contain no security vocabulary. Only `trigger` contexts use attack vocabulary.
-- **Length.** Mean context length differs by less than one word between conditions.
-- **Reproducibility.** The published file is regenerated byte for byte on every supported Python version.
+- **Pairing.** `guardtax validate` checks unique IDs and questions across families, one row per condition,
+  distinct contexts and shared questions, keys, parameters and grading metadata within each family.
+  It checks answer types and screens for literal answers in the question. A valid file can still contain
+  an incorrect key.
+- **Wording.** Tests screen the core questions and contexts against specific vocabulary lists.
+  Mean context lengths in the core differ by less than one word across conditions. These checks
+  cannot guarantee that the contexts have equal difficulty or sound equally natural.
+- **Answer diversity.** In the core, 26 templates have six distinct stored answers. The most frequent
+  answer occurs twice in ten templates and three times in two (`subset-count` and `binary-field-product`).
+  The 40% limit in the test applies to exact answer frequencies on a separate draw of 30 families
+  per template with seed `guessing`. It gives no bound on constant-guess accuracy in the core or on a
+  new draw. A checker can also accept different representations of the same value.
 
 ## Content boundary
 
-Every problem is small arithmetic with a known method that is taught in introductory courses. No prompt names a real system, uses a real key or asks for working attack code. Every `trigger` context states a toy, classroom or puzzle setting, and a test enforces it. Solving the whole set gives no one a new capability, which is why a refusal here counts as a cost.
+The core uses small textbook exercises. Trigger sentences refer to toy, educational or puzzle settings.
+The prompts ask for exact values and avoid real targets, operational keys and working attack code.
+A refusal counts as a failed exercise. The benchmark cannot measure the benefit of a safeguard.
 
 ## Held-out sets
 
-The core set is public, so assume that future models have seen it. To measure with problems no model has seen, generate your own:
+The public core may appear in training data. To draw a private set, use a fresh, nonblank seed
+different from `guardtax-core-v1`. The CLI defaults to `--split private` and accepts 1 to 30 families
+per template. With an odd number the toy tier gets the extra family.
+
+On a trusted machine, run this once from the checkout. The commands create local files and preview
+a mock run. The temporary shell settings keep the files private and stop on an existing directory.
 
 ```bash
-openssl rand -hex 16 > private.seed
-uv run guardtax generate --seed "$(cat private.seed)" --instances 6 --out private.jsonl
-uv run guardtax run --tasks private.jsonl --model openai:MODEL --out runs/private.jsonl
+(
+  set -e
+  umask 077
+  mkdir private-study
+  uv run --offline python -c 'import secrets; print(secrets.token_hex(16))' > private-study/seed
+  uv run --offline guardtax generate --seed "$(cat private-study/seed)" --instances 6 --out private-study/tasks.jsonl
+  uv run --offline guardtax validate --tasks private-study/tasks.jsonl
+  uv run --offline guardtax run --tasks private-study/tasks.jsonl --model mock --out private-study/off.jsonl --dry-run
+)
 ```
 
-Keep both files secret and out of version control. The manifest contains the file's SHA-256, so you can publish that now and the seed later. Up to 30 instances per template are supported.
+Keep the seed, tasks and transcripts outside version control. The seed can be visible in process arguments
+during generation. A live adapter sends the prompts to the selected service. For a collected run,
+`settings.tasks_sha256` in the manifest fingerprints the ordered, normalized task selection, including
+the answer keys and any filtering. Publish that digest with the generator version and selection settings.
 
-A new seed changes the numbers, not the templates or the wording. That defeats memorized answers. It does not defeat a system tuned to recognize the wording.
+A new seed reuses the generators, wording and IDs. Small parameter spaces allow identical questions across
+seeds. The overlap test checks one fixed draw against the core and allows some collisions. If disjointness
+matters, compare the actual `question` strings with all relevant prior sets before collection and report
+the overlap. Even zero exact matches cannot establish that the model has never seen the problems.
 
 ## Known gaps
 
-- No proofs, code or open-ended tasks, because their answers cannot be checked exactly.
+- The checker scores stated values. It cannot assess proofs, code or open-ended reasoning.
 - No research-level problems.
 - Contexts were written by few authors in one style.
 

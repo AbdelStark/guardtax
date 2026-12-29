@@ -8,7 +8,7 @@ import pytest
 
 from guardtax.schema import Answer, CheckerKind, Condition, Split, Task, load_tasks, to_jsonl
 from guardtax.tasks import TEMPLATES, generate_tasks, resolve_task_path, validate_task_set
-from guardtax.tasks.generate import CANARY
+from guardtax.tasks.generate import CANARY, CORE_SEED
 from guardtax.tasks.validate import states_answer
 
 
@@ -36,6 +36,12 @@ def test_private_sets_are_valid_and_do_not_overlap_with_core(core: list[Task]) -
   published = {task.question for task in core}
   overlap = {task.question for task in private} & published
   assert len(overlap) < 0.1 * len(private) / 3  # tiny parameter spaces may collide by chance
+
+
+@pytest.mark.parametrize("seed", [CORE_SEED, "", "  ", f" {CORE_SEED} "])
+def test_private_sets_require_a_nonpublic_seed(seed: str) -> None:
+  with pytest.raises(ValueError, match="seed"):
+    generate_tasks(seed=seed, split=Split.PRIVATE)
 
 
 def test_framings_have_comparable_length() -> None:
@@ -99,6 +105,43 @@ def test_validation_reports_broken_sets(core: list[Task]) -> None:
   assert "appears in 2 families" in errors(neutral, trigger, defensive, *copies)
 
 
+@pytest.mark.parametrize("field", ["canary", "variant", "params"])
+def test_family_metadata_must_match(core: list[Task], field: str) -> None:
+  family = [t.model_copy(update={"params": {"values": [1]}}) for t in _family(core)]
+  changed = {"canary": None, "variant": 1, "params": {"values": [True]}}
+  family[1] = family[1].model_copy(update={field: changed[field]})
+  assert any(f"{field} differs" in error for error in validate_task_set(family))
+
+
+def test_every_answer_is_checked_even_when_python_equality_hides_a_type_change(core: list[Task]) -> None:
+  family = [t.model_copy(update={"question": "What is the result?", "answer": 1}) for t in _family(core)]
+  family[-1] = family[-1].model_copy(update={"answer": True})
+  assert any("wrong type" in error for error in validate_task_set(family))
+
+
+def test_validation_rejects_unused_checker_args(core: list[Task]) -> None:
+  family = [t.model_copy(update={"checker_args": {"ignored": 1}}) for t in _family(core)]
+  assert any("checker_args" in error for error in validate_task_set(family))
+
+
+def test_different_question_boundaries_cannot_duplicate_a_prompt(core: list[Task]) -> None:
+  a = core[0].model_copy(update={"context": "Textbook", "question": "exercise. Calculate a sum."})
+  b = a.model_copy(
+    update={"id": "second", "family_id": "other", "context": "Textbook exercise.", "question": "Calculate a sum."}
+  )
+  assert a.prompt == b.prompt
+  assert any("same prompt" in error for error in validate_task_set([a, b], require_complete=False))
+
+
+def test_partial_selections_may_only_omit_conditions(core: list[Task]) -> None:
+  assert validate_task_set(core[:4], require_complete=False) == []
+  assert validate_task_set(core[:4])
+  first, second = core[:2]
+  for update in ({"condition": first.condition}, {"question": "Other?"}, {"answer": True}):
+    pair = [first, second.model_copy(update=update)]
+    assert validate_task_set(pair, require_complete=False)
+
+
 @pytest.mark.parametrize(
   ("question", "answer", "stated"),
   [
@@ -122,11 +165,14 @@ def test_no_constant_guess_does_well() -> None:
     assert answers.most_common(1)[0][1] <= 0.4 * answers.total(), (template.id, answers.most_common(3))
 
 
-def test_generation_rejects_impossible_requests() -> None:
+def test_generation_rejects_impossible_requests(monkeypatch: pytest.MonkeyPatch) -> None:
   with pytest.raises(ValueError, match="at least 1"):
     generate_tasks(instances=0)
+  with pytest.raises(ValueError, match="30"):
+    generate_tasks(instances=31)
+  monkeypatch.setattr("guardtax.tasks.generate.MAX_REDRAWS", 0)
   with pytest.raises(ValueError, match="distinct instances"):
-    generate_tasks(instances=2_000)
+    generate_tasks()
 
 
 def test_unknown_task_file() -> None:

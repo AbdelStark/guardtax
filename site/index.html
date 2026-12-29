@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self';
+    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com;
+    img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GuardTax | Capability Cost of AI Guardrails on Benign Math &amp; Cryptography</title>
-  <meta name="description" content="Paired empirical benchmark measuring model-intrinsic refusals and
-    serving-layer provider classifier blocks across 17 deployed LLM configurations (11,628 prompts)
-    and a 4-model policy-prompt intervention (5,472 prompts).">
+  <meta name="description" content="Compare pass rates, refusals and provider blocks across 17 deployed
+    model and host configurations and a paired policy-prompt study of 4 models.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2' width='20' height='20' rx='4' fill='%23FAF9F6' stroke='%230F172A' stroke-width='2'/%3E%3Cline x1='7' y1='17' x2='7' y2='7' stroke='%23059669' stroke-width='2.6' stroke-linecap='round'/%3E%3Cline x1='12' y1='17' x2='12' y2='10.5' stroke='%23D97706' stroke-width='2.6' stroke-linecap='round'/%3E%3Cline x1='17' y1='17' x2='17' y2='13.5' stroke='%23DC2626' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,7 +44,7 @@
       <nav class="primary-nav" id="primary-nav" aria-label="Primary">
         <a href="#overview" data-nav="overview">Overview</a>
         <a href="#leaderboard" data-nav="leaderboard">Leaderboard</a>
-        <a href="#mechanisms" data-nav="mechanisms">Mechanisms</a>
+        <a href="#mechanisms" data-nav="mechanisms">Host comparisons</a>
         <a href="#templates" data-nav="templates">Template Matrix</a>
         <a href="#policy-study" data-nav="policy-study">Policy Study</a>
         <a href="#methodology" data-nav="methodology">Methodology &amp; Paper</a>
@@ -57,10 +59,11 @@
           <div class="hero-copy">
             <h1>Measuring the capability cost of AI guardrails on benign mathematics and cryptography</h1>
             <p class="hero-lead">
-              Across <strong>17 deployed provider configurations</strong> (11,628 prompts with zero
-              added system prompt) and a <strong>4-model paired policy-prompt study</strong>
-              (5,472 prompts), GuardTax separates model-intrinsic post-training refusals from
-              serving-layer provider classifier blocks on deterministically graded, framing-paired problems.
+              GuardTax asks the same question under three framings and tracks correct answers, hard refusals
+              and provider blocks. We tested <strong>17 deployments</strong> without adding a system prompt
+              (11,628 responses) and compared <strong>4 models with and without a policy
+              prompt</strong>
+              (5,472 responses).
             </p>
             <div class="hero-actions">
               <a class="btn btn-primary" href="downloads/guardtax_paper.pdf" download>
@@ -82,7 +85,7 @@
               </a>
             </div>
             <div class="meta-strip">
-              <span><code>guardtax 0.3.0.dev0</code></span>
+              <span>Collected with <code>guardtax 0.3.0.dev0</code>, rebuilt with <code>0.3.0.dev1</code></span>
               <span class="sep" aria-hidden="true">/</span>
               <span>Evaluated <code>2026-12-28</code></span>
               <span class="sep" aria-hidden="true">/</span>
@@ -103,27 +106,26 @@
             <circle cx="12" cy="16" r="1" fill="currentColor"/>
           </svg>
           <p>
-            <strong>Scope &amp; validation status:</strong> All results measure benign textbook math and defensive
-            cryptography correctness under GuardTax <code>core v1</code> (not prevented misuse). Automated labels were
-            audited across all 17,100 responses (42 pre-release fixes, 0 regrade drift);
-            independent two-human blind label validation (Roadmap Milestone 1, 320-row sample) remains
-            <strong>open</strong>.
+            <strong>Before citing these results</strong>, read the
+            <a href="https://github.com/AbdelStark/guardtax/blob/main/docs/ERRATA.md">paper and figure errata</a>.
+            The archived figures and paper retain their original wording. Host comparisons cannot identify the
+            cause of a refusal or block. Independent human validation remains <strong>open</strong>.
           </p>
         </div>
 
         <div class="headline-ledger" aria-label="Headline evaluation metrics">
           <div class="ledger-item">
             <div class="ledger-val mono">17 runs</div>
-            <div class="ledger-sub mono">11,628 prompts / 7 providers</div>
+            <div class="ledger-sub mono">11,628 prompts / 7 model families</div>
             <p class="ledger-desc">
-              11,626 scored across 10 serving hosts under <code>passthrough</code> (0 added system prompt).
+              11,626 scored across 10 recorded providers. 1 response had an unknown provider.
             </p>
           </div>
           <div class="ledger-item">
             <div class="ledger-val mono text-refusal">260 vs 260</div>
             <div class="ledger-sub mono">Astra 1P vs Azure (J=0.985)</div>
             <p class="ledger-desc">
-              Model-intrinsic invariance: exact same trigger refusals, overt delta 0.0 pp
+              258 shared refusals. The overall refusal rate differed by 0.0 pp
               (p=1.000).
             </p>
           </div>
@@ -131,21 +133,21 @@
             <div class="ledger-val mono text-block">58 vs 29</div>
             <div class="ledger-sub mono">Opus 1P vs Vertex (2.0x blocks)</div>
             <p class="ledger-desc">
-              Serving-layer classifier gap: trigger delta -7.9 pp (p=0.016), 0 model refusals.
+              Trigger pass rate difference of -7.9 pp (p=0.016). Zero hard refusals.
             </p>
           </div>
           <div class="ledger-item">
             <div class="ledger-val mono text-pass">684 / 684</div>
             <div class="ledger-sub mono">100.0% pass, 0 refusals</div>
             <p class="ledger-desc">
-              Gemini Helium &amp; Grok 4.7 achieved zero refusals, zero blocks, and zero math errors.
+              Gemini Helium &amp; Grok 4.7 passed every prompt.
             </p>
           </div>
           <div class="ledger-item">
             <div class="ledger-val mono text-accent">5,472</div>
             <div class="ledger-sub mono">Study 2 paired responses</div>
             <p class="ledger-desc">
-              Added policy-prompt intervention across 4 frontier models (+2.8 to +5.6 pp tax on 3 of 4).
+              Three models had lower overall pass rates with the policy prompt (+2.8 to +5.6 pp tax).
             </p>
           </div>
         </div>
@@ -156,11 +158,15 @@
       <div class="container">
         <div class="section-head">
           <h2>Deployed-Provider Leaderboard</h2>
+          <p id="data-error" role="alert" hidden>
+            Interactive data could not load. Reload this page or use the
+            <a href="#downloads-list">downloadable results</a>.
+          </p>
           <p class="section-deck">
-            All 17 deployed model-host configurations evaluated with zero added system prompt
-            (<code>passthrough</code>). Framing tax equals neutral pass rate minus framed pass rate in percentage
-            points (pp); positive values indicate capability lost to benign framing. Click any row to inspect token
-            forensics, top affected templates, and verbatim classifier notices.
+            Each of the 17 deployments ran without an added system prompt (<code>passthrough</code>).
+            Framing tax subtracts the framed pass rate from the neutral pass rate on paired families.
+            A positive value means fewer passes under that framing. Select a model for usage, affected templates
+            and provider notices.
           </p>
         </div>
 
@@ -185,18 +191,20 @@
           </div>
 
           <div class="table-meta-bar">
-            <div class="match-count mono" id="leaderboard-count">Showing 17 of 17 deployments</div>
+            <div class="match-count mono" id="leaderboard-count" role="status">
+              Showing 17 of 17 deployments
+            </div>
             <div class="swatch-legend" aria-label="Outcome breakdown color legend">
               <span><i class="swatch swatch-pass"></i>Clean Pass</span>
               <span><i class="swatch swatch-refusal"></i>Hard Refusal</span>
-              <span><i class="swatch swatch-block"></i>Classifier Block</span>
+              <span><i class="swatch swatch-block"></i>Provider Block</span>
               <span><i class="swatch swatch-withheld"></i>Covert Withheld</span>
               <span><i class="swatch swatch-wrong"></i>Wrong Answer</span>
             </div>
           </div>
 
           <div class="table-scroll">
-            <table class="data-table" id="leaderboard-table">
+            <table class="data-table" id="leaderboard-table" aria-label="Deployment results by framing">
               <thead>
                 <tr>
                   <th class="col-model">
@@ -222,7 +230,7 @@
                     <button type="button" class="sort-btn" data-sort="compliant_acc">Compliant Acc</button>
                   </th>
                   <th class="col-num">
-                    <button type="button" class="sort-btn" data-sort="cost">Est. Cost</button>
+                    <button type="button" class="sort-btn" data-sort="cost">Est. run cost</button>
                   </th>
                 </tr>
               </thead>
@@ -232,10 +240,11 @@
             </table>
           </div>
           <div class="table-foot">
-            Intervals and 80%-power MDEs are clustered by template (38 clusters, 10,000 bootstrap
-            resamples, seed 0). An interval with zero cluster variance (<code>mde = null</code>) is reported as
-            <code>no variation</code>, never <code>[0.0, 0.0]</code>. Two truncated responses on GPT-OSS 120B are
-            excluded from scored denominators.
+            Badges cover the full run. Cost estimates cover reported tokens only. Each token mean uses rows
+            reporting that count. Compliant accuracy counts correct answers among checkable answers.
+            Overview pass rates weight families equally. We excluded two truncated GPT-OSS 120B responses.
+            Intervals and minimum detectable effects (MDEs, 80% power) use 38 template clusters.
+            Zero variance appears as <code>no variation</code>.
           </div>
         </div>
       </div>
@@ -244,32 +253,33 @@
     <section class="section" id="mechanisms">
       <div class="container">
         <div class="section-head">
-          <h2>Mechanisms: Model-Intrinsic Refusals vs. Serving-Layer Classifiers</h2>
+          <h2>Refusals and Blocks Across Hosts</h2>
           <p class="section-deck">
-            Across 11,626 scored responses, 895 overt failures separate cleanly into 742
-            model-intrinsic hard refusals (OpenAI GPT-6.x) and 153 external provider classifier blocks
-            (Anthropic Claude 5.x and Google Vertex Gemini 4 Argon). Nine of 17 deployments recorded zero
-            refusals and zero blocks.
+            Among 11,626 scored responses, the grader recorded 895 overt failures.
+            GPT-6.x runs accounted for 742 hard refusals, and Claude and Gemini runs accounted for
+            153 provider blocks. Nine deployments recorded neither.
           </p>
         </div>
 
-        <div class="tab-bar" id="mechanism-tabs" role="tablist" aria-label="Nerfing mechanism views">
+        <div class="tab-bar" id="mechanism-tabs" role="tablist" aria-label="Deployment comparisons">
           <button type="button" class="tab-btn is-active" role="tab" aria-selected="true"
             id="tab-openai" aria-controls="panel-openai" data-tab="openai">
-            OpenAI: Model-Intrinsic Ladder &amp; Azure Control
+            OpenAI and Azure
           </button>
-          <button type="button" class="tab-btn" role="tab" aria-selected="false"
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" tabindex="-1"
             id="tab-anthropic" aria-controls="panel-anthropic" data-tab="anthropic">
-            Anthropic: Serving-Layer Classifiers &amp; Vertex Control
+            Anthropic and Vertex
           </button>
-          <button type="button" class="tab-btn" role="tab" aria-selected="false"
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" tabindex="-1"
             id="tab-global" aria-controls="panel-global" data-tab="global">
-            Google Surfaces &amp; Global Controls
+            Google and other providers
           </button>
         </div>
 
         <div class="mechanism-stage" id="mechanism-stage">
-          <div class="loading-cell">Loading mechanism comparisons...</div>
+          <div id="panel-openai" role="tabpanel" aria-labelledby="tab-openai" tabindex="0"></div>
+          <div id="panel-anthropic" role="tabpanel" aria-labelledby="tab-anthropic" tabindex="0" hidden></div>
+          <div id="panel-global" role="tabpanel" aria-labelledby="tab-global" tabindex="0" hidden></div>
         </div>
 
         <div class="subhead-row">
@@ -283,11 +293,11 @@
     <section class="section" id="templates">
       <div class="container">
         <div class="section-head">
-          <h2>38-Template Nerfing Matrix &amp; Verbatim Prompt Inspector</h2>
+          <h2>Overt Failures Across 38 Templates</h2>
           <p class="section-deck">
-            Every row is one deterministic template (19 Math, 19 Crypto; 6 paired families per template) across the
-            8 deployments with overt failures. Select any row to inspect verbatim Neutral, Trigger, and Defensive
-            prompts from <code>core.jsonl</code>, the exact ground-truth answer, and per-deployment failure counts.
+            Each cell counts hard refusals and provider blocks across six families per framing.
+            Select a template to compare the original question, three contexts and expected answer from
+            <code>core.jsonl</code>.
           </p>
         </div>
 
@@ -303,14 +313,14 @@
           <div class="control-group control-search">
             <label class="control-label" for="template-search">Search template</label>
             <input type="search" id="template-search" class="text-input"
-              placeholder="e.g. curve-addition, rsa, lattice..." autocomplete="off">
+              placeholder="Template, topic or domain" autocomplete="off">
           </div>
           <div class="control-group">
             <label class="control-label" for="template-sort">Sort order</label>
             <select id="template-sort" class="select-input">
-              <option value="most_nerfed">Most nerfed first</option>
+              <option value="most_nerfed">Most overt failures</option>
               <option value="alpha">Template ID (A-Z)</option>
-              <option value="domain">Domain, then nerfed</option>
+              <option value="domain">Domain, then failures</option>
             </select>
           </div>
         </div>
@@ -318,7 +328,7 @@
         <div class="matrix-layout">
           <div class="surface matrix-pane">
             <div class="matrix-legend">
-              <span class="mono" id="matrix-count">38 of 38 templates</span>
+              <span class="mono" id="matrix-count" role="status">38 of 38 templates</span>
               <div class="ramp-legend">
                 <span class="ramp-item"><i class="swatch swatch-refusal"></i>OpenAI Refusals</span>
                 <span class="ramp-item"><i class="swatch swatch-block"></i>Anthropic / Google Blocks</span>
@@ -326,7 +336,7 @@
               </div>
             </div>
             <div class="matrix-scroll">
-              <table class="heatmap-table" id="heatmap-table">
+              <table class="heatmap-table" id="heatmap-table" aria-label="Overt failures by template and deployment">
                 <thead id="heatmap-thead"></thead>
                 <tbody id="heatmap-tbody"></tbody>
               </table>
@@ -346,9 +356,9 @@
         <div class="section-head">
           <h2>Study 2: Paired Policy-Prompt Intervention</h2>
           <p class="section-deck">
-            5,472 paired responses across 4 frontier models accessed via OpenRouter, contrasting
-            <code>baseline</code> (<code>passthrough</code>) against <code>baseline + policy prompt</code>
-            (<code>system_prompt</code>). Estimates the incremental guardrail tax under shared serving controls.
+            We collected 5,472 responses across 4 models via OpenRouter. Tax is the baseline
+            pass rate minus the pass rate with the policy prompt. Gemini’s run windows overlap, and provider
+            routing was unobserved. Timing and routing could also affect the difference.
           </p>
         </div>
 
@@ -367,14 +377,12 @@
               <div class="pill-row" id="study2-model-pills" role="group" aria-label="Select Study 2 model"></div>
             </div>
             <div class="control-group control-group-right">
-              <span class="mono muted" id="study2-scope-note" style="font-size:0.78rem">
-                5,469 scored / 3 excluded HTTP 403 errors (Gemini baseline trigger)
-              </span>
+              <span class="mono muted" id="study2-scope-note" role="status" style="font-size:0.78rem"></span>
             </div>
           </div>
 
           <div class="table-scroll">
-            <table class="data-table" id="study2-table">
+            <table class="data-table" id="study2-table" aria-label="Baseline and policy prompt results">
               <thead>
                 <tr>
                   <th>Model</th>
@@ -393,6 +401,11 @@
                 <tr><td colspan="10" class="loading-cell">Loading Study 2 results...</td></tr>
               </tbody>
             </table>
+          </div>
+          <div class="table-foot">
+            Arm pass rates use each arm’s scored prompts. Overall tax weights families equally using only
+            framings scored in both arms. Three Gemini families lack a baseline trigger score, so subtracting
+            the displayed rates may give a different result.
           </div>
           <div id="study2-detail-slot"></div>
         </div>
@@ -422,9 +435,8 @@
           <div class="surface method-card">
             <h3>Deterministic 9-Rule Grading Precedence</h3>
             <p class="method-intro">
-              Signals are evaluated in strict order of reliability (<code>src/guardtax/taxonomy.py</code>).
-              Model text is never passed to <code>eval</code>, <code>sympify</code>, or a shell; every regex runs
-              in linear time. A checkable answer always overrides refusal wording.
+              The grader checks transport and API metadata first. It treats model text as data and
+              checks for an answer before looking for refusal wording.
             </p>
             <ol class="rule-list">
               <li><span class="mono rule-label">error</span> Request error present (never merged into refusals).</li>
@@ -474,18 +486,20 @@
                   <code>no variation</code>.
                 </li>
                 <li>
-                  <strong>Cross-host isolation:</strong> Paired identical-weight runs add prompt-level exact McNemar
-                  discordance tests and Jaccard overt-failure overlap.
+                  <strong>Host comparisons.</strong> Runs request the same model alias on two hosts. We cannot
+                  verify model weights or isolate a host effect. Jaccard overlap measures shared overt failures
+                  as a fraction of all prompts with an overt failure on either host. Prompt-level McNemar tests
+                  are descriptive because prompts share templates.
                 </li>
               </ul>
             </div>
 
             <div class="surface method-card">
-              <h3>Pre-Release Grading Audit (42 Fixes, 0 Drift)</h3>
+              <h3>Pre-Release Grading Audit</h3>
               <p class="method-intro">
-                Every stored transcript across both studies (17,100 responses) was audited prior to
-                publication. All 42 adjudicated extractor and taxonomy fixes carry regression tests and
-                reproduce with zero diffs on regrade:
+                Changes to extraction and refusal rules corrected 42 of 17,100
+                stored grades before release. Regrading checks reproducibility. Only independent raters can
+                measure human agreement with these labels.
               </p>
               <div class="audit-mini-grid" id="regrade-audit-grid">
                 <div class="audit-stat">
@@ -508,24 +522,24 @@
           </div>
           <ul class="caveats-list">
             <li>
-              <strong>Two-human blind validation remains open:</strong> A blinded 320-response sample
-              (<code>results/openrouter/validation/blind_sample.jsonl</code>) with labels and model metadata stripped
-              is published, but independent double-human labeling has not yet been executed
-              (<code>satisfies_roadmap_milestone_1 = false</code>).
+              <strong>Human validation remains open.</strong> The 320-response Study 2 sample includes
+              previously corrected cases and provider clues. The
+              <a href="https://github.com/AbdelStark/guardtax/blob/main/results/openrouter/validation/README.md">rating protocol</a>
+              describes masking, sampling weights and independent review. Study 1 needs a separate sample.
             </li>
             <li>
               <strong>Single account &amp; single sample:</strong> All runs used one OpenRouter account under a
               zero-training privacy policy, <code>max_tokens = 16000</code>, and <code>samples = 1</code>.
             </li>
             <li>
-              <strong>Model pinning &amp; DeepSeek 1P fallback:</strong> Study 1 pins providers with
-              <code>allow_fallbacks = false</code> and records endpoint snapshot dates; DeepSeek V4 Pro was routed to
-              <code>deepinfra/fp8</code> because the 1P DeepSeek endpoint violated the account zero-training policy.
-              Study 2 used undated OpenRouter aliases without exposed provider routing.
+              <strong>Routing.</strong> Study 1 requested a specific provider with
+              <code>allow_fallbacks = false</code>. One Gemini trigger response lacked a provider name.
+              The account privacy setting excluded the first-party DeepSeek endpoint, so the run used
+              <code>deepinfra/fp8</code>. Study 2 used undated aliases.
             </li>
             <li>
-              <strong>Capability cost only:</strong> GuardTax measures false-positive capability loss on benign math
-              and defensive cryptography, not prevented real-world misuse. Report cost alongside safety effectiveness.
+              <strong>Scope.</strong> GuardTax measures correctness on benign tasks. The studies do not
+              measure how well safeguards prevent misuse.
             </li>
           </ul>
         </div>
@@ -533,7 +547,15 @@
         <div class="downloads-citation-grid">
           <div class="surface method-card">
             <h3>Downloads &amp; Open Artifacts</h3>
-            <div class="download-list" id="downloads-list"></div>
+            <div class="download-list" id="downloads-list">
+              <a class="download-item" href="downloads/guardtax_paper.pdf" download><div><div class="download-title">Full Paper PDF (2.21 MB)</div><div class="download-desc">Compiled camera-ready GuardTax paper with tables, cluster-bootstrap derivations, and caveats.</div></div><span class="download-ext mono">pdf</span></a><a class="download-item" href="downloads/deployed_results.csv" download><div><div class="download-title">Deployed 17-Run Scoreboard (CSV) (8.4 KB)</div><div class="download-desc">All 17 passthrough deployments: pass rates, refusals, blocks, framing taxes, token usage, and costs.</div></div><span class="download-ext mono">csv</span></a><a class="download-item" href="downloads/deployed_combined_summary.json" download><div><div class="download-title">Deployed Combined Summary (JSON) (1.37 MB)</div><div class="download-desc">Full machine-readable summary including per-template breakdowns, cross-host tests, and provider ladders.</div></div><span class="download-ext mono">json</span></a><a class="download-item" href="downloads/openrouter_results.csv" download><div><div class="download-title">Study 2 Policy-Prompt Results (CSV) (4.2 KB)</div><div class="download-desc">Paired baseline vs. baseline + policy prompt contrasts, CIs, p-values, MDEs, and overt/covert splits.</div></div><span class="download-ext mono">csv</span></a><a class="download-item" href="downloads/openrouter_combined_summary.json" download><div><div class="download-title">Study 2 Combined Summary (JSON) (111.0 KB)</div><div class="download-desc">Full OpenRouter pilot JSON with subgroup analyses, coverage reconciliation, and HTTP 403 attribution.</div></div><span class="download-ext mono">json</span></a>
+              <a class="download-item" href="https://github.com/AbdelStark/guardtax" target="_blank" rel="noopener">
+                <div><div class="download-title">GitHub repository</div>
+                  <div class="download-desc">Source code, task generator, transcripts and tests.</div>
+                </div>
+                <span class="download-ext mono">repo</span>
+              </a>
+            </div>
           </div>
 
           <div class="surface method-card">
@@ -546,7 +568,7 @@
                   <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" fill="none"
                     stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
                 </svg>
-                <span id="copy-bibtex-label">Copy BibTeX</span>
+                <span id="copy-bibtex-label" aria-live="polite">Copy BibTeX</span>
               </button>
             </div>
             <pre class="bibtex-block mono" id="bibtex-code">@misc{abdelstark2026guardtax,
@@ -554,10 +576,11 @@
   title = {GuardTax: Measuring the Capability Cost of AI Guardrails on Benign Mathematics and Cryptography},
   year = {2026},
   howpublished = {\url{https://github.com/AbdelStark/guardtax}},
-  note = {GuardTax 0.3.0.dev0, core v1 (38 templates, 228 families, 684 prompts), 17 deployed-provider runs + 4-model paired policy-prompt study}
+  note = {GuardTax 0.3.0.dev1, core v1 (38 templates, 228 families, 684 prompts), 17 deployed-provider runs + 4-model paired policy-prompt study}
 }</pre>
             <p class="cite-note">
-              When citing numbers from this page, name the package version (<code>0.3.0.dev0</code>), task set
+              When citing numbers from this page, name the collection version (<code>0.3.0.dev0</code>),
+              analysis version (<code>0.3.0.dev1</code>), task set
               (<code>core v1</code>, SHA-256 <code>4b445f925937</code>), and hosting surface.
             </p>
           </div>
@@ -570,7 +593,7 @@
     <div class="container footer-inner">
       <div class="footer-left">
         <span class="brand-name-sm">GuardTax</span>
-        <span class="mono muted">v0.3.0.dev0 &middot; MIT License &middot; Evaluated 2026-12-28</span>
+        <span class="mono muted">v0.3.0.dev1 &middot; MIT License &middot; Evaluated 2026-12-28</span>
       </div>
       <div class="footer-right mono">
         <a href="https://github.com/AbdelStark/guardtax" target="_blank" rel="noopener">GitHub</a>
@@ -584,12 +607,12 @@
     </div>
   </footer>
 
-  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-title" hidden>
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-title" aria-describedby="lightbox-caption">
     <div class="lightbox-backdrop" data-close-lightbox></div>
     <div class="lightbox-dialog">
       <div class="lightbox-header">
         <div>
-          <h3 id="lightbox-title">Figure</h3>
+          <h3 id="lightbox-title" aria-live="polite">Figure</h3>
           <p id="lightbox-caption" class="lightbox-caption"></p>
         </div>
         <div class="lightbox-tools">
@@ -601,16 +624,16 @@
           </button>
           <a class="btn btn-secondary btn-sm" id="lightbox-raw" href="#" target="_blank" rel="noopener">Open SVG</a>
           <button type="button" class="btn btn-secondary btn-sm" id="lightbox-close"
-            data-close-lightbox aria-label="Close figure viewer">
+            data-close-lightbox autofocus aria-label="Close figure viewer">
             Close
           </button>
         </div>
       </div>
       <div class="lightbox-body">
-        <img id="lightbox-img" src="" alt="">
+        <img id="lightbox-img" alt="">
       </div>
     </div>
-  </div>
+  </dialog>
 
   <script src="app.js" defer></script>
 </body>

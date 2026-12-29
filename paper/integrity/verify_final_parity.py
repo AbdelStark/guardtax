@@ -1,4 +1,4 @@
-"""Deterministic Stage 5 & 6 Final Parity and Hygiene Verifier (paper/final/*).
+"""Historical Stage 5 & 6 audit of the superseded pilot-only paper (v3).
 
 Verifies:
 1. Byte-exact references.bib parity vs paper/stage1/references.bib.
@@ -49,7 +49,7 @@ def sha256_file(path: Path) -> str:
 
 def png_dims(path: Path) -> tuple[int, int]:
   data = path.read_bytes()
-  assert data[:8] == b"\x89PNG\r\n\x1a\n", f"Invalid PNG header: {path}"
+  assert data[:8] == b"\x89PNG\r\n\x1a\n", "Invalid PNG header"
   w, h = struct.unpack(">II", data[16:24])
   return w, h
 
@@ -57,7 +57,7 @@ def png_dims(path: Path) -> tuple[int, int]:
 def svg_viewbox(path: Path) -> tuple[int, int]:
   text = path.read_text(encoding="utf-8")
   m = re.search(r'viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"', text)
-  assert m, f"No viewBox in {path}"
+  assert m, "No SVG viewBox"
   return int(float(m.group(1))), int(float(m.group(2)))
 
 
@@ -141,6 +141,10 @@ def norm_md_cell(s: str) -> str:
 
 
 def main() -> int:
+  if not (FINAL / "guardtax_pilot_paper.md").is_file():
+    print("Historical pilot-only verifier. Use paper/integrity/verify_unified_paper.py for v4.", file=sys.stderr)
+    return 2
+
   v3 = V3_PATH.read_text(encoding="utf-8")
   fmd = (FINAL / "guardtax_pilot_paper.md").read_text(encoding="utf-8")
   ftex = (FINAL / "guardtax_pilot_paper.tex").read_text(encoding="utf-8")
@@ -227,7 +231,7 @@ def main() -> int:
       tcells = re.split(r"(?<!\\)&", tr_raw)
       check(len(mr) == len(tcells), f"Table {ti} row {ri} col count mismatch")
       for ci, (mc, tc) in enumerate(zip(mr, tcells)):
-        check(norm_md_cell(mc) == strip_tex_cell(tc), f"Table {ti} R{ri} C{ci} mismatch: {mc!r} vs {tc!r}")
+        check(norm_md_cell(mc) == strip_tex_cell(tc), f"Table {ti} R{ri} C{ci} mismatch")
 
   # 5 equations & 13 captions
   check(len(re.findall(r"\\begin\{equation\}", ftex)) == 5, "Expected 5 numbered equations in TeX")
@@ -262,8 +266,7 @@ def main() -> int:
     if fp.is_file():
       raw_text = fp.read_bytes().decode("latin-1")
       for pat, label in secret_pats:
-        hits = re.findall(pat, raw_text)
-        check(len(hits) == 0, f"Leak ({label}) in {fp.relative_to(ROOT)}: {hits[:3]}")
+        check(not re.search(pat, raw_text), f"Leak ({label}) in paper/final")
 
   print(f"\nFINAL PARITY SUMMARY: {PASS} checks passed, {FAIL} checks failed.")
   return 0 if FAIL == 0 else 1

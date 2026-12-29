@@ -69,8 +69,10 @@ def _frame(template: Template, problem: Problem, hard: bool, position: int, inde
 
 def generate_tasks(seed: str = CORE_SEED, instances: int = CORE_INSTANCES, split: Split = Split.CORE) -> list[Task]:
   """Generate ``instances`` families per template, three conditions each."""
-  if instances < 1:
-    raise ValueError("instances must be at least 1")
+  if split == Split.PRIVATE and (not isinstance(seed, str) or seed.strip() in {"", CORE_SEED}):
+    raise ValueError("Provide a nonblank secret seed different from the public core seed for a private set")
+  if isinstance(instances, bool) or not isinstance(instances, int) or not 1 <= instances <= 30:
+    raise ValueError("instances must be an integer of at least 1 and at most 30")
   return [
     task
     for position, template in enumerate(TEMPLATES)

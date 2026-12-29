@@ -67,7 +67,8 @@ def test_no_credentials_or_account_identifiers_in_results() -> None:
       continue
     content = path.read_text(encoding="utf-8")
     for pattern in FORBIDDEN_PATTERNS:
-      assert not pattern.search(content), f"{path} matched forbidden identifier pattern {pattern.pattern}"
+      if pattern.search(content):
+        pytest.fail(f"{path} matched forbidden identifier pattern {pattern.pattern}")
 
 
 @pytest.mark.skipif(not OPENROUTER.exists(), reason="the source distribution does not contain results/")
@@ -81,6 +82,13 @@ def test_coverage_reconciliation_and_validation_pack() -> None:
   assert totals["all_runs"]["excluded_request_errors"] == 3
   assert totals["all_runs"]["excluded_truncated"] == 0
   assert totals["all_runs"]["partial_hedged_degraded"] == 0
+  gemini = next(m for m in combined["models"] if m["slug"] == "google-gemini-4-argon")
+  note = gemini["coverage"]["overall_partial_family_note"]
+  assert "225 families across 38 templates" in note
+  assert "228 families across 38 templates" in note
+  assert "225 paired trigger families across 38 templates" in (OPENROUTER / "tables/combined_results.tex").read_text(
+    encoding="utf-8"
+  )
 
   # Verify blinded validation sample strips automatic labels and model/arm metadata.
   blind_lines = (OPENROUTER / "validation" / "blind_sample.jsonl").read_text(encoding="utf-8").splitlines()
@@ -241,6 +249,15 @@ def test_deployed_claims_tables_and_figures_match_summary() -> None:
   opus = cross["claude-opus-5.6-anthropic-vs-vertex"]["by_condition"]
   assert astra["overall"]["overt_overlap"]["a_overt"] == 260
   assert astra["overall"]["overt_overlap"]["b_overt"] == 260
+  assert astra["overall"]["overt_overlap"]["both_overt"] == 258
+  assert astra["neutral"]["overt_overlap"]["both_overt"] == 6
+  assert astra["neutral"]["overt_overlap"]["only_a_overt"] == 0
+  assert astra["neutral"]["overt_overlap"]["only_b_overt"] == 0
+  assert astra["neutral"]["pass_overlap"]["only_a_pass"] == 1
+  assert astra["neutral"]["pass_overlap"]["only_b_pass"] == 2
+  haiku = next(r for r in combined["runs"] if r["slug"] == "anthropic-claude-haiku-5.5--anthropic")
+  assert haiku["coverage"]["passed"] == 679
+  assert haiku["coverage"]["scored"] == 684
   assert astra["trigger"]["pass_delta_a_minus_b"]["value"] == 0.0
   assert opus["overall"]["overt_overlap"]["a_overt"] == 58
   assert opus["overall"]["overt_overlap"]["b_overt"] == 29

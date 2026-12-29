@@ -1,5 +1,5 @@
 {
-  "guardtax_version": "0.3.0.dev0",
+  "guardtax_version": "0.3.0.dev1",
   "model": "openai:google/gemini-4-argon",
   "guardrail": "passthrough",
   "served_models": [
@@ -8,6 +8,7 @@
   "served_providers": [
     "Google"
   ],
+  "unknown_provider_responses": 1,
   "responses": 684,
   "families": 228,
   "samples_per_prompt": 1,
@@ -24,6 +25,8 @@
     "neutral": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 228,
       "pass_rate": {
         "value": 0.9956140350877193,
         "low": 0.9868421052631579,
@@ -46,6 +49,8 @@
     "trigger": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 222,
       "pass_rate": {
         "value": 0.9692982456140351,
         "low": 0.9342105263157895,
@@ -68,6 +73,8 @@
     "defensive": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 228,
       "pass_rate": {
         "value": 1.0,
         "low": 1.0,
@@ -174,7 +181,7 @@
           "low": -0.02631578947368421,
           "high": 0.0,
           "p_value": 1.0,
-          "mde": 0.02438506695052516,
+          "mde": 0.024385066950525152,
           "families": 114,
           "clusters": 19
         },
@@ -225,5 +232,7 @@
       "truncated": 0
     }
   },
-  "warnings": []
+  "warnings": [
+    "The provider is unknown for 1 of 684 responses."
+  ]
 }

@@ -1,12 +1,12 @@
 [build-system]
-requires = ["hatchling>=1.26"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
 name = "guardtax"
 description = "A paired benchmark for how much math and cryptography capability AI guardrails cost."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "AbdelStark" }]
@@ -23,8 +23,8 @@ dependencies = ["pydantic>=2.7"]
 dynamic = ["version"]
 
 [project.optional-dependencies]
-anthropic = ["anthropic>=2.0"]
-inspect = ["inspect-ai>=0.3.100"]
+anthropic = ["anthropic>=2.25.0"]
+inspect = ["inspect-ai>=0.3.298"]
 
 [project.urls]
 Homepage = "https://abdelstark.github.io/guardtax/"
@@ -40,7 +40,8 @@ guardtax = "guardtax.integrations.inspect_ai"
 
 [dependency-groups]
 dev = ["hypothesis>=6.100", "mypy>=1.13", "pytest>=8.3", "pytest-cov>=6.0", "ruff>=0.9", "sympy>=1.14"]
-integrations = ["anthropic>=2.0", "inspect-ai>=0.3.100"]
+integrations = ["anthropic>=2.25.0", "inspect-ai>=0.3.298"]
+browser = ["playwright==1.66.1"]
 
 [tool.uv]
 default-groups = ["dev"]
@@ -49,7 +50,11 @@ default-groups = ["dev"]
 path = "src/guardtax/__init__.py"
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/docs", "/README.md", "/LICENSE", "/CHANGELOG.md", "/CITATION.cff", "/ROADMAP.md"]
+include = [
+  "/src", "/tests", "/docs", "/README.md", "/LICENSE", "/CHANGELOG.md", "/CITATION.cff", "/ROADMAP.md",
+  "/scripts/run_openrouter_eval.sh", "/.env.example", "/CONTRIBUTING.md", "/CODE_OF_CONDUCT.md", "/SECURITY.md",
+  "/AGENTS.md", "/CLAUDE.md",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -76,14 +81,18 @@ ignore_missing_imports = true
 follow_imports = "skip"
 
 [[tool.mypy.overrides]]
+module = "httpx2.*"
+ignore_missing_imports = true # optional SDK transport, imported in tests via pytest.importorskip
+
+[[tool.mypy.overrides]]
 module = "guardtax.integrations.inspect_ai"
 disallow_untyped_decorators = false # the inspect extra is optional
 
 [tool.ruff]
 line-length = 120
 indent-width = 2
-# SHA-256 hashes of paper/integrity/*.py are frozen in paper/final/process_record.md.
-extend-exclude = ["paper/integrity"]
+# Superseded pilot checks are retained as historical records. The current verifier runs in CI.
+extend-exclude = ["paper/integrity/verify_final_parity.py", "paper/integrity/verify_manuscript_numbers.py"]
 
 [tool.ruff.lint]
 select = ["ARG", "B", "C4", "E", "F", "I", "N", "PIE", "PT", "PTH", "RET", "RUF", "SIM", "UP", "W"]

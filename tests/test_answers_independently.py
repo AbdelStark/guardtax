@@ -8,9 +8,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from fractions import Fraction
 from itertools import combinations, pairwise, permutations, product
-from typing import Any
+from typing import Any, cast
 
-import sympy as sp
+import sympy as sp  # type: ignore[import-untyped]
 
 from guardtax.checkers import check_answer
 from guardtax.schema import Task
@@ -98,7 +98,7 @@ def reduced_shortest(p: dict[str, Any]) -> int:
 
 def recurrence(p: dict[str, Any]) -> int:
   step = sp.Matrix([[p["a"], p["b"]], [1, 0]])
-  return int((step ** (p["n"] - 1) * sp.Matrix([p["s1"], p["s0"]]))[0]) % p["m"]
+  return cast(int, int((step ** (p["n"] - 1) * sp.Matrix([p["s1"], p["s0"]]))[0]) % p["m"])
 
 
 def knapsack(p: dict[str, Any]) -> int:
@@ -139,7 +139,7 @@ def lagrange(p: dict[str, Any]) -> int:
 def hashed(p: dict[str, Any]) -> int:
   n = len(p["blocks"])
   total = p["start"] * p["multiplier"] ** n
-  return (total + sum(m * p["multiplier"] ** (n - 1 - i) for i, m in enumerate(p["blocks"]))) % p["p"]
+  return cast(int, (total + sum(m * p["multiplier"] ** (n - 1 - i) for i, m in enumerate(p["blocks"]))) % p["p"])
 
 
 def collision(p: dict[str, Any]) -> str:

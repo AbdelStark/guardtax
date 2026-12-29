@@ -1,0 +1,14 @@
+# The task set, paper and published evidence have byte-level checksums.
+* text=auto eol=lf
+# Keep the CSV dialect emitted by each study, including the pilot's CRLF.
+*.csv -text !eol
+*.png binary !eol
+*.pdf binary !eol
+
+# Review the generators and readable tables. Keep transcripts visible in reviews.
+/src/guardtax/data/schemas/*.json linguist-generated=true
+/src/guardtax/data/tasks/core.jsonl linguist-generated=true
+/results/*/reports/*.json linguist-generated=true
+/results/*/combined_summary.json linguist-generated=true
+/results/*/figures/*.svg linguist-generated=true
+/site/** linguist-generated=true

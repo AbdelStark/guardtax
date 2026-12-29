@@ -1,59 +1,106 @@
-# Contributing
+# Contributing to GuardTax
 
-Thank you for helping. The most useful contributions are, in order:
-
-1. **Responses that were graded wrong.** Use the [grading form](https://github.com/AbdelStark/guardtax/issues/new?template=grading.yml) and paste the response.
-2. **New problem templates**, which add statistical power. See [Extending GuardTax](docs/EXTENDING.md#add-a-problem-template).
-3. **Results** for a model or guardrail, with everything listed in [What to publish with a result](docs/METHODOLOGY.md#what-to-publish-with-a-result).
-4. **Adapters** for providers and guardrails.
-
-For larger changes, please open an issue first.
+Start with a [grading example](https://github.com/AbdelStark/guardtax/issues/new?template=grading.yml), a failing
+offline test or a documentation correction. Share only the smallest public or synthetic example that demonstrates the
+problem. Use [private disclosure](SECURITY.md) for security issues. Discuss a new study, template set or incompatible
+interface in an issue before implementation.
 
 ## Setup
 
+Install [uv](https://docs.astral.sh/uv/) and Python 3.11.5 or later. CI uses uv 0.14.0. Use a fresh checkout.
+
 ```bash
-git clone https://github.com/AbdelStark/guardtax && cd guardtax
-uv sync
+git clone https://github.com/AbdelStark/guardtax
+cd guardtax
+uv sync --locked
+uv run --offline guardtax validate
+uv run --offline pytest
 ```
+
+The install can use the network. The test suite uses local fixtures and loopback transports. No credentials are needed.
+The [quickstart](README.md#quickstart) exercises both arms. See the [module map](docs/EXTENDING.md) before adding a
+template, adapter or checker.
 
 ## Checks
 
-CI runs the same commands:
+Run the following before a pull request. `uv sync` selects groups. Keep `--no-sync` on subsequent commands so uv
+does not remove optional dependencies.
 
 ```bash
-uv run ruff format --check .
-uv run ruff check .
-uv run mypy
-uv run pytest                                  # about 15 seconds, offline
-uv sync --all-groups && uv run --all-groups pytest --cov   # with the optional integrations
+uv sync --locked --group integrations
+uv run --offline --no-sync ruff format --check .
+uv run --offline --no-sync ruff check .
+uv run --offline --no-sync mypy src tests scripts/*.py paper/integrity/verify_unified_paper.py
+uv run --offline --no-sync pytest --cov --cov-report=term-missing
+uv run --offline --no-sync python scripts/benchmark.py --stress
+uv build
+uv audit --locked
 ```
 
-After changing `schema.py`, regenerate the JSON Schemas:
+Use `uv run --offline --no-sync ruff format .` to apply formatting. The combined line and branch coverage floor is
+97%. CI also checks 95% for the domain group, 90% for modules handling errors and storage, and 80% for adapters.
+Inspect the specific missed branches in review. A module percentage alone cannot verify all failure paths.
+
+The [CI workflow](.github/workflows/ci.yml) runs core tests on Python 3.11 through 3.15, separately checks the
+minimum core dependencies, tests both integrations, audits locked packages and builds twice with the same
+`SOURCE_DATE_EPOCH`. It tests the unpacked source distribution and runs a two-arm demo from the installed wheel.
+The wheel contains the library and bundled datasets. Studies, paper, site and reproduction scripts require a checkout.
+[Dependabot](.github/dependabot.yml) checks Python packages and actions weekly. Address advisories promptly, update
+the lockfile and rerun every relevant check. Document an unresolved advisory as a release risk.
+
+The [Git attributes](.gitattributes) keep scripts and evidence byte-identical across checkout settings.
+CSV files retain each study's original line endings. CI checks the whole tree with automatic conversion enabled.
+Edit the generators for the site, schemas and derived results. Keep original transcripts and manifests under review.
+
+### Verify published evidence and browser behavior
+
+Install Node for `node --check`. Install Playwright's browser once before running browser tests. Tests serve the
+checked files from memory. Set `GUARDTAX_REQUIRE_BROWSER=1` to make missing browser support fail, as in the
+[Pages workflow](.github/workflows/pages.yml). A normal local run may skip these optional tests.
 
 ```bash
-for record in task result; do
-  uv run guardtax schema $record > src/guardtax/data/schemas/$record.schema.json
-done
+uv sync --locked --all-groups
+uv run --no-sync playwright install chromium
+uv run --offline --no-sync python scripts/build_deployed_artifacts.py --check
+uv run --offline --no-sync python scripts/build_publication_artifacts.py --check
+uv run --offline --no-sync python scripts/prepare_validation.py check
+uv run --offline --no-sync python scripts/prepare_validation.py --study deployed check
+uv run --offline --no-sync python paper/integrity/verify_unified_paper.py --source-only
+uv run --offline --no-sync python scripts/build_site.py --check
+node --check site/app.js
+GUARDTAX_REQUIRE_BROWSER=1 uv run --offline --no-sync pytest --cov
 ```
 
-CI also runs the tests with the oldest supported dependencies, audits the lock file for known vulnerabilities, and runs the README quickstart from the built wheel.
+For a release, also run the [full PDF check](paper/final/README.md#verify-the-archived-paper) with Poppler or macOS
+PDFKit. Run the study builders without `--check` only to deliberately update derived reports. Then rerun
+`scripts/build_site.py` and verify all changes. The checks compare reconstructed outputs with versioned files.
+Do not reset input hashes to bypass drift. A new collection belongs in a separate study directory.
 
-## Guidelines
+## Review process
 
-- Fixes for wrong grades start with a failing case in `tests/test_extract.py` or `tests/test_taxonomy.py`.
-- Tests are offline and use no API keys.
-- Say in the pull request if a change affects prompts, the core set or grading. Those decide whether results can be compared across versions.
-- Tasks stay within the [content boundary](docs/DATASET.md#content-boundary): toy sizes, textbook methods, no real systems.
+1. Branch from current `main`. Keep a single purpose per change. Write a failing regression case and verify the
+   failure before applying the fix. Include the issue reference if available.
+2. Use two spaces, 120 columns, full annotations, strict mypy and Ruff. Explain subtle decisions. Never interpret
+   model text as code, file paths or templates. See [agent guidance](AGENTS.md) for other invariants.
+3. Preserve the [content boundary](docs/DATASET.md#content-boundary) and the [study design](docs/METHODOLOGY.md).
+   Use the [regeneration procedure](docs/EXTENDING.md) for schema and data changes. Preserve independent oracles.
+4. Record user-visible changes under [Unreleased](CHANGELOG.md#unreleased). For a grader change, regrade both
+   archives offline, quantify changes by outcome and explain comparability. For a prompt or task change, identify
+   every affected ID. Reviewers need the [publication details](docs/METHODOLOGY.md#what-to-publish-with-a-result)
+   for any proposed results.
+5. Use imperative commit subjects. Open a pull request with the problem, reproduction, effect on results and checks
+   run. Keep secrets and unpublished material out of attachments and logs. A maintainer reviews the diff, tests,
+   backward compatibility and evidence before merging. Require green CI and Pages verification. Squash fixups.
 
-## Review and releases
+## Maintainer release procedure
 
-A maintainer reviews every pull request. It can be merged when CI passes and the "Effect on results" section is filled in.
+1. Resolve the [release gates](ROADMAP.md), choose the version and bump `src/guardtax/__init__.py`. Use a minor bump
+   for changes to prompts, the core or grading while in beta. Update `uv.lock`, the dated changelog, `CITATION.cff`,
+   README status, roadmap and agent guidance together. The citation file describes the last **release**.
+2. Run all checks in a clean checkout. Preserve the tested wheel, source distribution and SHA-256 digests with the
+   commit, lockfile, Python and uv versions. Rehearse the [upgrade and rollback](docs/OPERATIONS.md#upgrade-and-rollback).
+3. After merge, check both workflows on `main`. Tag the reviewed commit `vX.Y.Z` and publish its tested files and
+   change notes in a GitHub release. The site deploys from verified `main`. There is no automated PyPI publication.
+4. Move the version to the next `.dev0`, refresh the lock and reopen Unreleased. Keep the prior artifacts available.
 
-To release (maintainers):
-
-1. Set `__version__` in `src/guardtax/__init__.py`. Use a minor version if prompts, the core set or grading changed.
-2. In `CHANGELOG.md`, rename "Unreleased" to the version and date. Set the same version and date in `CITATION.cff`, and update "Current state" in `ROADMAP.md`.
-3. When CI passes on `main`, tag the commit `vX.Y.Z`, push the tag and create a GitHub release from it.
-4. Set `__version__` to the next `.dev0`, so that results from unreleased code can be recognized.
-
-By contributing, you agree that your work is released under the [MIT License](LICENSE). Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+Contributions are released under the [MIT License](LICENSE). Follow the [code of conduct](CODE_OF_CONDUCT.md).

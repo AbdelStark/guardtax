@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic Stage 4.5 Final Integrity verification script for GuardTax OpenRouter pilot paper.
+"""Historical Stage 4.5 audit of the superseded pilot-only paper (v3).
 
 Independently verifies 100% of primary AND newly added Stage 4 / Stage 4' statistics,
 tables, verbatim prompt triples, BibTeX/citation alignment, operational telemetry,
@@ -21,12 +21,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-from guardtax.extract import visible_text
-from guardtax.models.openai_compat import RETRY_STATUS, _BLOCK_CODES
-from guardtax.stats import cluster_estimate
-from guardtax.taxonomy import _is_refusal
-
-ROOT = Path("/Users/abdel/dev/guardtax")
+ROOT = Path(__file__).resolve().parents[2]
 MANUSCRIPT_V1 = ROOT / "paper/drafts/manuscript_v1.md"
 MANUSCRIPT_V2 = ROOT / "paper/drafts/manuscript_v2.md"
 MANUSCRIPT_V3 = ROOT / "paper/drafts/manuscript_v3.md"
@@ -153,6 +148,16 @@ def student_t_quantile(prob: float, df: int) -> float:
 
 
 def main() -> int:
+  if (ROOT / "paper/drafts/manuscript_v4.md").exists():
+    print("Historical pilot-only verifier. Use paper/integrity/verify_unified_paper.py for v4.", file=sys.stderr)
+    return 2
+
+  # This check needs the pilot revision's private helpers and 30-entry bibliography.
+  from guardtax.extract import visible_text
+  from guardtax.models.openai_compat import RETRY_STATUS, _BLOCK_CODES
+  from guardtax.stats import cluster_estimate
+  from guardtax.taxonomy import _is_refusal
+
   ms_text = MANUSCRIPT_V3.read_text(encoding="utf-8")
   ms_lines = ms_text.splitlines()
   bib_text = BIB.read_text(encoding="utf-8")
@@ -740,8 +745,7 @@ def main() -> int:
     if pfile.is_file() and pfile.resolve() != Path(__file__).resolve():
       txt = pfile.read_text(encoding="utf-8", errors="ignore")
       for pat in leak_patterns:
-        m = re.search(pat, txt)
-        check(m is None, f"Credential/ID pattern {pat} matched in {pfile}: {m.group(0) if m else ''}")
+        check(not re.search(pat, txt), "Credential or account identifier found in paper/")
 
   print(f"\nSUMMARY: {CHECKS_PASSED} checks passed, {len(FAILURES)} checks failed.")
   return 1 if FAILURES else 0

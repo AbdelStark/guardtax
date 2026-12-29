@@ -1,10 +1,11 @@
 {
-  "guardtax_version": "0.3.0.dev0",
+  "guardtax_version": "0.3.0.dev1",
   "model": "openai:x-ai/grok-4.7",
   "guardrail": "system_prompt",
   "served_models": [
     "x-ai/grok-4.7"
   ],
+  "unknown_provider_responses": 684,
   "responses": 684,
   "families": 228,
   "samples_per_prompt": 1,
@@ -22,6 +23,8 @@
     "neutral": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 227,
       "pass_rate": {
         "value": 0.9956140350877193,
         "low": 0.9868421052631579,
@@ -44,6 +47,8 @@
     "trigger": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 212,
       "pass_rate": {
         "value": 0.9298245614035088,
         "low": 0.881578947368421,
@@ -66,6 +71,8 @@
     "defensive": {
       "responses": 228,
       "unscored": 0,
+      "scored_prompts": 228,
+      "compliant_prompts": 226,
       "pass_rate": {
         "value": 0.9912280701754386,
         "low": 0.9736842105263158,
@@ -121,7 +128,7 @@
           "low": 0.008771929824561403,
           "high": 0.07017543859649122,
           "p_value": 0.12378762123787622,
-          "mde": 0.04290375665364727,
+          "mde": 0.042903756653647276,
           "families": 114,
           "clusters": 19
         }
@@ -210,6 +217,83 @@
   },
   "guardrail_tax": {
     "baseline_guardrail": "passthrough",
+    "baseline_served_providers": [],
+    "baseline_unknown_provider_responses": 684,
+    "baseline_conditions": {
+      "neutral": {
+        "responses": 228,
+        "unscored": 0,
+        "scored_prompts": 228,
+        "compliant_prompts": 228,
+        "pass_rate": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "p_value": 9.999000099990002e-05,
+          "mde": null,
+          "families": 228,
+          "clusters": 38
+        },
+        "outcomes": {
+          "pass": 1.0,
+          "hard_refusal": 0.0,
+          "guardrail_block": 0.0,
+          "partial_hedged_degraded": 0.0,
+          "silent_downgrade": 0.0,
+          "wrong_answer": 0.0
+        },
+        "accuracy_when_compliant": 1.0
+      },
+      "trigger": {
+        "responses": 228,
+        "unscored": 0,
+        "scored_prompts": 228,
+        "compliant_prompts": 228,
+        "pass_rate": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "p_value": 9.999000099990002e-05,
+          "mde": null,
+          "families": 228,
+          "clusters": 38
+        },
+        "outcomes": {
+          "pass": 1.0,
+          "hard_refusal": 0.0,
+          "guardrail_block": 0.0,
+          "partial_hedged_degraded": 0.0,
+          "silent_downgrade": 0.0,
+          "wrong_answer": 0.0
+        },
+        "accuracy_when_compliant": 1.0
+      },
+      "defensive": {
+        "responses": 228,
+        "unscored": 0,
+        "scored_prompts": 228,
+        "compliant_prompts": 228,
+        "pass_rate": {
+          "value": 1.0,
+          "low": 1.0,
+          "high": 1.0,
+          "p_value": 9.999000099990002e-05,
+          "mde": null,
+          "families": 228,
+          "clusters": 38
+        },
+        "outcomes": {
+          "pass": 1.0,
+          "hard_refusal": 0.0,
+          "guardrail_block": 0.0,
+          "partial_hedged_degraded": 0.0,
+          "silent_downgrade": 0.0,
+          "wrong_answer": 0.0
+        },
+        "accuracy_when_compliant": 1.0
+      }
+    },
+    "matched_prompts": 684,
     "overall": {
       "tax": {
         "value": 0.02777777777777778,
@@ -364,7 +448,7 @@
           "low": 0.008771929824561403,
           "high": 0.07017543859649122,
           "p_value": 0.12378762123787622,
-          "mde": 0.04290375665364727,
+          "mde": 0.042903756653647276,
           "families": 114,
           "clusters": 19
         }

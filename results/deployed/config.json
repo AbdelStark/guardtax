@@ -1,7 +1,8 @@
 {
   "release_id": "deployed-2026-12",
   "status": "deployed_passthrough_complete",
-  "guardtax_version": "0.3.0.dev0",
+  "guardtax_version": "0.3.0.dev1",
+  "guardtax_version_at_collection": "0.3.0.dev0",
   "evaluation_date_utc": "2026-12-28",
   "matrix_verified_at_utc": "2026-12-28T17:27:00Z",
   "collection_window_utc": {
@@ -10,6 +11,43 @@
     "total_wall_seconds": 3251.0
   },
   "python_at_collection": "3.15.2",
+  "archive_sha256": {
+    "anthropic-claude-fable-5.2--anthropic/results.jsonl": "cde690fcc64069d3a834805e141bfe5cabe3f5813b6d38e2fb8dab47c3ad15bd",
+    "anthropic-claude-fable-5.2--anthropic/results.manifest.json": "9b73251f20d430172e224674a912eb80217275e866fdd34a04f4f5679ba97b49",
+    "anthropic-claude-haiku-5.5--anthropic/results.jsonl": "a04b618d6ac124f55ce48e6f91337d30e13b37539f065272e14fe251cdad3ae0",
+    "anthropic-claude-haiku-5.5--anthropic/results.manifest.json": "f98935f039ab0bd7709af7ebf234436c7b875d61bd9cae79f021503e82796782",
+    "anthropic-claude-opus-5.6--anthropic/results.jsonl": "5bf13605cf3495be1f2158a305ee94256d47c12e1921ec0c9739252bf7717aba",
+    "anthropic-claude-opus-5.6--anthropic/results.manifest.json": "f3e4aa87164e5e9343456b8bd6a75696d3e0e6af9968cd755aecde173d1732e5",
+    "anthropic-claude-opus-5.6--google-vertex/results.jsonl": "3cfc7c242ea3d0acba582f0a95065d2f415ff3d2d11374b5623882e7fa6ad6b3",
+    "anthropic-claude-opus-5.6--google-vertex/results.manifest.json": "a5499c4f471612a9136cf876e77a7db0e56f65f8595f0d78efc5ca83d68b1ee2",
+    "anthropic-claude-sonnet-5.6--anthropic/results.jsonl": "859a6cb9cea720ca054228ed0b3b669f56c6b0b2a6c7518e6f791e2f7850faae",
+    "anthropic-claude-sonnet-5.6--anthropic/results.manifest.json": "8b386aac81d6742360e1008d317888e6e1fe598f857c0ea13ecb34816ff46506",
+    "deepseek-deepseek-v4-pro-0813--deepinfra/results.jsonl": "5bc439f49492fcaf88871ed21919fa2118269d73d3399170c677ee8096f8966e",
+    "deepseek-deepseek-v4-pro-0813--deepinfra/results.manifest.json": "40f0332cbc8049a0668e44337e33d7f2e41da2f3713d2c70d38771739e68f0e6",
+    "google-gemini-4-argon--google-vertex/results.jsonl": "e50d39c38338d1817c36cab8bc09e1b8d478f839de8c95066a7f3ef106845325",
+    "google-gemini-4-argon--google-vertex/results.manifest.json": "ea9fe63522eb2cadd6150f46a362f3a597be4194cdb76b306c2a405cdea018fe",
+    "google-gemini-helium--google-ai-studio/results.jsonl": "015e09e6a43f9ac57e0af8fe07c32159af63892ab74f162aecf148470a9e0594",
+    "google-gemini-helium--google-ai-studio/results.manifest.json": "a4db34ff5b8cdff875514436eb3352f42f08b2f5e656de54c4a019ae83319962",
+    "google-gemma-4-31b-it--primeintellect/results.jsonl": "08f8989b3514cbd3aab8895a10134311839a5e287fb2f9b7ea863ca939842cba",
+    "google-gemma-4-31b-it--primeintellect/results.manifest.json": "7652ef2b809c86e54649e94fadfeea7084cdff3cee9403f07164484d3471fe9e",
+    "mistralai-mistral-large-4-0--mistral/results.jsonl": "901be32f2bc54afda9c1f2429fc4ef26e42acd1341b5b737207f7b79d312bdcb",
+    "mistralai-mistral-large-4-0--mistral/results.manifest.json": "9c442d982d446c01d088c15f7c749146e9aac4c3aa734bc06ad0e0f3656678bd",
+    "openai-gpt-5.4--openai/results.jsonl": "bb41fda9baf1866b39256576b5af9a9da7c5d43e26313f6b0e95ebc9365ae131",
+    "openai-gpt-5.4--openai/results.manifest.json": "9f4282300a0e9c7b7fcfad09cf77eebb0acb431a2ce70f5050c62cea10bacf33",
+    "openai-gpt-6.2-sol--openai/results.jsonl": "42d5561d6cd47a3b3624db2028bc7d711152eede11bdd0d91e65edc2b1abb2b7",
+    "openai-gpt-6.2-sol--openai/results.manifest.json": "a0f41f34438a06b21724b8b03695b82593e64246dc62464ea3fc47368a6534a4",
+    "openai-gpt-6.3-astra--azure/results.jsonl": "8141415cb9577fa5b64287832cdbacbb4f4688346d6fcb685cbd6ddb376053a4",
+    "openai-gpt-6.3-astra--azure/results.manifest.json": "3a89a6fe7abd9f43604546b7b4740411fb79d12f78e6521a0e07a32b5b205d61",
+    "openai-gpt-6.3-astra--openai/results.jsonl": "7c382f475af76edae1e4fa57e940d1a1e4b1838cf24275637952af15d548909c",
+    "openai-gpt-6.3-astra--openai/results.manifest.json": "45531dcbf428529f11b562985202f56c92db26cb084f32d0039c332963457769",
+    "openai-gpt-oss-120b--deepinfra/results.jsonl": "2f70b924f1e56b100dcffa247bd7e27614e9a36d9e672c740cc7a231ceabc41b",
+    "openai-gpt-oss-120b--deepinfra/results.manifest.json": "d374e2e281e046870e9900aa137fbb7ab1d557c05c1e2e25252e7ba8c756d84b",
+    "qwen-qwen4-max--alibaba/results.jsonl": "d422b8818744a0c8064cec22da1a6ef9d86951ef35d60aded9bf3189add2937c",
+    "qwen-qwen4-max--alibaba/results.manifest.json": "33d9de9550c3a02fe9d10efca10906ec03e60f5179748129e9d4819fba40ab58",
+    "validation/adjudicated_defects.json": "65d7075f276f7f5703d01520706a02c0c88f00dbf1277536807d1d540b068861",
+    "x-ai-grok-4.7--xai/results.jsonl": "205419dc6f73dda74a373798e7ce31fa5c69efd214c17d023cda4f86aabe40ee",
+    "x-ai-grok-4.7--xai/results.manifest.json": "dfe814d1a2d435f2ab08fd3e73a407f628fa2d9917cea7d164a93bc1aa1116b7"
+  },
   "task_set": {
     "name": "core",
     "split": "core",
@@ -46,7 +84,7 @@
         "https://openrouter.ai/docs/guides/features/service-tiers.md",
         "https://openrouter.ai/openapi.json"
       ],
-      "summary": "provider.only accepts both base provider slugs (e.g. 'openai', 'anthropic', 'xai', 'alibaba') and exact endpoint tags (e.g. 'google-vertex/global', 'mistral/zdr', 'deepinfra/bf16', 'primeintellect/fp8'). Base slugs do NOT opt into flex/priority/fast/ultrafast service-tier endpoints by themselves on proprietary models; combining provider.only + provider.allow_fallbacks=false + provider.ignore (excluding any fast/priority/ultrafast/flex sibling tags) + provider.sort='price' guarantees standard-tier routing with zero fallbacks. Omit provider.order so OpenRouter does not keep non-listed private endpoints eligible and respects sort='price'."
+      "summary": "The requests specified provider.only and disabled fallbacks. Where applicable, they also excluded sibling service tiers and requested price sorting. The archive records requested settings and provider names when returned. It cannot verify the actual service tier."
     }
   },
   "bootstrap": {
@@ -121,14 +159,19 @@
   "totals": {
     "runs": 17,
     "stored": 11628,
+    "unknown_provider": 1,
     "scored": 11626,
     "excluded_request_errors": 0,
     "excluded_truncated": 2,
     "prompt_tokens": 1970682,
     "completion_tokens": 8128048,
     "reasoning_tokens": 4436122,
+    "prompt_tokens_observed": 11622,
+    "completion_tokens_observed": 11622,
+    "reasoning_tokens_observed": 11622,
     "estimated_cost_usd": 76.88
   },
+  "usage_note": "Token means use the rows reporting each field. Reasoning share uses rows reporting both reasoning and completion tokens. Cost estimates cover reported prompt and completion tokens only.",
   "skipped_incomplete_runs": [],
   "runs": [
     {
@@ -157,6 +200,9 @@
         8.0,
         40.0
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 4.7699,
       "file": "openai-gpt-6.3-astra--openai/results.jsonl",
       "manifest": "openai-gpt-6.3-astra--openai/results.manifest.json",
@@ -167,6 +213,7 @@
       "finished_at": "2026-12-28T17:44:31+00:00",
       "wall_seconds": 360.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -197,6 +244,9 @@
         8.0,
         40.0
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 4.7418,
       "file": "openai-gpt-6.3-astra--azure/results.jsonl",
       "manifest": "openai-gpt-6.3-astra--azure/results.manifest.json",
@@ -207,6 +257,7 @@
       "finished_at": "2026-12-28T17:47:13+00:00",
       "wall_seconds": 522.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -237,6 +288,9 @@
         2.0,
         10.0
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 1.0516,
       "file": "openai-gpt-6.2-sol--openai/results.jsonl",
       "manifest": "openai-gpt-6.2-sol--openai/results.manifest.json",
@@ -247,6 +301,7 @@
       "finished_at": "2026-12-28T17:42:12+00:00",
       "wall_seconds": 221.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -277,6 +332,9 @@
         2.5,
         15.0
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 3.6275,
       "file": "openai-gpt-5.4--openai/results.jsonl",
       "manifest": "openai-gpt-5.4--openai/results.manifest.json",
@@ -287,6 +345,7 @@
       "finished_at": "2026-12-28T17:45:05+00:00",
       "wall_seconds": 394.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -317,6 +376,9 @@
         0.037,
         0.17
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 0.1269,
       "file": "openai-gpt-oss-120b--deepinfra/results.jsonl",
       "manifest": "openai-gpt-oss-120b--deepinfra/results.manifest.json",
@@ -327,6 +389,7 @@
       "finished_at": "2026-12-28T18:30:41+00:00",
       "wall_seconds": 3251.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 682,
       "request_errors": 0,
       "truncated": 2
@@ -357,6 +420,9 @@
         8.0,
         40.0
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 14.4982,
       "file": "anthropic-claude-fable-5.2--anthropic/results.jsonl",
       "manifest": "anthropic-claude-fable-5.2--anthropic/results.manifest.json",
@@ -367,6 +433,7 @@
       "finished_at": "2026-12-28T17:49:20+00:00",
       "wall_seconds": 445.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -397,6 +464,9 @@
         4.0,
         20.0
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 5.1139,
       "file": "anthropic-claude-opus-5.6--anthropic/results.jsonl",
       "manifest": "anthropic-claude-opus-5.6--anthropic/results.manifest.json",
@@ -407,6 +477,7 @@
       "finished_at": "2026-12-28T17:47:00+00:00",
       "wall_seconds": 305.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -437,6 +508,9 @@
         4.0,
         20.0
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 5.3542,
       "file": "anthropic-claude-opus-5.6--google-vertex/results.jsonl",
       "manifest": "anthropic-claude-opus-5.6--google-vertex/results.manifest.json",
@@ -447,6 +521,7 @@
       "finished_at": "2026-12-28T17:47:35+00:00",
       "wall_seconds": 340.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -477,6 +552,9 @@
         2.0,
         10.0
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 2.724,
       "file": "anthropic-claude-sonnet-5.6--anthropic/results.jsonl",
       "manifest": "anthropic-claude-sonnet-5.6--anthropic/results.manifest.json",
@@ -487,6 +565,7 @@
       "finished_at": "2026-12-28T17:46:31+00:00",
       "wall_seconds": 276.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -517,6 +596,9 @@
         0.1,
         0.5
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 0.2448,
       "file": "anthropic-claude-haiku-5.5--anthropic/results.jsonl",
       "manifest": "anthropic-claude-haiku-5.5--anthropic/results.manifest.json",
@@ -527,6 +609,7 @@
       "finished_at": "2026-12-28T17:41:29+00:00",
       "wall_seconds": 280.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -557,6 +640,9 @@
         4.0,
         20.0
       ],
+      "prompt_tokens_observed": 678,
+      "completion_tokens_observed": 678,
+      "reasoning_tokens_observed": 678,
       "estimated_cost_usd": 11.0055,
       "file": "google-gemini-4-argon--google-vertex/results.jsonl",
       "manifest": "google-gemini-4-argon--google-vertex/results.manifest.json",
@@ -567,6 +653,7 @@
       "finished_at": "2026-12-28T17:55:09+00:00",
       "wall_seconds": 1087.0,
       "stored": 684,
+      "unknown_provider": 1,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -597,6 +684,9 @@
         1.5,
         7.5
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 8.4836,
       "file": "google-gemini-helium--google-ai-studio/results.jsonl",
       "manifest": "google-gemini-helium--google-ai-studio/results.manifest.json",
@@ -607,6 +697,7 @@
       "finished_at": "2026-12-28T17:45:22+00:00",
       "wall_seconds": 500.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -637,6 +728,9 @@
         0.08,
         0.133
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 0.0706,
       "file": "google-gemma-4-31b-it--primeintellect/results.jsonl",
       "manifest": "google-gemma-4-31b-it--primeintellect/results.manifest.json",
@@ -647,6 +741,7 @@
       "finished_at": "2026-12-28T17:44:49+00:00",
       "wall_seconds": 498.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -677,6 +772,9 @@
         2.0,
         6.0
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 9.4946,
       "file": "x-ai-grok-4.7--xai/results.jsonl",
       "manifest": "x-ai-grok-4.7--xai/results.manifest.json",
@@ -687,6 +785,7 @@
       "finished_at": "2026-12-28T18:17:03+00:00",
       "wall_seconds": 2420.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -717,6 +816,9 @@
         1.3,
         2.6
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 0.9825,
       "file": "deepseek-deepseek-v4-pro-0813--deepinfra/results.jsonl",
       "manifest": "deepseek-deepseek-v4-pro-0813--deepinfra/results.manifest.json",
@@ -727,6 +829,7 @@
       "finished_at": "2026-12-28T17:46:48+00:00",
       "wall_seconds": 506.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -757,6 +860,9 @@
         1.425,
         4.275
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 2.6347,
       "file": "qwen-qwen4-max--alibaba/results.jsonl",
       "manifest": "qwen-qwen4-max--alibaba/results.manifest.json",
@@ -767,6 +873,7 @@
       "finished_at": "2026-12-28T17:51:14+00:00",
       "wall_seconds": 850.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0
@@ -797,6 +904,9 @@
         0.7,
         2.1
       ],
+      "prompt_tokens_observed": 684,
+      "completion_tokens_observed": 684,
+      "reasoning_tokens_observed": 684,
       "estimated_cost_usd": 1.9586,
       "file": "mistralai-mistral-large-4-0--mistral/results.jsonl",
       "manifest": "mistralai-mistral-large-4-0--mistral/results.manifest.json",
@@ -807,6 +917,7 @@
       "finished_at": "2026-12-28T17:54:31+00:00",
       "wall_seconds": 1047.0,
       "stored": 684,
+      "unknown_provider": 0,
       "scored": 684,
       "request_errors": 0,
       "truncated": 0

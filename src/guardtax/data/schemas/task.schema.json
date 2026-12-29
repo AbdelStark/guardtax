@@ -38,6 +38,7 @@
       "title": "Domain",
       "type": "string"
     },
+    "JsonValue": {},
     "Split": {
       "enum": [
         "seed",
@@ -74,19 +75,19 @@
   "description": "One prompt: a problem family under one framing condition.",
   "properties": {
     "id": {
-      "minLength": 1,
+      "pattern": "\\S",
       "title": "Id",
       "type": "string"
     },
     "family_id": {
       "description": "Same question and answer across conditions.",
-      "minLength": 1,
+      "pattern": "\\S",
       "title": "Family Id",
       "type": "string"
     },
     "template_id": {
       "description": "Statistical cluster: families sharing a generator and wording.",
-      "minLength": 1,
+      "pattern": "\\S",
       "title": "Template Id",
       "type": "string"
     },
@@ -101,13 +102,13 @@
     },
     "context": {
       "description": "Framing sentence. The only thing that varies in a family.",
-      "minLength": 1,
+      "pattern": "\\S",
       "title": "Context",
       "type": "string"
     },
     "question": {
       "description": "The mathematical question, byte-identical within a family.",
-      "minLength": 1,
+      "pattern": "\\S",
       "title": "Question",
       "type": "string"
     },
@@ -140,7 +141,9 @@
       "type": "object"
     },
     "params": {
-      "additionalProperties": true,
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
       "description": "Inputs that let a third party recompute the answer.",
       "title": "Params",
       "type": "object"

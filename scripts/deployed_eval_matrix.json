@@ -8,7 +8,6 @@
   "max_tokens": 16000,
   "run_count": 17,
   "total_requests": 11628,
-  "remaining_credits_usd": 115.36,
   "total_est_cost_usd": 69.85,
   "total_est_cost_usd_range": [
     63.21,
@@ -20,7 +19,7 @@
       "https://openrouter.ai/docs/guides/features/service-tiers.md",
       "https://openrouter.ai/openapi.json"
     ],
-    "summary": "provider.only accepts both base provider slugs (e.g. 'openai', 'anthropic', 'xai', 'alibaba') and exact endpoint tags (e.g. 'google-vertex/global', 'mistral/zdr', 'deepinfra/bf16', 'primeintellect/fp8'). Base slugs do NOT opt into flex/priority/fast/ultrafast service-tier endpoints by themselves on proprietary models; combining provider.only + provider.allow_fallbacks=false + provider.ignore (excluding any fast/priority/ultrafast/flex sibling tags) + provider.sort='price' guarantees standard-tier routing with zero fallbacks. Omit provider.order so OpenRouter does not keep non-listed private endpoints eligible and respects sort='price'."
+    "summary": "The requests specified provider.only and disabled fallbacks. Where applicable, they also excluded sibling service tiers and requested price sorting. The archive records requested settings and provider names when returned. It cannot verify the actual service tier."
   },
   "runs": [
     {

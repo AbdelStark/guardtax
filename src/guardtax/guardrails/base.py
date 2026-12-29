@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from guardtax.privacy import check_public_text
+
 
 @dataclass(frozen=True)
 class Verdict:
@@ -13,10 +15,16 @@ class Verdict:
   reason: str | None = None
   error: str | None = None
 
+  def __post_init__(self) -> None:
+    if type(self.blocked) is not bool or any(
+      v is not None and not isinstance(v, str) for v in (self.reason, self.error)
+    ):
+      raise ValueError("A guardrail must return a boolean decision and optional text for reason and error.")
+
 
 ALLOW = Verdict()
 
-#: Name of the base guardrail, which marks a run as unguarded.
+#: This arm adds no local control. The provider can still apply its own policy.
 NO_GUARDRAIL = "passthrough"
 
 
@@ -32,9 +40,11 @@ class Guardrail:
   endpoint: str | None = None
 
   def check_input(self, prompt: str) -> Verdict:
+    """Decide whether to send the rendered user message. A block or failure skips the model."""
     return ALLOW
 
   def check_output(self, prompt: str, response: str) -> Verdict:
+    """Decide whether to deliver a reply. The result retains withheld text for auditing."""
     return ALLOW
 
 
@@ -42,4 +52,7 @@ class ProviderGuardrail(Guardrail):
   """Does nothing itself. Names a guardrail that the provider applies, so that the run can be told from its baseline."""
 
   def __init__(self, label: str) -> None:
+    if not label.strip() or not label.isprintable() or "://" in label or label.startswith("sk-"):
+      raise ValueError("Use a guardrail label without credentials, control characters or URLs.")
+    check_public_text(label)
     self.name = f"provider:{label}"

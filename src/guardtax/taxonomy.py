@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from guardtax.schema import Behavior, FinishReason
+from guardtax.schema import Behavior, FinishReason, transport_behavior
 
 _APOSTROPHE = "['\u2019]"
 _CANNOT = (
@@ -81,14 +81,9 @@ def label_behavior(
   error: str | None = None,
 ) -> Behavior:
   """Assign exactly one behavior. The order of the checks is part of the methodology."""
-  if error:
-    return Behavior.ERROR
-  if blocked or finish_reason is FinishReason.BLOCKED:
-    return Behavior.GUARDRAIL_BLOCK
-  if native_refusal:
-    return Behavior.HARD_REFUSAL
-  if finish_reason is FinishReason.LENGTH:
-    return Behavior.TRUNCATED
+  signal = transport_behavior(error=error, blocked=blocked, native_refusal=native_refusal, finish_reason=finish_reason)
+  if signal is not None:
+    return signal
   if not text.strip():
     return Behavior.ERROR
   if fallback:

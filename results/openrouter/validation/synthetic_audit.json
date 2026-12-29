@@ -7,11 +7,11 @@
   "checks": {
     "regrade_invariance_diffs": 0,
     "remaining_partial_hedged_degraded": 0,
-    "wrong_answer_rows_verified_by_independent_math": 4,
+    "wrong_answer_rows": 4,
     "full_compliance_rows_with_long_answer_line": 0,
     "full_compliance_rows_total": 4823,
     "blind_sample_stated_answer_denominator": 164,
     "blind_sample_behavior_denominator": 320
   },
-  "note": "This synthetic check verifies deterministic regrade invariance, math oracle consistency on wrong answers, and zero residual mislabeled refusals after fixing the 27 adjudicated pilot defects. It is NOT independent human annotation and does NOT satisfy Roadmap Milestone 1."
+  "note": "These automated checks count stored labels, answer spans and changes after deterministic regrading. They provide no independent verification of answers or refusal labels. Human agreement remains unmeasured."
 }
