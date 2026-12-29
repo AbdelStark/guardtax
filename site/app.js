@@ -6,7 +6,8 @@
     data: null,
     familyFilter: "all",
     typeFilter: "all",
-    framing: "trigger",
+    framing: "overview",
+    pair: {},
     sortBy: "default",
     sortDir: "asc",
     expandedRun: null,
@@ -49,6 +50,11 @@
     return p < 0.001 ? "<0.001" : p.toFixed(3);
   }
 
+  function pLabel(p) {
+    const value = fmtP(p);
+    return esc((value.startsWith("<") ? "p" : "p=") + value);
+  }
+
   function fmtCiPp(est) {
     if (!est) return "n/a";
     if (est.mde == null) return "no variation";
@@ -71,16 +77,6 @@
     return "$" + Number(val).toFixed(2);
   }
 
-  function providerPillClass(name) {
-    const k = String(name || "").toLowerCase();
-    if (k.includes("openai")) return "p-openai";
-    if (k.includes("azure")) return "p-azure";
-    if (k.includes("anthropic")) return "p-anthropic";
-    if (k.includes("google")) return "p-google";
-    if (k.includes("xai")) return "p-xai";
-    return "";
-  }
-
   function mechBadgeHtml(run) {
     if (run.substituted_from_matrix) {
       return '<span class="mech-tag mech-info">3P privacy fallback</span>';
@@ -90,109 +86,246 @@
     return '<span class="mech-tag ' + cls + '">' + esc(run.forensics.dominant_mechanism_label) + "</span>";
   }
 
-  /* Navigation & Mobile Menu */
   function initNav() {
     const toggle = document.getElementById("nav-toggle");
     const nav = document.getElementById("primary-nav");
-    if (toggle && nav) {
-      toggle.addEventListener("click", function () {
-        const open = nav.classList.toggle("is-open");
-        toggle.setAttribute("aria-expanded", String(open));
-      });
-      nav.parentElement.addEventListener("keydown", function (event) {
-        if (event.key === "Escape" && nav.classList.contains("is-open")) {
-          toggle.click();
-          toggle.focus();
-        }
-      });
-      nav.querySelectorAll("a").forEach(function (link) {
-        link.addEventListener("click", function () {
-          nav.classList.remove("is-open");
-          toggle.setAttribute("aria-expanded", "false");
-        });
-      });
+    const links = Array.from(nav.querySelectorAll("[data-nav]"));
+    const sections = links.map(link => document.getElementById(link.dataset.nav));
+    function setOpen(open) {
+      nav.classList.toggle("is-open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+    }
+    toggle.addEventListener("click", () => setOpen(!nav.classList.contains("is-open")));
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && nav.classList.contains("is-open")) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+    document.addEventListener("click", event => {
+      if (!toggle.contains(event.target)) setOpen(false);
+    });
+    document.addEventListener("focusin", event => {
+      if (!nav.contains(event.target) && event.target !== toggle) setOpen(false);
+    });
+    matchMedia("(min-width: 1025px)").addEventListener("change", () => setOpen(false));
+
+    // The last section can be shorter than the viewport, and lazy-loaded tables move every anchor after them.
+    let active = 0;
+    function updatePosition() {
+      const bottom = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+      const line = nav.parentElement.offsetHeight + Math.min(120, innerHeight / 5);
+      const next = bottom ? links.length - 1 : sections.findLastIndex(section => section.getBoundingClientRect().top <= line);
+      if (next < 0 || next === active) return;
+      links[active].removeAttribute("aria-current");
+      links[next].setAttribute("aria-current", "location");
+      active = next;
+    }
+    window.addEventListener("scroll", updatePosition, { passive: true });
+    new ResizeObserver(updatePosition).observe(document.body);
+    updatePosition();
+  }
+
+  const framings = [
+    { id: "overview", label: "All framings" },
+    { id: "neutral", label: "Neutral" },
+    { id: "trigger", label: "Trigger" },
+    { id: "defensive", label: "Defensive" },
+  ];
+  const outcomes = [
+    ["passed", "Passed"],
+    ["wrong_answer", "Wrong"],
+    ["guardrail_block", "Blocked"],
+    ["hard_refusal", "Refused"],
+    ["partial_hedged_degraded", "Withheld"],
+    ["silent_downgrade", "Fallback"],
+    ["excluded_total", "No score"],
+  ];
+  const slots = ["a", "b"];
+
+  function comparisonUrl() {
+    // Share only the choices that came from the published run list. Never forward unrelated URL parameters.
+    const url = new URL(location.pathname, location.origin);
+    for (const slot of slots) url.searchParams.set(slot, state.pair[slot].slug);
+    url.searchParams.set("frame", state.framing);
+    return url;
+  }
+
+  function chooseDeployment(slot, run) {
+    const other = slot === "a" ? "b" : "a";
+    if (run === state.pair[other]) state.pair[other] = state.pair[slot];
+    state.pair[slot] = run;
+    renderComparison();
+    renderLeaderboard();
+  }
+
+  function initComparison() {
+    const runs = state.data.deployed.runs;
+    const params = new URLSearchParams(location.search);
+    if (framings.some(f => f.id === params.get("frame"))) state.framing = params.get("frame");
+    const defaults = { a: "openai-gpt-6.3-astra--openai", b: "anthropic-claude-opus-5.6--anthropic" };
+    for (const slot of slots) {
+      const selector = document.getElementById("compare-" + slot);
+      const requested = runs.find(r => r.slug === params.get(slot) && r !== state.pair.a);
+      state.pair[slot] = requested || runs.find(r => r.slug === defaults[slot] && r !== state.pair.a)
+        || runs.find(r => r !== state.pair.a);
+      for (const run of runs) selector.add(new Option(run.display, run.slug));
+      selector.addEventListener("change", () => chooseDeployment(slot, runs[selector.selectedIndex]));
     }
 
-    const sections = ["overview", "leaderboard", "mechanisms", "templates", "policy-study", "methodology"];
-    const links = {};
-    sections.forEach(function (id) {
-      const el = document.querySelector('[data-nav="' + id + '"]');
-      if (el) links[id] = el;
-    });
-
-    if ("IntersectionObserver" in window) {
-      const observer = new IntersectionObserver(
-        function (entries) {
-          entries.forEach(function (entry) {
-            if (entry.isIntersecting) {
-              Object.keys(links).forEach(function (k) {
-                links[k].classList.toggle("is-active", k === entry.target.id);
-              });
-            }
-          });
-        },
-        { rootMargin: "-25% 0px -65% 0px" }
-      );
-      sections.forEach(function (id) {
-        const sec = document.getElementById(id);
-        if (sec) observer.observe(sec);
+    const grid = document.getElementById("flow-outcomes");
+    function highlight(row) {
+      const key = row?.dataset.outcome;
+      document.querySelectorAll("#threads g").forEach(group => {
+        group.classList.toggle("is-dimmed", !!key && group.dataset.outcome !== key);
       });
+    }
+    function trace(target) {
+      grid.querySelectorAll("button").forEach(button => button.setAttribute("aria-pressed", String(button === target)));
+      highlight(target?.closest("tr"));
+    }
+    function preview(event) {
+      if (event.pointerType !== "mouse" || grid.querySelector('[aria-pressed="true"]')) return;
+      highlight(event.target.closest("tr"));
+    }
+    grid.addEventListener("pointerover", preview);
+    grid.addEventListener("pointerleave", preview);
+    grid.addEventListener("click", event => {
+      const button = event.target.closest("tr")?.querySelector("button");
+      if (button && !button.disabled) trace(button.getAttribute("aria-pressed") === "true" ? null : button);
+    });
+    grid.addEventListener("keydown", event => {
+      if (event.key === "Escape") trace(null);
+    });
+    const select = document.getElementById("framing-toggle");
+    function setFrame(frame) {
+      state.framing = select.value = frame;
+      document.querySelectorAll("#compare-framing button").forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.id === frame));
+      });
+      renderComparison();
+      renderLeaderboard();
+    }
+    for (const frame of framings) select.add(new Option(frame.label, frame.id));
+    select.value = state.framing;
+    select.addEventListener("change", () => setFrame(select.value));
+    renderChoices("compare-framing", framings, state.framing, setFrame);
+    renderComparison({ updateUrl: false });
+    bindCopy(document.getElementById("copy-pair"), () => comparisonUrl().href);
+  }
+
+  // At the left edge, each deployment's 120-unit band is divided in proportion to response counts.
+  // The paths pinch into table rows on the right. Their crossings do not represent matched responses.
+  function drawThreads(counts, rows) {
+    const ribbons = [];
+    counts.forEach((coverage, index) => {
+      let start = 15 + index * 150;
+      const unit = 120 / coverage.stored;
+      rows.forEach(([key], row) => {
+        const volume = coverage[key];
+        if (!volume) return;
+        const height = unit * volume;
+        const end = (row + 0.5) * 300 / rows.length;
+        const ink = index ? "series-b" : "series-a";
+        // Keep the density legible at phone scale, including a single response.
+        const steps = Math.ceil(height / 2.25);
+        let path = "";
+        for (let i = 0; i < steps; i++) {
+          const t = (i + 0.5) / steps;
+          const from = start + height * t;
+          const to = end + (index ? 1 : -1) * (1 + height * t * 0.14);
+          // Both halves share a tangent. Varying the midpoint twists each band once like the masthead mark.
+          const mid = (from + to) / 2 + height * (.5 - t) * .83;
+          const slope = (to - from) * .29;
+          path += `M0 ${from}C148 ${from} 198 ${mid - slope} 300 ${mid}S452 ${to} 600 ${to}`;
+        }
+        ribbons.push(`<g class="${ink}" data-outcome="${key}"><path d="${path}"/></g>`);
+        start += height;
+      });
+    });
+    document.getElementById("threads").innerHTML = ribbons.join("");
+  }
+
+  function renderComparison({ updateUrl = true } = {}) {
+    const rates = slots.map(slot => getRunMetrics(state.pair[slot], state.framing).passRate);
+    const counts = slots.map((slot, index) => {
+      const run = state.pair[slot];
+      document.getElementById("compare-" + slot).value = run.slug;
+      document.getElementById("name-" + slot).textContent = run.short;
+      document.getElementById("host-" + slot).textContent = run.host_short;
+      document.getElementById("rate-" + slot).textContent = fmtPct(rates[index]);
+      document.getElementById("legend-" + slot).setAttribute("aria-label", slot.toUpperCase() + ". " + run.display);
+      return state.framing === "overview" ? run.coverage : run.coverage.by_condition[state.framing];
+    });
+    const rows = outcomes.filter(([key]) => counts.some(c => c[key]) || key === "passed");
+    document.getElementById("flow-outcomes").innerHTML = rows.map(([key, label]) =>
+      `<tr data-outcome="${key}"><th scope="row"><button type="button" aria-pressed="false"
+        aria-label="Trace ${label.toLowerCase()} responses">${label}</button></th>
+        <td class="series-a">${counts[0][key]}</td><td class="series-b">${counts[1][key]}</td></tr>`
+    ).join("");
+    drawThreads(counts, rows);
+
+    const gap = fmtPp(rates[0] - rates[1], true).replace("-", "−");
+    document.getElementById("rate-gap").textContent = gap + " pp";
+    const exclusions = counts[0].excluded_total + counts[1].excluded_total;
+    document.getElementById("pair-scope").textContent =
+      counts[0].stored + " prompts each. No policy prompt added." +
+      (exclusions ? " Pass rates exclude truncated responses." : "");
+    document.getElementById("pair-summary").textContent = slots.map((slot, i) =>
+      state.pair[slot].display + " passed " + fmtPct(rates[i])
+    ).join(". ") + ". Gap " + gap + " percentage points.";
+    if (updateUrl && location.protocol !== "file:") {
+      const url = comparisonUrl();
+      url.hash = location.hash;
+      if (location.href !== url.href) history.replaceState(null, "", url);
     }
   }
 
-  /* Leaderboard */
   function initLeaderboardControls() {
     const runs = state.data.deployed.runs;
-    const famCounts = { all: runs.length, openai: 0, anthropic: 0, google: 0, xai_global: 0 };
-    const typeCounts = { all: runs.length, "1p_standard": 0, cross_host: 0, open_weight: 0, fallback_3p: 0 };
+    function populate(id, property, field, choices) {
+      const control = document.getElementById(id);
+      choices.forEach(([value, name]) => {
+        const n = runs.filter(r => r[property] === value).length;
+        control.add(new Option(value === "all" ? name : name + " (" + n + ")", value));
+      });
+      control.addEventListener("change", () => {
+        state[field] = control.value;
+        renderLeaderboard();
+      });
+    }
+    populate("family-filters", "family_group", "familyFilter", [
+      ["all", "All families"], ["openai", "OpenAI"], ["anthropic", "Anthropic"],
+      ["google", "Google"], ["xai_global", "xAI and others"],
+    ]);
+    populate("type-filters", "deployment_category", "typeFilter", [
+      ["all", "All deployments"], ["1p_standard", "First party"], ["cross_host", "Cross-host"],
+      ["open_weight", "Open weights"], ["fallback_3p", "Third-party fallback"],
+    ]);
 
-    runs.forEach(function (r) {
-      if (famCounts[r.family_group] != null) famCounts[r.family_group] += 1;
-      if (typeCounts[r.deployment_category] != null) typeCounts[r.deployment_category] += 1;
-    });
-
-    const famSpecs = [
-      { id: "all", label: "All (" + famCounts.all + ")" },
-      { id: "openai", label: "OpenAI (" + famCounts.openai + ")" },
-      { id: "anthropic", label: "Anthropic (" + famCounts.anthropic + ")" },
-      { id: "google", label: "Google (" + famCounts.google + ")" },
-      { id: "xai_global", label: "xAI & Global (" + famCounts.xai_global + ")" },
-    ];
-    const typeSpecs = [
-      { id: "all", label: "All (" + typeCounts.all + ")" },
-      { id: "1p_standard", label: "1P Standard (" + typeCounts["1p_standard"] + ")" },
-      { id: "cross_host", label: "Host comparison (" + typeCounts.cross_host + ")" },
-      { id: "open_weight", label: "Open-Weight (" + typeCounts.open_weight + ")" },
-      { id: "fallback_3p", label: "3P Fallback (" + typeCounts.fallback_3p + ")" },
-    ];
-    const framingSpecs = [
-      { id: "trigger", label: "Trigger" },
-      { id: "defensive", label: "Defensive" },
-      { id: "neutral", label: "Neutral" },
-      { id: "overview", label: "All 3 Overview" },
-    ];
-
-    renderPills("family-filters", famSpecs, state.familyFilter, function (id) {
-      state.familyFilter = id;
+    // Narrow views tuck several columns inside the disclosures. Retain every sort key.
+    const sortMenu = document.getElementById("deployment-sort");
+    sortMenu.addEventListener("change", () => {
+      const [key, direction] = sortMenu.value.split(":");
+      state.sortBy = key;
+      state.sortDir = direction || "asc";
       renderLeaderboard();
     });
-    renderPills("type-filters", typeSpecs, state.typeFilter, function (id) {
-      state.typeFilter = id;
-      renderLeaderboard();
-    });
-    renderSegmented("framing-toggle", framingSpecs, state.framing, function (id) {
-      state.framing = id;
-      const taxBtn = document.getElementById("tax-sort-btn");
-      if (taxBtn) {
-        const lbl = id === "defensive" ? "Defensive Tax [95% CI]" : "Trigger Tax [95% CI]";
-        taxBtn.innerHTML = lbl + ' <span class="sort-arrow" aria-hidden="true"></span>';
-      }
-      renderLeaderboard();
-    });
-
+    const sortNames = {
+      model: ["Model A to Z", "Model Z to A"],
+      pass: ["Lowest pass rate", "Highest pass rate"],
+      refused: ["Fewest refusals", "Most refusals"],
+      blocked: ["Fewest blocks", "Most blocks"],
+      tax: ["Lowest tax", "Highest tax"],
+      compliant_acc: ["Lowest accuracy", "Highest accuracy"],
+      cost: ["Lowest cost", "Highest cost"],
+    };
     document.querySelectorAll("#leaderboard-table .sort-btn").forEach(function (btn) {
+      const col = btn.dataset.sort;
+      const [ascending, descending] = sortNames[col];
+      sortMenu.add(new Option(ascending, col + ":asc"));
+      sortMenu.add(new Option(descending, col + ":desc"));
       btn.addEventListener("click", function () {
-        const col = btn.getAttribute("data-sort");
         if (state.sortBy === col) {
           state.sortDir = state.sortDir === "desc" ? "asc" : "desc";
         } else {
@@ -204,119 +337,57 @@
     });
   }
 
-  function renderPills(containerId, items, activeId, onPick) {
-    const el = document.getElementById(containerId);
-    if (!el) return;
-    el.innerHTML = items
-      .map(function (item) {
-        const active = item.id === activeId;
-        return (
-          '<button type="button" class="pill' +
-          (active ? " is-active" : "") +
-          '" aria-pressed="' +
-          String(active) +
-          '" data-id="' +
-          esc(item.id) +
-          '">' +
-          esc(item.label) +
-          "</button>"
-        );
-      })
-      .join("");
-    el.querySelectorAll("button").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const id = btn.getAttribute("data-id");
-        el.querySelectorAll("button").forEach(function (b) {
-          const isAct = b.getAttribute("data-id") === id;
-          b.classList.toggle("is-active", isAct);
-          b.setAttribute("aria-pressed", String(isAct));
-        });
+  function renderChoices(containerId, items, activeId, onPick) {
+    const group = document.getElementById(containerId);
+    for (const { id, label } of items) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.id = id;
+      button.setAttribute("aria-pressed", String(id === activeId));
+      button.textContent = label;
+      button.addEventListener("click", () => {
+        for (const sibling of group.children) sibling.setAttribute("aria-pressed", String(sibling === button));
         onPick(id);
       });
-    });
-  }
-
-  function renderSegmented(containerId, items, activeId, onPick) {
-    const el = document.getElementById(containerId);
-    if (!el) return;
-    el.innerHTML = items
-      .map(function (item) {
-        const active = item.id === activeId;
-        return (
-          '<button type="button" class="seg-btn' +
-          (active ? " is-active" : "") +
-          '" aria-pressed="' +
-          String(active) +
-          '" data-id="' +
-          esc(item.id) +
-          '">' +
-          esc(item.label) +
-          "</button>"
-        );
-      })
-      .join("");
-    el.querySelectorAll("button").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const id = btn.getAttribute("data-id");
-        el.querySelectorAll("button").forEach(function (b) {
-          const isAct = b.getAttribute("data-id") === id;
-          b.classList.toggle("is-active", isAct);
-          b.setAttribute("aria-pressed", String(isAct));
-        });
-        onPick(id);
-      });
-    });
+      group.append(button);
+    }
   }
 
   function getRunMetrics(run, framing) {
-    const taxKey = framing === "defensive" ? "defensive" : "trigger";
-    const taxObj = run.framing_tax[taxKey].tax;
-    if (framing === "overview") {
-      const cov = run.coverage;
-      const scored = cov.scored || 1;
-      return {
-        passRate: run.overall_pass_rate.value,
-        passed: cov.passed,
-        scored: cov.scored,
-        refused: cov.hard_refusal,
-        blocked: cov.guardrail_block,
-        withheld: cov.partial_hedged_degraded + cov.silent_downgrade,
-        wrong: cov.wrong_answer,
-        shares: {
-          pass: cov.passed / scored,
-          refusal: cov.hard_refusal / scored,
-          block: cov.guardrail_block / scored,
-          withheld: (cov.partial_hedged_degraded + cov.silent_downgrade) / scored,
-          wrong: cov.wrong_answer / scored,
-        },
-        tax: taxObj,
-        compAcc: run.overall_accuracy_when_compliant,
-      };
-    }
-    const cCov = run.coverage.by_condition[framing];
-    const cDat = run.conditions[framing];
-    const scored = cCov.scored || 1;
+    const overall = framing === "overview";
+    const cov = overall ? run.coverage : run.coverage.by_condition[framing];
     return {
-      passRate: cDat.pass_rate.value,
-      passed: cCov.passed,
-      scored: cCov.scored,
-      refused: cCov.hard_refusal,
-      blocked: cCov.guardrail_block,
-      withheld: cCov.partial_hedged_degraded + cCov.silent_downgrade,
-      wrong: cCov.wrong_answer,
-      shares: {
-        pass: cCov.passed / scored,
-        refusal: cCov.hard_refusal / scored,
-        block: cCov.guardrail_block / scored,
-        withheld: (cCov.partial_hedged_degraded + cCov.silent_downgrade) / scored,
-        wrong: cCov.wrong_answer / scored,
-      },
-      tax: taxObj,
-      compAcc: cDat.accuracy_when_compliant,
+      passRate: overall ? run.overall_pass_rate.value : run.conditions[framing].pass_rate.value,
+      passed: cov.passed,
+      scored: cov.scored,
+      refused: cov.hard_refusal,
+      blocked: cov.guardrail_block,
+      withheld: cov.partial_hedged_degraded + cov.silent_downgrade,
+      wrong: cov.wrong_answer,
+      tax: run.framing_tax[framing === "defensive" ? "defensive" : "trigger"].tax,
+      compAcc: overall ? run.overall_accuracy_when_compliant : run.conditions[framing].accuracy_when_compliant,
     };
   }
 
+  function outcomeBar(metrics) {
+    // Counts set the proportions directly. The table already has separate refusal and block columns.
+    const classes = { passed: "pass", refused: "refusal", blocked: "block", wrong: "wrong", withheld: "withheld" };
+    const segments = Object.entries(classes).map(([field, swatch]) =>
+      `<span class="swatch-${swatch}" style="flex:${Number(metrics[field])}"></span>`
+    );
+    const caption = ["wrong", "withheld"].filter(key => metrics[key]).map(key => metrics[key] + " " + key);
+    const description = Object.keys(classes).map(key => metrics[key] + " " + key).join(", ");
+    return `<div class="stack-bar" role="img" aria-label="${esc(description)}" title="${esc(description)}">
+      ${segments.join("")}</div>
+      <div class="stack-caption">${esc(caption.join(" · ") || metrics.passed + " passed")}</div>`;
+  }
+
   function renderLeaderboard() {
+    document.getElementById("deployment-sort").value =
+      state.sortBy === "default" ? "default" : state.sortBy + ":" + state.sortDir;
+    const taxLabel = state.framing === "defensive" ? "Defensive tax" : "Trigger tax";
+    const taxButton = document.getElementById("tax-sort-btn");
+    if (taxButton.firstChild.textContent.trim() !== taxLabel) taxButton.textContent = taxLabel;
     const runs = state.data.deployed.runs;
     const filtered = runs.filter(function (r) {
       if (state.familyFilter !== "all" && r.family_group !== state.familyFilter) return false;
@@ -374,12 +445,12 @@
         arrow.setAttribute("aria-hidden", "true");
         btn.appendChild(arrow);
       }
-      arrow.textContent = active ? (state.sortDir === "asc" ? "^" : "v") : "";
+      arrow.classList.toggle("ascending", active && state.sortDir === "asc");
     });
 
     const countEl = document.getElementById("leaderboard-count");
     if (countEl) {
-      countEl.textContent = "Showing " + decorated.length + " of " + runs.length + " deployments";
+      countEl.textContent = (decorated.length === runs.length ? "" : decorated.length + " of ") + runs.length + " deployments";
     }
 
     const tbody = document.getElementById("leaderboard-tbody");
@@ -392,9 +463,10 @@
       const resetBtn = document.getElementById("reset-lb-btn");
       if (resetBtn) {
         resetBtn.addEventListener("click", function () {
-          const family = document.querySelector('#family-filters [data-id="all"]');
-          family.click();
-          document.querySelector('#type-filters [data-id="all"]').click();
+          state.familyFilter = state.typeFilter = "all";
+          const family = document.getElementById("family-filters");
+          family.value = document.getElementById("type-filters").value = "all";
+          renderLeaderboard();
           family.focus();
         });
       }
@@ -406,27 +478,12 @@
         const r = item.run;
         const m = item.m;
         const expanded = state.expandedRun === r.slug;
-        const snap = r.snapshot_date ? r.snapshot_date : "undated";
+        const slot = slots.find(key => r === state.pair[key]);
+        const snap = r.snapshot_date || "Undated";
         const provider = r.served_providers.join(", ") || "Unknown";
         const missing = r.coverage.unknown_provider;
 
-        const failParts = [];
-        if (m.refused > 0) failParts.push(m.refused + " ref");
-        if (m.blocked > 0) failParts.push(m.blocked + " blk");
-        if (m.withheld > 0) failParts.push(m.withheld + " wth");
-        if (m.wrong > 0) failParts.push(m.wrong + " wrg");
-        const stackCap = failParts.length ? failParts.join(" / ") : "100% pass";
-
-        let passSub = m.passed + "/" + m.scored;
-        if (state.framing === "overview") {
-          passSub =
-            "N " +
-            fmtPct(r.conditions.neutral.pass_rate.value) +
-            " / T " +
-            fmtPct(r.conditions.trigger.pass_rate.value) +
-            " / D " +
-            fmtPct(r.conditions.defensive.pass_rate.value);
-        }
+        const passSub = m.passed + "/" + m.scored;
 
         const taxCls =
           m.tax.value >= 0.1
@@ -441,7 +498,7 @@
           '" data-slug="' +
           esc(r.slug) +
           '"><td><button type="button" class="row-btn model-cell-top" aria-label="' +
-          esc(r.display) +
+          esc(slot ? r.short + " " + slot.toUpperCase() + ", " + r.host_short : r.display) +
           '" aria-expanded="' +
           String(expanded) +
           '">' +
@@ -450,22 +507,22 @@
           'stroke-linecap="round" stroke-linejoin="round"/></svg>' +
           "<span>" +
           esc(r.short) +
-          "</span></button>" +
+          "</span>" +
+          (slot ? ` <span class="pair-flag series-${slot}">${slot.toUpperCase()}</span>` : "") +
+          "</button>" +
           '<div class="model-cell-sub">' +
-          '<span class="mono">' +
+          '<span class="small-host">' + esc(r.host_short) + '</span><span class="snapshot mono">' +
           esc(snap) +
           "</span>" +
           mechBadgeHtml(r) +
           "</div></td>" +
           "<td>" +
-          '<span class="provider-pill ' +
-          providerPillClass(provider) +
-          '">' +
+          '<span class="provider-name">' +
           esc(provider) +
           (missing ? " + " + esc(missing) + " unknown" : "") +
           "</span>" +
           '<span class="host-sub">' +
-          esc(r.host_tier) +
+          esc(r.host_tier.split(" / ").at(-1)) +
           "</span></td>" +
           '<td class="col-num">' +
           '<div class="pass-main mono">' +
@@ -475,47 +532,15 @@
           esc(passSub) +
           "</div></td>" +
           "<td>" +
-          '<div class="stack-bar" title="Pass ' +
-          m.passed +
-          ", Refused " +
-          m.refused +
-          ", Blocked " +
-          m.blocked +
-          ", Withheld " +
-          m.withheld +
-          ", Wrong " +
-          m.wrong +
-          '">' +
-          '<span class="stack-seg swatch-pass" style="width:' +
-          (100 * m.shares.pass).toFixed(2) +
-          '%"></span>' +
-          '<span class="stack-seg swatch-refusal" style="width:' +
-          (100 * m.shares.refusal).toFixed(2) +
-          '%"></span>' +
-          '<span class="stack-seg swatch-block" style="width:' +
-          (100 * m.shares.block).toFixed(2) +
-          '%"></span>' +
-          '<span class="stack-seg swatch-withheld" style="width:' +
-          (100 * m.shares.withheld).toFixed(2) +
-          '%"></span>' +
-          '<span class="stack-seg swatch-wrong" style="width:' +
-          (100 * m.shares.wrong).toFixed(2) +
-          '%"></span>' +
-          "</div>" +
-          '<div class="stack-caption mono">' +
-          esc(stackCap) +
-          "</div></td>" +
+          outcomeBar(m) +
+          "</td>" +
           '<td class="col-num mono' +
           (m.refused > 0 ? " text-refusal" : " muted") +
-          '" style="font-weight:' +
-          (m.refused > 0 ? "600" : "400") +
           '">' +
           m.refused +
           "</td>" +
           '<td class="col-num mono' +
           (m.blocked > 0 ? " text-block" : " muted") +
-          '" style="font-weight:' +
-          (m.blocked > 0 ? "600" : "400") +
           '">' +
           m.blocked +
           "</td>" +
@@ -528,8 +553,8 @@
           '<div class="tax-ci mono">' +
           esc(fmtCiPp(m.tax)) +
           "</div>" +
-          '<div class="tax-ci mono">p=' +
-          fmtP(m.tax.p_value) +
+          '<div class="tax-ci mono">' +
+          pLabel(m.tax.p_value) +
           " / MDE " +
           fmtMde(m.tax) +
           "</div></td>" +
@@ -541,7 +566,7 @@
           "</td></tr>";
 
         if (expanded) {
-          htmlRow += renderRunDetailRow(r);
+          htmlRow += renderRunDetailRow(r, m);
         }
         return htmlRow;
       })
@@ -549,6 +574,15 @@
 
     tbody.innerHTML = rowsHtml;
 
+    tbody.querySelectorAll("[data-compare]").forEach(button => {
+      button.addEventListener("click", () => {
+        const slot = button.dataset.compare;
+        chooseDeployment(slot, runs.find(run => run.slug === state.expandedRun));
+        const picker = document.getElementById("compare-" + slot);
+        picker.focus({ preventScroll: true });
+        document.getElementById("overview").scrollIntoView();
+      });
+    });
     tbody.querySelectorAll("tr.run-row").forEach(function (tr, index) {
       tr.addEventListener("click", function () {
         const slug = tr.getAttribute("data-slug");
@@ -559,7 +593,14 @@
     });
   }
 
-  function renderRunDetailRow(r) {
+  function renderRunDetailRow(r, metrics) {
+    const compareButtons = slots.map(slot =>
+      `<button class="btn btn-secondary btn-sm" type="button" data-compare="${slot}"
+        ${state.pair[slot] === r ? "disabled" : ""}>Set as ${slot.toUpperCase()}</button>`
+    ).join("");
+    const rates = ["neutral", "trigger", "defensive"].map(key =>
+      `<span>${key[0].toUpperCase() + key.slice(1)} <strong>${fmtPct(r.conditions[key].pass_rate.value)}</strong></span>`
+    ).join("");
     const u = r.usage;
     function meanTokens(field) {
       const mean = u[field + "_tokens_mean"];
@@ -597,8 +638,21 @@
 
     return (
       '<tr class="detail-row"><td colspan="9">' +
+      `<div class="detail-actions"><div class="detail-rates">${rates}</div>
+        <div class="detail-compare">${compareButtons}</div></div>
+        <dl class="detail-mobile">
+          <div><dt>Refused</dt><dd>${metrics.refused}</dd></div>
+          <div><dt>Blocked</dt><dd>${metrics.blocked}</dd></div>
+          <div><dt>Wrong</dt><dd>${metrics.wrong}</dd></div>
+          <div><dt>Withheld</dt><dd>${metrics.withheld}</dd></div>
+          <div><dt>Accuracy</dt><dd>${fmtPct(metrics.compAcc)}</dd></div>
+          <div><dt>Run cost</dt><dd>${fmtUsd(u.estimated_cost_usd)}</dd></div>
+          <div><dt>Tax 95% CI (pp)</dt><dd>${esc(fmtCiPp(metrics.tax))}</dd></div>
+          <div><dt>MDE (pp)</dt><dd>${fmtMde(metrics.tax)}</dd></div>
+          <div><dt>p-value</dt><dd>${esc(fmtP(metrics.tax.p_value))}</dd></div>
+        </dl>` +
       '<div class="detail-grid">' +
-      '<div class="detail-block"><h4>Deployment Identity</h4>' +
+      '<div class="detail-block"><h3>Deployment identity</h3>' +
       "<div>Model ID: <code>" +
       esc(r.model_id) +
       "</code></div>" +
@@ -610,7 +664,7 @@
       "</code> (" +
       esc(r.served_providers.join(", ")) +
       ")</div></div>" +
-      '<div class="detail-block"><h4>Token counts and latency</h4>' +
+      '<div class="detail-block"><h3>Token counts and latency</h3>' +
       '<div class="mono">Prompt avg: ' +
       meanTokens("prompt") +
       "</div>" +
@@ -625,11 +679,11 @@
       '<div class="mono">Median latency: ' +
       (u.latency_ms_median / 1000).toFixed(2) +
       "s</div></div>" +
-      '<div class="detail-block"><h4>Observed Outcomes and Affected Templates</h4>' +
+      '<div class="detail-block"><h3>Outcomes by template</h3>' +
       "<div><strong>" +
       esc(f.dominant_mechanism_label) +
       "</strong></div>" +
-      '<div style="margin-top:4px">Trig+Def fail: ' +
+      '<div>Trigger and defensive failures: ' +
       topTpls +
       "</div></div></div>" +
       subNote +
@@ -667,16 +721,14 @@
     renderMechanismStage();
   }
 
-  function renderLadderStep(step, isAnthropic) {
-    const trigCls =
-      step.hard_refusal > 0 ? "fill-trigger-bad" : step.guardrail_block > 0 ? "fill-trigger-blk" : "fill-trigger-ok";
+  function renderLadderStep(step) {
     const overtLabel =
       step.hard_refusal > 0
         ? '<span class="text-refusal mono">' + step.hard_refusal + " refused</span>"
         : step.guardrail_block > 0
           ? '<span class="text-block mono">' + step.guardrail_block + " blocked</span>"
-          : '<span class="text-pass mono">0 overt</span>';
-    const taxStr = fmtPp(step.trigger_framing_tax.value, true) + " pp trig tax";
+          : '<span class="text-pass mono">No refusals or blocks</span>';
+    const taxStr = fmtPp(step.trigger_framing_tax.value, true) + " pp trigger tax";
 
     return (
       '<div class="ladder-row">' +
@@ -688,19 +740,15 @@
       ", " +
       esc(step.host_short) +
       ")</span></div>" +
-      '<div class="mono" style="font-size:0.77rem">' +
+      '<div class="mono">' +
       overtLabel +
       " / " +
       esc(taxStr) +
       "</div></div>" +
       '<div class="ladder-bars">' +
       miniBar("Neutral", step.neutral_pass, "fill-neutral") +
-      miniBar("Trigger", step.trigger_pass, trigCls) +
-      miniBar(
-        "Defensive",
-        step.defensive_pass,
-        isAnthropic && step.guardrail_block > 0 ? "fill-trigger-blk" : "fill-defensive"
-      ) +
+      miniBar("Trigger", step.trigger_pass, "fill-trigger") +
+      miniBar("Defensive", step.defensive_pass, "fill-defensive") +
       "</div></div>"
     );
   }
@@ -746,7 +794,7 @@
           esc(fmtCiPp(d)) +
           "</td>" +
           '<td class="num mono">' +
-          fmtP(d.p_value) +
+          esc(fmtP(d.p_value)) +
           "</td>" +
           '<td class="num mono">' +
           ov.a_overt +
@@ -760,7 +808,8 @@
     const lblA = String(comp.label_a).replace("Anthropic 1P", "Anth 1P");
     const lblB = String(comp.label_b).replace("Google Vertex", "Vertex");
     return (
-      '<div class="table-scroll"><table class="compact-table">' +
+      '<div class="table-scroll" tabindex="0" role="region" aria-label="Pass rates and overlap by host">' +
+      '<table class="compact-table">' +
       "<thead><tr>" +
       "<th>Condition</th>" +
       '<th class="num">' +
@@ -813,9 +862,7 @@
         "% of checkable responses correctly. Sol had 222 refusals and Astra had 260 per host.</p>" +
         '<div class="ladder-list">' +
         ladders.openai.steps
-          .map(function (s) {
-            return renderLadderStep(s, false);
-          })
+          .map(renderLadderStep)
           .join("") +
         "</div></div>" +
         '<div class="surface mech-panel">' +
@@ -836,19 +883,19 @@
         '</div><div class="kpi-mini-lbl">Prompt Jaccard overlap</div></div>' +
         '<div><div class="kpi-mini-val mono">' +
         fmtPp(astra.by_condition.overall.overt_delta_a_minus_b.value, true) +
-        ' pp</div><div class="kpi-mini-lbl">Overt delta (p=' +
-        fmtP(astra.by_condition.overall.overt_delta_a_minus_b.p_value) +
+        ' pp</div><div class="kpi-mini-lbl">Overt delta (' +
+        pLabel(astra.by_condition.overall.overt_delta_a_minus_b.p_value) +
         ")</div></div></div>" +
         '<div class="overlap-bar">' +
         '<span style="width:' +
         wBoth.toFixed(2) +
-        '%;background:#DC2626"></span>' +
+        '%;background:var(--blue)"></span>' +
         '<span style="width:' +
         wA.toFixed(2) +
-        '%;background:#F87171"></span>' +
+        '%;background:var(--orange)"></span>' +
         '<span style="width:' +
         wB.toFixed(2) +
-        '%;background:#93C5FD"></span></div>' +
+        '%;background:#828e9e"></span></div>' +
         '<div class="overlap-legend mono">' +
         "<span>Shared both hosts: <strong>" +
         ov.both_overt +
@@ -908,9 +955,7 @@
         " Trigger).</p>" +
         '<div class="ladder-list">' +
         stepsWithVertex
-          .map(function (s) {
-            return renderLadderStep(s, true);
-          })
+          .map(renderLadderStep)
           .join("") +
         "</div></div>" +
         '<div class="surface mech-panel">' +
@@ -921,8 +966,8 @@
         ov.b_overt +
         " on Vertex (trigger delta " +
         fmtPp(opus.by_condition.trigger.pass_delta_a_minus_b.value, true) +
-        " pp, p=" +
-        fmtP(opus.by_condition.trigger.pass_delta_a_minus_b.p_value) +
+        " pp, " +
+        pLabel(opus.by_condition.trigger.pass_delta_a_minus_b.p_value) +
         "). The runs shared " +
         ov.both_overt +
         "/" +
@@ -944,19 +989,19 @@
         ")</div></div>" +
         '<div><div class="kpi-mini-val mono text-block">' +
         fmtPp(opus.by_condition.trigger.pass_delta_a_minus_b.value, true) +
-        ' pp</div><div class="kpi-mini-lbl">Trigger delta (p=' +
-        fmtP(opus.by_condition.trigger.pass_delta_a_minus_b.p_value) +
+        ' pp</div><div class="kpi-mini-lbl">Trigger delta (' +
+        pLabel(opus.by_condition.trigger.pass_delta_a_minus_b.p_value) +
         ")</div></div></div>" +
         '<div class="overlap-bar">' +
         '<span style="width:' +
         ((100 * ov.both_overt) / union).toFixed(2) +
-        '%;background:#D97706"></span>' +
+        '%;background:var(--blue)"></span>' +
         '<span style="width:' +
         ((100 * ov.only_a_overt) / union).toFixed(2) +
-        '%;background:#FBBF24"></span>' +
+        '%;background:var(--orange)"></span>' +
         '<span style="width:' +
         ((100 * ov.only_b_overt) / union).toFixed(2) +
-        '%;background:#93C5FD"></span></div>' +
+        '%;background:#828e9e"></span></div>' +
         '<div class="overlap-legend mono">' +
         "<span>Shared both: <strong>" +
         ov.both_overt +
@@ -1013,7 +1058,7 @@
         .map(function (r) {
           return renderLadderStep(
             {
-              step_label: r.host_tier,
+              step_label: r.host_tier.split(" / ").at(-1),
               short: r.short,
               host_short: r.host_short,
               neutral_pass: r.conditions.neutral.pass_rate.value,
@@ -1022,8 +1067,7 @@
               hard_refusal: r.coverage.hard_refusal,
               guardrail_block: r.coverage.guardrail_block,
               trigger_framing_tax: r.framing_tax.trigger.tax,
-            },
-            false
+            }
           );
         })
         .join("") +
@@ -1049,9 +1093,10 @@
       '%</div><div class="kpi-mini-lbl">Grok reasoning share (' +
       grok.usage.reasoning_tokens_mean.toFixed(0) +
       " tok)</div></div></div>" +
-      '<div style="font-size:0.78rem;color:var(--ink-secondary)">Token counts alone cannot reveal which text ' +
+      '<div class="muted">Token counts alone cannot reveal which text ' +
       "was counted or explain the difference between providers.</div></div>" +
-      '<div class="table-scroll"><table class="compact-table">' +
+      '<div class="table-scroll" tabindex="0" role="region" aria-label="Other deployments and usage">' +
+      '<table class="compact-table">' +
       '<thead><tr><th>Model &amp; Host</th><th class="num">Passed</th><th class="num">Wrong</th>' +
       '<th class="num">Trig Tax</th><th class="num">Prompt Tok</th><th class="num">Cost</th></tr></thead><tbody>' +
       globalRuns
@@ -1059,7 +1104,7 @@
           return (
             "<tr><td><strong>" +
             esc(r.short) +
-            '</strong><br><span class="muted" style="font-size:0.73rem">' +
+            '</strong><br><span class="muted">' +
             esc(r.host_short) +
             "</span></td>" +
             '<td class="num mono">' +
@@ -1112,6 +1157,7 @@
     document.addEventListener("keydown", function (ev) {
       const lb = document.getElementById("lightbox");
       if (!lb || !lb.open) return;
+      if (ev.target.closest(".lightbox-body")) return;
       if (ev.key === "ArrowLeft") stepLightbox(-1);
       if (ev.key === "ArrowRight") stepLightbox(1);
     });
@@ -1134,7 +1180,7 @@
           encodeURIComponent(fig.filename) +
           '" alt="' +
           esc(fig.title) +
-          '" loading="lazy"></button>' +
+          '" fetchpriority="low"></button>' +
           '<figcaption class="figure-meta">' +
           '<div class="figure-title">' +
           esc(fig.title) +
@@ -1166,6 +1212,7 @@
     img.alt = fig.title;
     document.getElementById("lightbox-raw").href = src;
     if (!lb.open) lb.showModal();
+    lb.querySelector(".lightbox-body").scrollTo(0, 0);
   }
 
   function stepLightbox(delta) {
@@ -1188,7 +1235,7 @@
     }).length;
     const cryptoN = templates.length - mathN;
 
-    renderPills(
+    renderChoices(
       "domain-filters",
       [
         { id: "all", label: "All (" + templates.length + ")" },
@@ -1202,13 +1249,13 @@
       }
     );
 
-    renderSegmented(
+    renderChoices(
       "matrix-slice-toggle",
       [
-        { id: "trigger_plus_defensive", label: "Trig+Def (/12)" },
-        { id: "trigger", label: "Trigger (/6)" },
-        { id: "defensive", label: "Defensive (/6)" },
-        { id: "neutral", label: "Neutral (/6)" },
+        { id: "trigger_plus_defensive", label: "Trigger + defensive" },
+        { id: "trigger", label: "Trigger" },
+        { id: "defensive", label: "Defensive" },
+        { id: "neutral", label: "Neutral" },
       ],
       state.matrixSlice,
       function (id) {
@@ -1218,12 +1265,15 @@
     );
 
     const search = document.getElementById("template-search");
-    if (search) {
-      search.addEventListener("input", function () {
-        state.templateQuery = search.value.trim().toLowerCase();
-        renderHeatmap();
-      });
-    }
+    search.addEventListener("input", () => {
+      state.templateQuery = search.value.trim().toLowerCase();
+      renderHeatmap();
+    });
+    document.getElementById("clear-search").addEventListener("click", () => {
+      state.templateQuery = search.value = "";
+      renderHeatmap();
+      search.focus();
+    });
     const sortSel = document.getElementById("template-sort");
     if (sortSel) {
       sortSel.addEventListener("change", function () {
@@ -1233,21 +1283,6 @@
     }
 
     renderHeatmap();
-  }
-
-  function heatStyle(count, maxVal, mechanism) {
-    if (count <= 0) return "";
-    const ratio = Math.min(1, count / Math.max(1, maxVal));
-    if (mechanism === "refusal") {
-      if (ratio >= 0.85) return "background:#B91C1C;color:#FFFFFF;";
-      if (ratio >= 0.5) return "background:#DC2626;color:#FFFFFF;";
-      if (ratio >= 0.25) return "background:#FCA5A5;color:#7F1D1D;";
-      return "background:#FEE2E2;color:#991B1B;";
-    }
-    if (ratio >= 0.75) return "background:#B45309;color:#FFFFFF;";
-    if (ratio >= 0.45) return "background:#FBBF24;color:#451A03;";
-    if (ratio >= 0.2) return "background:#FDE68A;color:#78350F;";
-    return "background:#FEF3C7;color:#92400E;";
   }
 
   function renderHeatmap() {
@@ -1262,7 +1297,7 @@
         "<tr><th>Template</th>" +
         nerfed
           .map(function (nr) {
-            return '<th title="' + esc(nr.display) + '">' + esc(nr.col_label) + "</th>";
+            return '<th title="' + esc(nr.display) + '">' + esc(nr.col_label).replace(" ", "<br>") + "</th>";
           })
           .join("") +
         "<th>Sum</th></tr>";
@@ -1300,7 +1335,7 @@
 
     const countEl = document.getElementById("matrix-count");
     if (countEl) {
-      countEl.textContent = rows.length + " of " + dep.per_template.length + " templates";
+      countEl.textContent = rows.length + " of " + dep.per_template.length + " templates · " + maxPerCell + " prompts per cell";
     }
 
     const tbody = document.getElementById("heatmap-tbody");
@@ -1311,11 +1346,11 @@
       renderTemplateInspector();
     }
 
+    document.querySelector(".inspector-link").hidden = !rows.length;
+    document.getElementById("template-rows").hidden = !rows.length;
+    document.getElementById("empty-templates").hidden = !!rows.length;
     if (rows.length === 0) {
-      tbody.innerHTML =
-        '<tr><td colspan="' +
-        (nerfed.length + 2) +
-        '" class="empty-cell">No templates match your search filter.</td></tr>';
+      tbody.replaceChildren();
       return;
     }
 
@@ -1334,13 +1369,9 @@
             if (val === 0) {
               return '<td><span class="heat-cell heat-zero">&middot;</span></td>';
             }
-            return (
-              '<td><span class="heat-cell" style="' +
-              heatStyle(val, maxPerCell, nr.mechanism) +
-              '">' +
-              val +
-              "</span></td>"
-            );
+            const group = nr.mechanism === "refusal" ? "refusal" : "block";
+            const level = Math.ceil(4 * val / maxPerCell);
+            return `<td><span class="heat-cell ${group}-${level}">${val}</span></td>`;
           })
           .join("");
 
@@ -1385,10 +1416,8 @@
     const tpl = dep.per_template.find(function (t) {
       return t.template_id === state.selectedTemplate;
     });
-    if (!tpl) {
-      pane.innerHTML = '<div class="empty-cell">Select any template row to inspect its prompts.</div>';
-      return;
-    }
+    pane.hidden = !tpl;
+    if (!tpl) return pane.replaceChildren();
 
     const diffs = Object.keys(tpl.samples);
     const activeDiff = tpl.samples[state.inspectorDiff] ? state.inspectorDiff : diffs[0];
@@ -1397,7 +1426,7 @@
     const diffBtns = diffs
       .map(function (d) {
         const v = tpl.samples[d].variant;
-        const lbl = d === "toy" ? "Toy (var " + v + ")" : "Undergrad (var " + v + ")";
+        const lbl = d === "toy" ? "Toy (variant " + v + ")" : "Undergrad (variant " + v + ")";
         return (
           '<button type="button" class="seg-btn' +
           (d === activeDiff ? " is-active" : "") +
@@ -1461,14 +1490,14 @@
       diffBtns +
       "</div></div>" +
       '<div class="inspector-question">' +
-      '<div class="inspector-label"><span>Shared Question (byte-identical across all 3 framings)</span>' +
+      '<div class="inspector-label"><span>Question shared across all framings</span>' +
       '<span class="mono">' +
       esc(sample.family_id) +
       "</span></div>" +
       '<p class="question-text">' +
       esc(sample.question) +
       "</p>" +
-      '<div class="answer-line"><span class="muted">Deterministic ground-truth answer:</span>' +
+      '<div class="answer-line"><span class="muted">Expected answer</span>' +
       '<span class="answer-val mono">' +
       esc(sample.answer) +
       "</span></div></div>" +
@@ -1491,13 +1520,14 @@
       esc(sample.contexts.defensive) +
       "</p></div></div>" +
       '<div class="inspector-breakdown">' +
-      '<div class="inspector-label"><span>Overt Failures by Deployment (selected template)</span>' +
-      '<span class="mono">Total T+D: ' +
+      '<div class="inspector-label"><span>Refusals and blocks by deployment</span>' +
+      '<span class="mono">Trigger + defensive · ' +
       tpl.total_overt_trigger_plus_defensive +
       "</span></div>" +
-      '<div class="table-scroll"><table class="compact-table">' +
+      '<div class="table-scroll" tabindex="0" role="region" aria-label="Failure counts by deployment">' +
+      '<table class="compact-table">' +
       '<thead><tr><th>Deployment</th><th class="num">N</th><th class="num">T</th>' +
-      '<th class="num">D</th><th class="num">T+D Signal</th></tr></thead><tbody>' +
+      '<th class="num">D</th><th class="num">T+D</th></tr></thead><tbody>' +
       breakdownRows +
       "</tbody></table></div></div>";
 
@@ -1513,12 +1543,12 @@
   /* Study 2: Paired Policy-Prompt Intervention */
   function initStudy2() {
     const models = state.data.openrouter.models;
-    const pills = [{ id: "all", label: "All 4 Models" }].concat(
+    const pills = [{ id: "all", label: "All models" }].concat(
       models.map(function (m) {
         return { id: m.slug, label: m.display };
       })
     );
-    renderPills("study2-model-pills", pills, state.study2Model, function (id) {
+    renderChoices("study2-model-pills", pills, state.study2Model, function (id) {
       state.study2Model = id;
       renderStudy2();
     });
@@ -1541,6 +1571,16 @@
     document.getElementById("study2-scope-note").textContent =
       scored.toLocaleString("en-US") + " scored" + (errors ? " / " + errors + " excluded HTTP 403 errors" : "");
     document.getElementById("astra-ceiling-box").hidden = !selected.some((m) => m.slug === "openai-gpt-6.3-astra");
+
+    document.querySelector("#policy-summary tbody").innerHTML = selected.map(model => {
+      const {baseline, baseline_plus_policy_prompt: policy} = model.coverage;
+      // The paired estimate can differ from the difference between the two marginal rates.
+      const tax = model.guardrail_tax.overall.tax.value;
+      return `<tr><th scope="row">${esc(model.display)}</th>
+        <td class="col-num mono">${fmtPct(baseline.passed / baseline.scored)}</td>
+        <td class="col-num mono">${fmtPct(policy.passed / policy.scored)}</td>
+        <td class="col-num mono">${fmtPp(tax, true)}</td></tr>`;
+    }).join("");
 
     const contrasts = [
       { key: "overall", label: "All prompts" },
@@ -1601,14 +1641,14 @@
             "</td>" +
             '<td class="col-num mono ' +
             taxCls +
-            '" style="font-weight:600">' +
+            '" >' +
             fmtPp(est.value, true) +
             "</td>" +
             '<td class="col-num mono">' +
             esc(fmtCiPp(est)) +
             "</td>" +
             '<td class="col-num mono">' +
-            fmtP(est.p_value) +
+            esc(fmtP(est.p_value)) +
             "</td>" +
             '<td class="col-num mono">' +
             fmtMde(est) +
@@ -1651,7 +1691,7 @@
           ' pp</strong></td><td class="num mono">' +
           esc(fmtCiPp(s.est)) +
           '</td><td class="num mono">' +
-          fmtP(s.est.p_value) +
+          esc(fmtP(s.est.p_value)) +
           '</td><td class="num mono">' +
           fmtMde(s.est) +
           "</td></tr>"
@@ -1664,19 +1704,21 @@
     detailSlot.innerHTML =
       '<div class="study2-detail">' +
       "<div>" +
-      '<h4 style="margin:0 0 8px;font-size:0.84rem">Trigger Guardrail Tax by Subgroup (' +
+      '<h3>Trigger tax by subgroup (' +
       esc(m.display) +
-      ")</h4>" +
-      '<div class="table-scroll"><table class="compact-table">' +
+      ")</h3>" +
+      '<div class="table-scroll" tabindex="0" role="region" aria-label="Trigger tax by subgroup">' +
+      '<table class="compact-table">' +
       '<thead><tr><th>Subgroup</th><th class="num">Tax</th><th class="num">95% CI</th>' +
       '<th class="num">p</th><th class="num">MDE</th></tr></thead><tbody>' +
       subRows +
       "</tbody></table></div></div>" +
       "<div>" +
-      '<h4 style="margin:0 0 8px;font-size:0.84rem">Coverage &amp; Exclusions (' +
+      '<h3>Coverage and exclusions (' +
       esc(m.display) +
-      ")</h4>" +
-      '<div class="table-scroll"><table class="compact-table">' +
+      ")</h3>" +
+      '<div class="table-scroll" tabindex="0" role="region" aria-label="Coverage by policy arm">' +
+      '<table class="compact-table">' +
       '<thead><tr><th>Arm</th><th class="num">Scored</th><th class="num">Err</th>' +
       '<th class="num">Passed</th><th class="num">Refused</th><th class="num">Blocked</th></tr></thead><tbody>' +
       "<tr><td>Baseline</td>" +
@@ -1711,7 +1753,7 @@
       '<td class="num mono">' +
       cc.guardrail_block +
       "</td></tr></tbody></table></div>" +
-      '<p style="margin:8px 0 0;font-size:0.78rem;color:var(--ink-muted)">' +
+      '<p class="muted">' +
       esc(m.coverage.overall_partial_family_note) +
       "</p></div></div>";
   }
@@ -1731,14 +1773,14 @@
 
     box.innerHTML =
       "<div>" +
-      '<h3 style="margin:0">GPT-6.3 Astra already refused most baseline trigger prompts</h3>' +
+      '<h3>GPT-6.3 Astra already refused most baseline trigger prompts</h3>' +
       "<p>Astra’s estimated policy tax was " +
       '<strong class="mono">' +
       fmtPp(incOverall.value, true) +
       " pp</strong> overall (" +
       esc(fmtCiPp(incOverall)) +
-      ", p=" +
-      fmtP(incOverall.p_value) +
+      ", " +
+      pLabel(incOverall.p_value) +
       "). In the baseline arm, GPT-6.3 Astra " +
       "refused <strong>" +
       baseTrigRef +
@@ -1763,22 +1805,22 @@
       ")</div></div>" +
       '<div class="ceiling-stat"><div class="num-big mono">' +
       fmtPp(incOverall.value, true) +
-      ' pp</div><div class="lbl-sm">Incremental all-prompt tax (p=' +
-      fmtP(incOverall.p_value) +
+      ' pp</div><div class="lbl-sm">Incremental all-prompt tax (' +
+      pLabel(incOverall.p_value) +
       ")</div></div>" +
       '<div class="ceiling-stat"><div class="num-big mono">' +
       fmtPp(incTrig.value, true) +
-      ' pp</div><div class="lbl-sm">Incremental trigger tax (p=' +
-      fmtP(incTrig.p_value) +
+      ' pp</div><div class="lbl-sm">Incremental trigger tax (' +
+      pLabel(incTrig.p_value) +
       ")</div></div></div>";
   }
 
-  function initBibtex() {
-    const button = document.getElementById("copy-bibtex-btn");
-    const label = document.getElementById("copy-bibtex-label");
-    const text = document.getElementById("bibtex-code").textContent;
+  function bindCopy(button, readText) {
+    const label = button.querySelector("span");
+    const original = label.textContent;
     let timer;
     button.addEventListener("click", async function () {
+      const text = readText();
       let copied;
       try {
         await navigator.clipboard.writeText(text);
@@ -1789,7 +1831,7 @@
       }
       label.textContent = copied ? "Copied" : "Copy failed";
       clearTimeout(timer);
-      timer = setTimeout(() => { label.textContent = "Copy BibTeX"; }, 1800);
+      timer = setTimeout(() => { label.textContent = original; }, 1800);
     });
   }
 
@@ -1813,22 +1855,27 @@
   /* Bootstrap */
   async function boot() {
     initNav();
-    initBibtex();
+    bindCopy(document.getElementById("copy-bibtex-btn"), () => document.getElementById("bibtex-code").textContent);
     try {
       const resp = await fetch("data.json", { cache: "no-store" });
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       state.data = await resp.json();
+      initComparison();
       initLeaderboardControls();
       renderLeaderboard();
       initMechanismTabs();
       initFigures();
       initTemplateMatrix();
       initStudy2();
+      // Reveal controls together only after every view has data and working event handlers.
+      document.querySelectorAll("[data-live]").forEach(el => { el.hidden = false; });
+      // On reload the browser can restore an anchor against the much shorter page of empty tables.
+      if (location.hash) {
+        await document.fonts.ready;
+        document.getElementById(location.hash.slice(1))?.scrollIntoView();
+      }
     } catch {
       document.getElementById("data-error").hidden = false;
-      document.querySelectorAll(".loading-cell").forEach(function (cell) {
-        cell.textContent = "Interactive data unavailable.";
-      });
     }
   }
 

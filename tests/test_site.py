@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -123,7 +124,7 @@ def page(generated_site: dict[str, bytes]) -> Iterator[Any]:
   origin = "https://guardtax.invalid/"
 
   def asset(route: Any) -> None:
-    name = route.request.url.removeprefix(origin)
+    name = route.request.url.removeprefix(origin).partition("?")[0]
     if name in generated_site:
       route.fulfill(body=generated_site[name], content_type=mimetypes.guess_type(name)[0])
     else:
@@ -146,9 +147,130 @@ def page(generated_site: dict[str, bytes]) -> Iterator[Any]:
       yield tab
 
 
+def test_comparison_reconciles_every_deployment_and_framing(page: Any, generated_site: dict[str, bytes]) -> None:
+  """Each branch of the opening comparison includes the archived counts, even when requests are excluded."""
+  deployments = json.loads(generated_site["data.json"])["deployed"]["runs"]
+  picker = page.locator("#compare-a")
+  assert picker.locator("option").count() == len(deployments)
+  for run in deployments:
+    picker.select_option(run["slug"])
+    coverage = run["coverage"]
+    for frame, counts in [("overview", coverage), *coverage["by_condition"].items()]:
+      page.locator(f'#compare-framing [data-id="{frame}"]').press("Enter")
+      assert page.locator('#compare-framing [aria-pressed="true"]:focus').count() == 1
+      displayed = page.locator("#flow-outcomes tr").evaluate_all(
+        "rows => Object.fromEntries(rows.map(row => [row.dataset.outcome, Number(row.cells[1].textContent)]))"
+      )
+      assert sum(displayed.values()) == counts["stored"]
+      for key in (
+        "passed",
+        "hard_refusal",
+        "guardrail_block",
+        "wrong_answer",
+        "partial_hedged_degraded",
+        "silent_downgrade",
+        "excluded_total",
+      ):
+        assert displayed.get(key, 0) == counts[key]
+      rate = run["overall_pass_rate"] if frame == "overview" else run["conditions"][frame]["pass_rate"]
+      assert page.locator("#rate-a").inner_text() == f"{100 * rate['value']:.1f}%"
+
+
+def test_comparison_pair_keyboard_share_and_restore(page: Any) -> None:
+  page.emulate_media(reduced_motion="reduce")
+  a, b = page.locator("#compare-a"), page.locator("#compare-b")
+  first, second = a.input_value(), b.input_value()
+  assert first != second
+  assert page.locator("#rate-gap").text_content() == "−30.0 pp"
+  a.select_option(second)
+  assert (a.input_value(), b.input_value()) == (second, first)
+  assert page.locator("#rate-gap").text_content() == "+30.0 pp"
+  page.locator('#compare-framing [data-id="trigger"]').click()
+  assert page.locator('#flow-outcomes [data-outcome="hard_refusal"] td').all_text_contents() == ["0", "221"]
+  page.locator('#flow-outcomes [data-outcome="hard_refusal"] button').press("Space")
+  assert page.locator('#flow-outcomes button[aria-pressed="true"]:focus').count() == 1
+  assert page.locator("#outcome-flow").evaluate("el => el.getAnimations({subtree:true}).length") == 0
+  page.keyboard.press("Escape")
+  assert page.locator('#flow-outcomes button[aria-pressed="true"]').count() == 0
+  page.reload()
+  page.wait_for_selector(".run-row")
+  assert (a.input_value(), b.input_value()) == (second, first)
+  assert page.locator("#compare-framing [aria-pressed=true]").get_attribute("data-id") == "trigger"
+  assert page.locator("#framing-toggle").input_value() == "trigger"
+  page.locator("#overview summary").click()
+  assert "Crossings" in page.locator("#overview details").inner_text()
+
+
+def test_comparison_links_only_share_published_choices(page: Any) -> None:
+  page.goto(page.url.split("?")[0] + "?a=unknown&b=unknown&frame=unknown&unrelated=one#leaderboard")
+  page.wait_for_selector(".run-row")
+  assert page.locator("#framing-toggle").input_value() == "overview"
+  page.select_option("#framing-toggle", "defensive")
+  row = page.locator(".run-row").last
+  row.locator("button").click()
+  page.locator('button[data-compare="b"]').click()
+  assert page.locator("#compare-b:focus").input_value() == row.get_attribute("data-slug")
+  page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: {writeText: text => window.copied = text}})")
+  page.click("#copy-pair")
+  link = urlsplit(page.evaluate("window.copied"))
+  assert not link.fragment
+  assert parse_qs(link.query) == {
+    "a": [page.locator("#compare-a").input_value()],
+    "b": [row.get_attribute("data-slug")],
+    "frame": ["defensive"],
+  }
+  assert "p=<" not in page.locator("body").inner_text()
+
+
+def test_policy_comparison_fits_phone_and_desktop(page: Any, generated_site: dict[str, bytes]) -> None:
+  models = json.loads(generated_site["data.json"])["openrouter"]["models"]
+  summary = page.locator("#policy-summary")
+  for row, model in zip(summary.locator("tbody tr").all(), models, strict=True):
+    coverage = model["coverage"]
+    expected = [model["display"]]
+    for arm in [coverage["baseline"], coverage["baseline_plus_policy_prompt"]]:
+      expected.append(f"{100 * arm['passed'] / arm['scored']:.1f}%")
+    expected.append(f"{100 * model['guardrail_tax']['overall']['tax']['value']:+.1f}")
+    assert row.locator("th, td").all_text_contents() == expected
+  for width in [320, 390, 740, 768, 1024, 1280, 1440]:
+    page.set_viewport_size({"width": width, "height": 800})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    for selector in ("#policy-summary", "#leaderboard-table"):
+      assert page.locator(selector).evaluate("el => el.scrollWidth <= el.parentElement.clientWidth"), (selector, width)
+  page.set_viewport_size({"width": 320, "height": 800})
+  page.select_option("#framing-toggle", "defensive")
+  page.select_option("#compare-a", label="DeepSeek V4 Pro (DeepInfra)")
+  assert page.locator("#leaderboard-table").evaluate("el => el.scrollWidth <= el.parentElement.clientWidth")
+  page.set_viewport_size({"width": 390, "height": 800})
+  page.select_option("#compare-a", label="Grok 4.7 (xAI 1P)")
+  assert page.locator(".run-rate strong").evaluate_all(
+    "([a, b]) => a.getBoundingClientRect().top === b.getBoundingClientRect().top"
+  )
+  page.locator("#policy-study .study-notes summary").click()
+  assert page.locator("#study2-tbody tr:visible").count() == 5 * len(models)
+  page.click('#study2-model-pills [data-id*="gemini"]')
+  assert summary.locator("tbody tr").count() == 1
+  assert page.locator("#study2-tbody tr:visible").count() == 5
+
+
+def test_link_to_late_section_survives_slow_results(page: Any) -> None:
+  page.goto(page.url + "#templates")
+  delayed: list[Any] = []
+  page.route("**/data.json", delayed.append)
+  page.reload()
+  page.evaluate("document.fonts.ready")
+  page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+  delayed.pop().fallback()
+  page.wait_for_selector(".run-row")
+  page.wait_for_function(
+    """() => Math.abs(document.getElementById('templates').getBoundingClientRect().top
+                       - document.querySelector('header').offsetHeight) < 2"""
+  )
+
+
 def test_leaderboard_reset_sort_and_expand(page: Any) -> None:
-  page.click('#type-filters [data-id="cross_host"]')
-  page.click('#family-filters [data-id="google"]')
+  page.select_option("#type-filters", "cross_host")
+  page.select_option("#family-filters", "google")
   page.click("#reset-lb-btn")
   assert page.locator(".run-row").count() == 17
   page.click('[data-sort="pass"]')
@@ -174,7 +296,11 @@ def test_matrix_filter_and_selection(page: Any) -> None:
   assert selected.get_attribute("data-tpl") == page.locator(".inspector-title").text_content()
   page.fill("#template-search", "no matches here")
   assert page.locator(".inspector-title").count() == 0
-  page.fill("#template-search", "")
+  assert page.locator("#template-inspector").is_hidden()
+  page.get_by_role("button", name="Clear search").press("Enter")
+  assert page.locator("#template-search:focus").input_value() == ""
+  assert page.locator("#template-inspector").is_visible()
+  assert page.locator("#heatmap-tbody tr").count() == 19
   page.locator("#heatmap-tbody button").nth(1).press("Space")
   assert selected.locator('button[aria-pressed="true"]:focus').count() == 1
   page.click('[data-diff="undergraduate"]')
@@ -228,25 +354,55 @@ def test_study_scope_and_copy_denied(page: Any) -> None:
 
 def test_site_mobile_layout_and_unavailable_data(page: Any) -> None:
   page.set_viewport_size({"width": 920, "height": 720})
+  page.evaluate("document.fonts.ready")
+  framing = page.locator("#framing-toggle")
+  natural_width = framing.evaluate("el => el.clientWidth")
+  page.set_viewport_size({"width": 768, "height": 1024})
+  assert framing.evaluate("el => el.clientWidth") >= natural_width
   assert page.locator("#nav-toggle").is_visible()
   page.click("#nav-toggle")
   page.press("#primary-nav a", "Escape")
   assert page.locator("#primary-nav").is_hidden()
   assert page.locator("#nav-toggle:focus").count() == 1
   page.set_viewport_size({"width": 320, "height": 720})
+  page.select_option("#compare-a", label="GPT-OSS 120B (DeepInfra)")
+  assert page.locator("#flow-outcomes button").evaluate_all(
+    """buttons => buttons.length === 5 && buttons.every(button => {
+      const text = document.createRange();
+      text.selectNodeContents(button);
+      return text.getClientRects().length === 1 && button.scrollWidth <= button.clientWidth;
+    })"""
+  )
+  assert page.locator(".table-scroll:visible").evaluate_all(
+    "tables => tables.every(el => el.scrollWidth <= el.clientWidth || el.tabIndex === 0)"
+  )
+  page.select_option("#deployment-sort", "cost:desc")
+  costs = page.locator(".run-row td:last-child").all_text_contents()
+  assert costs == sorted(costs, key=lambda val: float(val.removeprefix("$")), reverse=True)
+  page.click('[data-sort="pass"]')
+  assert page.locator("#deployment-sort").input_value() == "pass:desc"
   assert page.locator("#bibtex-code").evaluate("el => el.scrollWidth <= el.clientWidth")
   assert page.locator("#study2-table th").evaluate_all(
     "headers => headers.length > 0 && headers.every(el => parseFloat(getComputedStyle(el).fontSize) >= 14)"
   )
-  for section in page.locator("section.section").all():
-    assert (
-      section.evaluate("el => el.getBoundingClientRect().bottom - el.lastElementChild.getBoundingClientRect().bottom")
-      >= 8
-    )
+  assert page.locator("section.section").evaluate_all(
+    """sections => sections.every(section => {
+      const box = section.getBoundingClientRect();
+      const content = section.firstElementChild.getBoundingClientRect();
+      return Math.min(content.left - box.left, box.right - content.right, content.top - box.top,
+                      box.bottom - content.bottom) >= 8;
+    })"""
+  )
   page.route("**/data.json", lambda route: route.abort())
   page.reload()
   page.wait_for_selector('[role="alert"]')
-  assert "Loading" not in page.locator("body").inner_text()
+  fallback = page.locator("body").inner_text()
+  assert "Loading" not in fallback
+  assert "Open a row" not in fallback
+  assert "Read selected example" not in fallback
+  assert "What changed across hosts?" in fallback
+  assert "Methods and limitations" in fallback
+  assert page.locator("select:visible, .sort-btn:visible, #copy-pair:visible, .inspector-link:visible").count() == 0
   assert page.locator("#downloads-list a[download]").count() >= len(EXPECTED_DOWNLOADS)
 
 

@@ -1,0 +1,467 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-29T14:17:36.782394+00:00",
+  "title": "Design System: GuardTax",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "tonalRamp": [
+          "oklch(15% 0.0006 106.4)",
+          "oklch(27% 0.0012 106.4)",
+          "oklch(38% 0.0020 106.4)",
+          "oklch(50% 0.0026 106.4)",
+          "oklch(62% 0.0026 106.4)",
+          "oklch(73% 0.0020 106.4)",
+          "oklch(84% 0.0012 106.4)",
+          "oklch(95% 0.0004 106.4)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "White",
+        "tonalRamp": [
+          "oklch(15% 0.0000 153.4)",
+          "oklch(27% 0.0000 153.4)",
+          "oklch(38% 0.0000 153.4)",
+          "oklch(50% 0.0000 153.4)",
+          "oklch(62% 0.0000 153.4)",
+          "oklch(73% 0.0000 153.4)",
+          "oklch(84% 0.0000 153.4)",
+          "oklch(95% 0.0000 153.4)"
+        ]
+      },
+      "tint": {
+        "role": "neutral",
+        "displayName": "Header tint",
+        "tonalRamp": [
+          "oklch(15% 0.0009 121.6)",
+          "oklch(27% 0.0019 121.6)",
+          "oklch(38% 0.0031 121.6)",
+          "oklch(50% 0.0041 121.6)",
+          "oklch(62% 0.0041 121.6)",
+          "oklch(73% 0.0031 121.6)",
+          "oklch(84% 0.0019 121.6)",
+          "oklch(95% 0.0007 121.6)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Row rule",
+        "tonalRamp": [
+          "oklch(15% 0.0009 157.2)",
+          "oklch(27% 0.0020 157.2)",
+          "oklch(38% 0.0032 157.2)",
+          "oklch(50% 0.0042 157.2)",
+          "oklch(62% 0.0042 157.2)",
+          "oklch(73% 0.0032 157.2)",
+          "oklch(84% 0.0020 157.2)",
+          "oklch(95% 0.0007 157.2)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Field line",
+        "tonalRamp": [
+          "oklch(15% 0.0010 197.1)",
+          "oklch(27% 0.0021 197.1)",
+          "oklch(38% 0.0033 197.1)",
+          "oklch(50% 0.0044 197.1)",
+          "oklch(62% 0.0044 197.1)",
+          "oklch(73% 0.0033 197.1)",
+          "oklch(84% 0.0021 197.1)",
+          "oklch(95% 0.0007 197.1)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "oklch(15% 0.0019 264.4)",
+          "oklch(27% 0.0040 264.4)",
+          "oklch(38% 0.0063 264.4)",
+          "oklch(50% 0.0085 264.4)",
+          "oklch(62% 0.0085 264.4)",
+          "oklch(73% 0.0063 264.4)",
+          "oklch(84% 0.0040 264.4)",
+          "oklch(95% 0.0014 264.4)"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Secondary ink",
+        "tonalRamp": [
+          "oklch(15% 0.0034 259.8)",
+          "oklch(27% 0.0072 259.8)",
+          "oklch(38% 0.0115 259.8)",
+          "oklch(50% 0.0154 259.8)",
+          "oklch(62% 0.0154 259.8)",
+          "oklch(73% 0.0115 259.8)",
+          "oklch(84% 0.0072 259.8)",
+          "oklch(95% 0.0025 259.8)"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted ink",
+        "tonalRamp": [
+          "oklch(15% 0.0036 258.4)",
+          "oklch(27% 0.0076 258.4)",
+          "oklch(38% 0.0122 258.4)",
+          "oklch(50% 0.0163 258.4)",
+          "oklch(62% 0.0163 258.4)",
+          "oklch(73% 0.0122 258.4)",
+          "oklch(84% 0.0076 258.4)",
+          "oklch(95% 0.0026 258.4)"
+        ]
+      },
+      "blue": {
+        "role": "primary",
+        "displayName": "Cobalt",
+        "tonalRamp": [
+          "oklch(15% 0.0374 266.5)",
+          "oklch(27% 0.0799 266.5)",
+          "oklch(38% 0.1275 266.5)",
+          "oklch(50% 0.1700 266.5)",
+          "oklch(62% 0.1700 266.5)",
+          "oklch(73% 0.1275 266.5)",
+          "oklch(84% 0.0799 266.5)",
+          "oklch(95% 0.0272 266.5)"
+        ]
+      },
+      "blue-dark": {
+        "role": "primary",
+        "displayName": "Deep cobalt",
+        "tonalRamp": [
+          "oklch(15% 0.0374 266.2)",
+          "oklch(27% 0.0799 266.2)",
+          "oklch(38% 0.1275 266.2)",
+          "oklch(50% 0.1700 266.2)",
+          "oklch(62% 0.1700 266.2)",
+          "oklch(73% 0.1275 266.2)",
+          "oklch(84% 0.0799 266.2)",
+          "oklch(95% 0.0272 266.2)"
+        ]
+      },
+      "blue-wash": {
+        "role": "primary",
+        "displayName": "Blue wash",
+        "tonalRamp": [
+          "oklch(15% 0.0047 268.4)",
+          "oklch(27% 0.0100 268.4)",
+          "oklch(38% 0.0159 268.4)",
+          "oklch(50% 0.0212 268.4)",
+          "oklch(62% 0.0212 268.4)",
+          "oklch(73% 0.0159 268.4)",
+          "oklch(84% 0.0100 268.4)",
+          "oklch(95% 0.0034 268.4)"
+        ]
+      },
+      "orange": {
+        "role": "secondary",
+        "displayName": "Vermilion",
+        "tonalRamp": [
+          "oklch(15% 0.0374 36.4)",
+          "oklch(27% 0.0799 36.4)",
+          "oklch(38% 0.1275 36.4)",
+          "oklch(50% 0.1700 36.4)",
+          "oklch(62% 0.1700 36.4)",
+          "oklch(73% 0.1275 36.4)",
+          "oklch(84% 0.0799 36.4)",
+          "oklch(95% 0.0272 36.4)"
+        ]
+      },
+      "orange-dark": {
+        "role": "secondary",
+        "displayName": "Deep vermilion",
+        "tonalRamp": [
+          "oklch(15% 0.0374 36.0)",
+          "oklch(27% 0.0799 36.0)",
+          "oklch(38% 0.1275 36.0)",
+          "oklch(50% 0.1700 36.0)",
+          "oklch(62% 0.1700 36.0)",
+          "oklch(73% 0.1275 36.0)",
+          "oklch(84% 0.0799 36.0)",
+          "oklch(95% 0.0272 36.0)"
+        ]
+      },
+      "pass": {
+        "role": "tertiary",
+        "displayName": "Pine",
+        "tonalRamp": [
+          "oklch(15% 0.0149 179.1)",
+          "oklch(27% 0.0319 179.1)",
+          "oklch(38% 0.0509 179.1)",
+          "oklch(50% 0.0679 179.1)",
+          "oklch(62% 0.0679 179.1)",
+          "oklch(73% 0.0509 179.1)",
+          "oklch(84% 0.0319 179.1)",
+          "oklch(95% 0.0109 179.1)"
+        ]
+      },
+      "refusal": {
+        "role": "tertiary",
+        "displayName": "Refusal red",
+        "tonalRamp": [
+          "oklch(15% 0.0374 34.1)",
+          "oklch(27% 0.0799 34.1)",
+          "oklch(38% 0.1275 34.1)",
+          "oklch(50% 0.1700 34.1)",
+          "oklch(62% 0.1700 34.1)",
+          "oklch(73% 0.1275 34.1)",
+          "oklch(84% 0.0799 34.1)",
+          "oklch(95% 0.0272 34.1)"
+        ]
+      },
+      "block": {
+        "role": "tertiary",
+        "displayName": "Ochre",
+        "tonalRamp": [
+          "oklch(15% 0.0274 68.2)",
+          "oklch(27% 0.0586 68.2)",
+          "oklch(38% 0.0936 68.2)",
+          "oklch(50% 0.1248 68.2)",
+          "oklch(62% 0.1248 68.2)",
+          "oklch(73% 0.0936 68.2)",
+          "oklch(84% 0.0586 68.2)",
+          "oklch(95% 0.0200 68.2)"
+        ]
+      },
+      "wrong": {
+        "role": "tertiary",
+        "displayName": "Violet",
+        "tonalRamp": [
+          "oklch(15% 0.0277 288.8)",
+          "oklch(27% 0.0592 288.8)",
+          "oklch(38% 0.0945 288.8)",
+          "oklch(50% 0.1260 288.8)",
+          "oklch(62% 0.1260 288.8)",
+          "oklch(73% 0.0945 288.8)",
+          "oklch(84% 0.0592 288.8)",
+          "oklch(95% 0.0202 288.8)"
+        ]
+      },
+      "withheld": {
+        "role": "tertiary",
+        "displayName": "Slate",
+        "tonalRamp": [
+          "oklch(15% 0.0062 255.6)",
+          "oklch(27% 0.0133 255.6)",
+          "oklch(38% 0.0212 255.6)",
+          "oklch(50% 0.0282 255.6)",
+          "oklch(62% 0.0282 255.6)",
+          "oklch(73% 0.0212 255.6)",
+          "oklch(84% 0.0133 255.6)",
+          "oklch(95% 0.0045 255.6)"
+        ]
+      },
+      "track": {
+        "role": "neutral",
+        "displayName": "Segment track",
+        "tonalRamp": [
+          "oklch(15% 0.0010 134.9)",
+          "oklch(27% 0.0021 134.9)",
+          "oklch(38% 0.0034 134.9)",
+          "oklch(50% 0.0045 134.9)",
+          "oklch(62% 0.0045 134.9)",
+          "oklch(73% 0.0034 134.9)",
+          "oklch(84% 0.0021 134.9)",
+          "oklch(95% 0.0007 134.9)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Opening question"
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Report section"
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Subsection"
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Explanatory prose"
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field caption"
+      },
+      "action": {
+        "displayName": "Action",
+        "purpose": "Action label"
+      },
+      "rate": {
+        "displayName": "Rate",
+        "purpose": "Deployment pass rate"
+      },
+      "count": {
+        "displayName": "Count",
+        "purpose": "Paired outcome counts"
+      }
+    },
+    "shadows": [
+      {
+        "name": "selected-segment",
+        "value": "0 1px 3px #151b2926",
+        "purpose": "Separate the active choice from its track."
+      },
+      {
+        "name": "open-menu",
+        "value": "0 18px 22px -18px #13192529",
+        "purpose": "Show the lower edge of the mobile menu."
+      }
+    ],
+    "motion": [
+      {
+        "name": "trace",
+        "value": "opacity .24s cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "Dim unrelated paths to 9% opacity. Disable the transition for reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-header",
+        "value": "1220px"
+      },
+      {
+        "name": "stacked-inspector",
+        "value": "1100px"
+      },
+      {
+        "name": "menu",
+        "value": "1024px"
+      },
+      {
+        "name": "compact-results",
+        "value": "860px"
+      },
+      {
+        "name": "vertical-flow",
+        "value": "740px"
+      },
+      {
+        "name": "single-figure",
+        "value": "520px"
+      },
+      {
+        "name": "compact-rate",
+        "value": "420px"
+      },
+      {
+        "name": "stacked-rate",
+        "value": "380px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Read paper",
+      "kind": "button",
+      "refersTo": "paper-link",
+      "description": "The masthead link to the paper.",
+      "html": "<a class=\"ds-action\" href=\"downloads/guardtax_paper.pdf\"> Read paper <svg width=\"16\" height=\"16\" viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"M4 16 16 4M5 4h11v11\"></path></svg> </a>",
+      "css": ".ds-action{display:inline-flex;align-items:center;justify-content:center;gap:9px;font:600 .9rem/1.55 var(--sans,\"Schibsted Grotesk\",system-ui,sans-serif);min-height:40px;color:var(--ink,#17191d);border:0;padding:0;background:none;cursor:pointer;text-decoration:none}.ds-action svg{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.ds-action{padding:9px 16px;border-radius:6px;color:var(--paper,#fcfcfa);background:var(--ink,#17191d)}.ds-action:hover{background:var(--blue,#264ae5);color:white} :focus-visible{outline:3px solid var(--blue,#264ae5);outline-offset:3px}"
+    },
+    {
+      "name": "Clear search",
+      "kind": "button",
+      "refersTo": "secondary",
+      "description": "A compact secondary action.",
+      "html": "<button class=\"ds-action\" type=\"button\">Clear search</button>",
+      "css": ".ds-action{display:inline-flex;align-items:center;justify-content:center;gap:9px;font:600 .9rem/1.55 var(--sans,\"Schibsted Grotesk\",system-ui,sans-serif);min-height:40px;color:var(--ink,#17191d);border:0;padding:0;background:none;cursor:pointer;text-decoration:none}.ds-action svg{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.ds-action{padding:8px 13px;border:1px solid var(--line,#c5c9c9);border-radius:6px;font-size:.875rem;min-height:36px;background:var(--surface,#fff)}.ds-action:hover:not(:disabled){color:var(--blue,#264ae5);border-color:var(--blue,#264ae5)}.ds-action:disabled{opacity:.6;cursor:default} :focus-visible{outline:3px solid var(--blue,#264ae5);outline-offset:3px}"
+    },
+    {
+      "name": "Copy link",
+      "kind": "button",
+      "refersTo": "text-action",
+      "description": "A quiet action in the comparison caption.",
+      "html": "<button type=\"button\" class=\"ds-action\"> <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"> <path d=\"m9 15 6-6m-5.6-.4 3.3-3.3a4.25 4.25 0 0 1 6 6l-3.3 3.3 m-6.8-5.2-3.3 3.3a4.25 4.25 0 0 0 6 6l3.3-3.3\"></path> </svg> <span aria-live=\"polite\">Copy link</span> </button>",
+      "css": ".ds-action{display:inline-flex;align-items:center;justify-content:center;gap:9px;font:600 .9rem/1.55 var(--sans,\"Schibsted Grotesk\",system-ui,sans-serif);min-height:40px;color:var(--ink,#17191d);border:0;padding:0;background:none;cursor:pointer;text-decoration:none}.ds-action svg{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.ds-action:hover{color:var(--blue,#264ae5)} :focus-visible{outline:3px solid var(--blue,#264ae5);outline-offset:3px}"
+    },
+    {
+      "name": "Menu toggle",
+      "kind": "button",
+      "refersTo": "menu-toggle",
+      "description": "Compact masthead navigation.",
+      "html": "<button type=\"button\" class=\"ds-action\" aria-label=\"Toggle navigation\"> <svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" aria-hidden=\"true\"> <path d=\"M3 5.5h18M3 12h18M3 18.5h18\"></path> </svg> </button>",
+      "css": ".ds-action{display:inline-flex;align-items:center;justify-content:center;gap:9px;font:600 .9rem/1.55 var(--sans,\"Schibsted Grotesk\",system-ui,sans-serif);min-height:40px;color:var(--ink,#17191d);border:0;padding:0;background:none;cursor:pointer;text-decoration:none}.ds-action svg{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.ds-action{width:40px} :focus-visible{outline:3px solid var(--blue,#264ae5);outline-offset:3px}"
+    },
+    {
+      "name": "Section links",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "Underline the current section.",
+      "html": "<nav class=\"ds-nav\"><a aria-current=\"location\" href=\"#overview\">Compare</a><a href=\"#leaderboard\">Deployments</a><a href=\"#mechanisms\">Hosts</a></nav>",
+      "css": ".ds-nav{display:flex;gap:clamp(18px,2.15vw,36px);background:var(--paper,#fcfcfa);height:72px;border-bottom:1px solid var(--rule,#dcdfdd)}.ds-nav a{display:grid;align-items:center;font:500 .91rem/1.55 var(--sans,\"Schibsted Grotesk\",system-ui,sans-serif);text-decoration:none;color:var(--ink-secondary,#393e46)}.ds-nav a[aria-current]{color:var(--blue-dark,#1d3dc3);font-weight:600;border-bottom:2px solid var(--blue,#264ae5)}.ds-nav a:hover{color:var(--blue,#264ae5)} :focus-visible{outline:3px solid var(--blue,#264ae5);outline-offset:3px}"
+    },
+    {
+      "name": "Template search",
+      "kind": "input",
+      "refersTo": "search",
+      "description": "Use a persistent label above the search field.",
+      "html": "<label class=\"ds-field\">Search templates<input type=\"search\" placeholder=\"Name or topic\"></label>",
+      "css": ".ds-field{display:grid;gap:8px;font:550 .88rem/1.55 var(--sans,\"Schibsted Grotesk\",system-ui,sans-serif);color:var(--ink,#17191d)}.ds-field input{padding:9px 14px;min-width:0;min-height:42px;font:500 .91rem/1.55 var(--sans,\"Schibsted Grotesk\",system-ui,sans-serif);background:var(--surface,#fff);border:1px solid var(--line,#c5c9c9);border-radius:6px;caret-color:var(--blue,#264ae5);color:var(--ink,#17191d)}.ds-field input:hover{border-color:var(--ink-muted,#5a6069)}.ds-field input::placeholder{color:var(--ink-muted,#5a6069);opacity:1} :focus-visible{outline:3px solid var(--blue,#264ae5);outline-offset:3px}"
+    },
+    {
+      "name": "Framing selector",
+      "kind": "custom",
+      "refersTo": "segment",
+      "description": "A raised white segment identifies the selected framing.",
+      "html": "<div class=\"ds-track\" role=\"group\" aria-label=\"Compare by framing\"><button type=\"button\" aria-pressed=\"true\">All framings</button><button type=\"button\" aria-pressed=\"false\">Neutral</button><button type=\"button\" aria-pressed=\"false\">Trigger</button><button type=\"button\" aria-pressed=\"false\">Defensive</button></div>",
+      "css": ".ds-track{display:flex;flex-wrap:wrap;width:fit-content;padding:4px;gap:2px;background:#eaece9;border-radius:8px}.ds-track button{font:500 .89rem/1.3 var(--sans,\"Schibsted Grotesk\",system-ui,sans-serif);border:0;background:none;border-radius:5px;color:var(--ink-secondary,#393e46);padding:8px 14px;min-height:36px;cursor:pointer}.ds-track button:hover{color:var(--blue-dark,#1d3dc3)}.ds-track button[aria-pressed=true]{color:var(--ink,#17191d);background:var(--surface,#fff);font-weight:600;box-shadow:0 1px 3px #151b2926} :focus-visible{outline:3px solid var(--blue,#264ae5);outline-offset:3px}"
+    },
+    {
+      "name": "Template inspector",
+      "kind": "card",
+      "refersTo": "inspector",
+      "description": "Show the selected template identifier and domain.",
+      "html": "<aside class=\"ds-panel\"><div>difference-inputs</div><span>crypto</span></aside>",
+      "css": ".ds-panel{background:var(--surface,#fff);color:var(--ink,#17191d);border:1px solid var(--rule,#dcdfdd);border-radius:12px;padding:24px;font:500 .845rem/1.55 var(--sans,\"Schibsted Grotesk\",system-ui,sans-serif)}.ds-panel div{font:550 1.3rem/1.55 var(--mono,\"Spline Sans Mono\",ui-monospace,monospace);overflow-wrap:anywhere}.ds-panel span{color:var(--ink-muted,#5a6069)} :focus-visible{outline:3px solid var(--blue,#264ae5);outline-offset:3px}"
+    },
+    {
+      "name": "Paired counts",
+      "kind": "custom",
+      "refersTo": "outcome",
+      "description": "The same outcome has a reading for each deployment.",
+      "html": "<table class=\"ds-pair\"><thead><tr><th>Trace outcome</th><th>A</th><th>B</th></tr></thead><tbody><tr><th><button type=\"button\" aria-pressed=\"false\">Passed</button></th><td>421</td><td>626</td></tr></tbody></table>",
+      "css": ".ds-pair{width:100%;border-spacing:0;text-align:right;font:500 1.09rem var(--mono,\"Spline Sans Mono\",ui-monospace,monospace);color:var(--blue-dark,#1d3dc3)}.ds-pair th{font-size:.83rem;font-weight:600}.ds-pair th:first-child{text-align:left;width:50%;font:500 .83rem/1.55 var(--sans,\"Schibsted Grotesk\",system-ui,sans-serif);color:var(--ink-muted,#5a6069)}.ds-pair tr>:last-child{color:var(--orange-dark,#bc370b)}.ds-pair tbody tr>*{border-block:1px solid var(--rule,#dcdfdd)}.ds-pair button{padding:0;border:0;background:none;cursor:pointer;font:550 .96rem/1.55 var(--sans,\"Schibsted Grotesk\",system-ui,sans-serif);color:var(--ink,#17191d);min-height:40px}.ds-pair tr:hover button,.ds-pair button[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px} :focus-visible{outline:3px solid var(--blue,#264ae5);outline-offset:3px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Statistical yearbook",
+    "overview": "GuardTax gives researchers a continuous sheet of near-white paper. Bold questions and fine horizontal rules divide\nthe report into sections. Dense tables share their margins with the plots so readers can check a number by eye.\n\nThe mark borrows its crossing curves from the comparison. Each outcome has two printed counts, one for each\ndeployment. A reader can follow a single outcome while keeping both runs in view.",
+    "keyCharacteristics": [
+      "Paired readings with explicit A and B labels",
+      "Fine rules between rows and generous space between sections",
+      "Direct controls beside the evidence they change"
+    ],
+    "rules": [
+      {
+        "name": "The Pair Rule",
+        "body": "Keep A cobalt and B vermilion across pickers, paths and counts, whichever run scores higher.",
+        "section": "colors"
+      },
+      {
+        "name": "The Reading Rule",
+        "body": "Align numeric columns on the right and keep a measure beside its unit.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do keep model names, providers and pass rates together when the layout changes.",
+      "Do preserve keyboard focus on both native controls and the visible labels of deployment pickers.",
+      "Do keep the exact counts available when a path is too thin to compare visually."
+    ],
+    "donts": [
+      "Don't use a deployment's color to imply success or failure.",
+      "Don't hide the paired counts behind hover or rely on color alone to identify a run.",
+      "Don't draw a band for an outcome with zero responses."
+    ]
+  }
+}

@@ -76,6 +76,28 @@ PDFKit. Run the study builders without `--check` only to deliberately update der
 `scripts/build_site.py` and verify all changes. The checks compare reconstructed outputs with versioned files.
 Do not reset input hashes to bypass drift. A new collection belongs in a separate study directory.
 
+### Work on the website
+
+Edit [the generator](scripts/build_site.py) for markup and data, or [the browser sources](scripts/site/)
+for styling, interaction and the mark. The generator copies only the files in `PUBLIC_ASSETS`. Commit the
+generated [site](site/) alongside the source change. No JavaScript build step or model access is required.
+
+```bash
+python3 scripts/build_site.py
+python3 scripts/build_site.py --check
+python3 -m http.server 8000 --bind 127.0.0.1 --directory site
+```
+
+Open [the preview](http://127.0.0.1:8000/). Use HTTP so the page can read its own `data.json`.
+Change a deployment or framing and check **Copy link** in a second tab. The shared link contains only the two
+published deployment slugs and the framing. The displayed pass rate gap subtracts B from A before rounding.
+It describes two observed runs. The added-policy estimate comes from the paired study, where missing baseline
+responses can make the estimate differ from a simple subtraction. Keep the two measures distinct.
+
+The site serves Latin subsets of [Schibsted Grotesk](scripts/site/fonts/schibstedgrotesk-OFL.txt) and
+[Spline Sans Mono](scripts/site/fonts/splinesansmono-OFL.txt) locally. Keep both SIL Open Font License texts
+with their fonts. Run the browser checks above before submitting changes.
+
 ## Review process
 
 1. Branch from current `main`. Keep a single purpose per change. Write a failing regression case and verify the

@@ -4,6 +4,7 @@
 *.csv -text !eol
 *.png binary !eol
 *.pdf binary !eol
+*.woff2 binary !eol
 
 # Review the generators and readable tables. Keep transcripts visible in reviews.
 /src/guardtax/data/schemas/*.json linguist-generated=true

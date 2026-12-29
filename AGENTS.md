@@ -35,6 +35,7 @@ Tests use pytest, Hypothesis and independent SymPy checks. The integration job e
 - Preserve order in the **combined** template tuple. Appending to the math tuple shifts later crypto contexts. Each oracle in `tests/test_answers_independently.py` must differ from its generator.
 - The independent unit is the template. Missing contrasts are null. A null `mde` means no variation, never certainty. Do not display a zero-width interval.
 - Every `RunSettings` change, including the version, blocks resume. Preserve the original tasks, responses and manifests. Never edit release inputs to make verification pass.
+- Edit [site markup and data](scripts/build_site.py) or [browser assets](scripts/site/), then run `python3 scripts/build_site.py`. Commit the regenerated `site/` with the sources. Test with the [offline browser checks](CONTRIBUTING.md#verify-published-evidence-and-browser-behavior).
 
 Use two spaces, 120 columns, full type hints, strict mypy and Ruff. Prefer verbs for functions and descriptive nouns for data. Explain the reason for non-obvious choices. Give operator mistakes an actionable `ValueError` (CLI exit 2). Store request failures as `error` rows (exit 1). Reproduce bugs in tests first. Use imperative commit subjects and record user-visible changes in the changelog.
 

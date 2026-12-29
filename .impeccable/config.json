@@ -9,17 +9,8 @@
         "files": [
           "site/index.html"
         ],
-        "createdAt": "2026-12-29T13:12:27.919Z",
-        "reason": "Codex review: all five section dividers have 40 to 60 CSS pixels of measured bottom padding from padding-block. The mobile browser test checks the actual gap."
-      },
-      {
-        "rule": "broken-image",
-        "value": "*",
-        "files": [
-          "site/index.html"
-        ],
-        "createdAt": "2026-12-29T13:12:27.934Z",
-        "reason": "Codex review: the single unsourced image is inside a closed dialog. The viewer sets its source and alt before showModal. The browser test opens and decodes all seven local SVGs."
+        "createdAt": "2026-12-29T14:08:31.396Z",
+        "reason": "Codex measured the three full-width sections. Their centered .container gives both sides 16px at 320px, 19.5px at 390px and 72px at 1440px. The offline browser test checks the insets."
       }
     ]
   }
