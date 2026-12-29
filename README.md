@@ -13,6 +13,8 @@
 
 <p align="center">
   <a href="#quickstart">Quickstart</a> ·
+  <a href="https://abdelstark.github.io/guardtax/">Benchmark site</a> ·
+  <a href="paper/final/guardtax_paper.pdf">Paper (PDF)</a> ·
   <a href="docs/METHODOLOGY.md">Methodology</a> ·
   <a href="docs/DATASET.md">Dataset</a> ·
   <a href="docs/USAGE.md">Usage</a> ·
@@ -98,7 +100,7 @@ The core set has 38 templates, 228 problems and 684 prompts, half math and half 
 
 ## Status
 
-**Beta.** GuardTax supports paired comparisons of a specified guardrail against a baseline. Review a sample of the graded responses before interpreting the comparison. Public rankings require the validation described in the [roadmap](ROADMAP.md). The [changelog](CHANGELOG.md) says which versions can be compared.
+**Beta.** GuardTax supports paired comparisons of a specified guardrail against a baseline as well as single-run framing evaluations across deployed providers. Review a sample of the graded responses before interpreting a comparison. Independent two-human blind label validation ([Roadmap Milestone 1](ROADMAP.md)) remains open, so published results should not be presented as a validated public model ranking until that annotation is complete. The [changelog](CHANGELOG.md) says which versions can be compared.
 
 ## Limits
 
@@ -114,11 +116,14 @@ The core set has 38 templates, 228 problems and 684 prompts, half math and half 
 
 | | |
 | --- | --- |
+| [Benchmark site](https://abdelstark.github.io/guardtax/) | Interactive leaderboard, template heatmap, figures and downloads |
+| [Paper (PDF)](paper/final/guardtax_paper.pdf) ([package](paper/final/README.md)) | Unified 26-page manuscript covering the 17-run deployed study and 4-model OpenRouter pilot |
 | [Methodology](docs/METHODOLOGY.md) | Definitions, grading rules, statistics, what to publish |
 | [Dataset card](docs/DATASET.md) | Contents, checks, content boundary, private sets |
 | [Usage](docs/USAGE.md) | Models, guardrails, commands, troubleshooting |
 | [Extending](docs/EXTENDING.md) | Code structure, new templates, providers and guardrails |
 | [Roadmap](ROADMAP.md) | Current state, milestones, known limitations |
+| [Deployed-provider evaluation](results/deployed/README.md) ([report](results/deployed/DEPLOYED_NERFING_REPORT.md)) | December 2026 17-run `passthrough` evaluation across 1P, 3P cross-host and open-weight deployments |
 | [Pilot results](results/openrouter/README.md) | December 2026 OpenRouter pilot package, tables, figures and validation status |
 | [Related work](docs/LANDSCAPE.md) | Neighboring evals and when to use them instead |
 

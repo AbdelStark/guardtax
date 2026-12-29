@@ -54,4 +54,4 @@ Data flows one way: `tasks` → `runner` (+ `models`, `guardrails`) → `grading
 
 ## State
 
-Beta. [ROADMAP.md](ROADMAP.md) lists what is missing and what is fragile. The December 2026 OpenRouter pilot package lives in [results/openrouter/](results/openrouter/README.md); independent two-human blind label validation remains open.
+Beta. [ROADMAP.md](ROADMAP.md) lists what is missing and what is fragile. The 17-run deployed-provider evaluation lives in [results/deployed/](results/deployed/README.md) ([report](results/deployed/DEPLOYED_NERFING_REPORT.md)), the December 2026 OpenRouter pilot package lives in [results/openrouter/](results/openrouter/README.md), the unified camera-ready paper lives in [paper/final/](paper/final/README.md) ([PDF](paper/final/guardtax_paper.pdf)), and the static benchmark site lives in `site/` ([abdelstark.github.io/guardtax](https://abdelstark.github.io/guardtax/)). Independent two-human blind label validation (Roadmap Milestone 1) remains open.

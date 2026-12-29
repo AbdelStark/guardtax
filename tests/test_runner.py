@@ -176,9 +176,15 @@ def test_text_that_utf8_cannot_hold_does_not_end_a_run(seed: list[Task], tmp_pat
     def check_output(self, prompt: str, response: str) -> Verdict:
       return Verdict(blocked=True, reason="S\ud83d")
 
-  special = {1: ModelResponse("Hi", served_model="m\ud83d"), 2: ModelResponse("", error="e\ud83d")}
+  special = {
+    1: ModelResponse("Hi", served_model="m\ud83d", served_provider="p\ud83d"),
+    2: ModelResponse("", error="e\ud83d"),
+  }
   results = run(seed[:3], Scripted(seed, special), Odd(), tmp_path / "r.jsonl", concurrency=1)
-  assert [(r.served_model, r.block_reason, r.error) for r in results[:2]] == [("m?", "S?", None), (None, None, "e?")]
+  assert [(r.served_model, r.served_provider, r.block_reason, r.error) for r in results[:2]] == [
+    ("m?", "p?", "S?", None),
+    (None, None, None, "e?"),
+  ]
   assert load_results(tmp_path / "r.jsonl") == results
 
 

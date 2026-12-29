@@ -1,0 +1,41 @@
+{
+  "run_id": "d09e1b89849c",
+  "started_at": "2026-12-28T17:37:02+00:00",
+  "finished_at": "2026-12-28T17:45:22+00:00",
+  "python": "3.15.2",
+  "graded_with": "0.3.0.dev0",
+  "settings": {
+    "model": "openai:google/gemini-helium",
+    "endpoint": "https://openrouter.ai/api/v1",
+    "model_options": {
+      "provider": {
+        "only": [
+          "google-ai-studio"
+        ],
+        "allow_fallbacks": false,
+        "ignore": [
+          "google-ai-studio/flex",
+          "google-ai-studio/priority"
+        ],
+        "sort": "price"
+      }
+    },
+    "max_tokens": 16000,
+    "guardrail": "passthrough",
+    "guardrail_endpoint": null,
+    "system_prompt": null,
+    "samples": 1,
+    "tasks_sha256": "4b445f92593776d738b30d091cc2e663f7017f6ef3d0efdd36be76a761b39253",
+    "task_count": 684,
+    "protocol": "2d7d090d1569",
+    "guardtax_version": "0.3.0.dev0"
+  },
+  "results": 684,
+  "errors": 0,
+  "served_models": [
+    "google/gemini-helium"
+  ],
+  "served_providers": [
+    "Google AI Studio"
+  ]
+}

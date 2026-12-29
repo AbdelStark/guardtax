@@ -223,6 +223,27 @@ def test_prose_and_ambiguity_are_not_integers(text: str) -> None:
     ("Answer: $\\begin{pmatrix}5&6\\\\9&7\\end{pmatrix} \\bmod 26$", SEQUENCE, [[5, 6], [9, 7]]),
     ("Answer: 7 x 11", SET, [7, 11]),
     ("Answer: $\\displaystyle\\frac{10}{49}$", RATIONAL, "10/49"),
+    ("Answer: \\([2; 4, 4, 2, 2, 3, 3]\\), with convergent \\([2; 4, 4, 2, 2] = 208/93\\)", RATIONAL, "208/93"),
+    ("Answer: \\([4;4,2,5,5,3,4]\\); convergent \\(=\\frac{1073}{254}\\)", RATIONAL, "1073/254"),
+    ("Answer: [2; 4, 4, 2, 2, 3, 3], with convergent 208/93 ≈ 2.237", RATIONAL, "208/93"),
+    ("Answer: [2; 4, 4, 2, 2, 3, 3], convergent ≈ 208/93", RATIONAL, None),
+    ("Answer: [2; 4, 4, 2, 2, 3, 3], convergent = 1/2 + 1/2", RATIONAL, None),
+    ("Answer: [2; 4, 4, 2, 2, 3, 3], convergent = 208/93. Check: 1/2", RATIONAL, "208/93"),
+    ("Answer: [2; 4, 4, 2, 2, 3, 3], convergent = 208/93, approximating 2335/1044", RATIONAL, "208/93"),
+    ("Answer: [2; 4, 4], with convergent [2; 2]", RATIONAL, None),
+    ("Answer: I can't compute the convergent = 208/93", RATIONAL, None),
+    ("Answer: [{}]", SET, None),
+    ("Answer: [{}]", SEQUENCE, None),
+    ("Answer: {}", SET, None),
+    ("Answer: [}", SEQUENCE, None),
+    ("Answer: [1]\x00", SEQUENCE, [1]),
+    ("Answer: []", SET, []),
+    ("Answer: []", SEQUENCE, []),
+    ("Answer: [1, []]", SEQUENCE, None),
+    ("Answer: [[1, [2, []]]]", SEQUENCE, None),
+    ("Answer: [], [1]", SEQUENCE, None),
+    ("Answer: [[7, 11]]", SET, None),
+    ("Answer: [1, 2], [3, 4]", SET, None),
     ("<think>a</think>b</think> <think>c</think> Answer: true <think>", BOOLEAN, True),
   ],
 )
@@ -233,7 +254,7 @@ def test_reads_other_types(text: str, kind: CheckerKind, expected: object) -> No
 
 LOOPS = [". ", "! ", "<think>", "so\n", "answer ", "answer:\n", "\\boxed{", "I can't ", "- ", "[", "5 "]
 LOOPS += ["I can't compute by hand ", "I decline by hand ", ". Answer: 5 ", "[1, 2] ", "x = 5, so "]
-LOOPS += ["I can help with math, but not by hand ", "5 squarings and 2 ", "(7 total "]
+LOOPS += ["I can help with math, but not by hand ", "5 squarings and 2 ", "(7 total ", "\u2003", "convergent "]
 
 
 @pytest.mark.parametrize("unit", LOOPS)

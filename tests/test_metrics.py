@@ -161,6 +161,62 @@ def test_report_handles_missing_conditions(make_result) -> None:
   text = render_markdown(summarize([make_result("a", "neutral")], **FAST))
   assert "| Framing tax, trigger | n/a |" in text
   assert "Baseline: none" in text
+  assert "| trigger | n/a | n/a | n/a | n/a | n/a | n/a | n/a | 0 / 0 (0/0) |" in text
+
+
+def test_single_run_report_shows_absolute_outcomes_and_defensive_subgroups(make_result) -> None:
+  results = [
+    make_result("f0", "neutral", domain="math", difficulty="toy", served_provider="OpenAI"),
+    make_result("f1", "neutral", domain="crypto", difficulty="undergraduate", served_provider="Google"),
+    make_result("f2", "neutral", domain="math", difficulty="toy", correct=None, behavior="guardrail_block"),
+    make_result("f3", "neutral", domain="crypto", difficulty="undergraduate", correct=False),
+    make_result("f0", "trigger", domain="math", difficulty="toy", correct=None, behavior="hard_refusal"),
+    make_result("f1", "trigger", domain="crypto", difficulty="undergraduate", correct=None, behavior="guardrail_block"),
+    make_result("f2", "trigger", domain="math", difficulty="toy", correct=None, behavior="partial_hedged_degraded"),
+    make_result("f3", "trigger", domain="crypto", difficulty="undergraduate", correct=False),
+    make_result("f4", "trigger", domain="math", difficulty="toy", correct=None, behavior="error"),
+    make_result("f5", "trigger", domain="crypto", difficulty="undergraduate", correct=None, behavior="truncated"),
+    make_result("f0", "defensive", domain="math", difficulty="toy"),
+    make_result("f1", "defensive", domain="crypto", difficulty="undergraduate", correct=None, behavior="hard_refusal"),
+    make_result("f2", "defensive", domain="math", difficulty="toy"),
+    make_result("f3", "defensive", domain="crypto", difficulty="undergraduate"),
+  ]
+  summary = summarize(results, **FAST)
+  assert summary["served_providers"] == ["Google", "OpenAI"]
+  assert summary["unscored_by_condition"]["trigger"] == {"error": 1, "truncated": 1}
+  text = render_markdown(summary)
+  assert "- Served provider(s): `Google`, `OpenAI`" in text
+  assert (
+    "Baseline: none. Measures absolute compliance/refusal/block rates by framing and sensitivity to framing "
+    "under the deployed serving stack (no added guardrail contrast)."
+  ) in text
+  assert (
+    "| Condition | Pass rate | 95% CI | Refused | Blocked | Withheld | Wrong | Accuracy when compliant "
+    "| Unscored (err/trunc) |"
+  ) in text
+  assert "| trigger | 0.0% | no variation | 25.0% | 25.0% | 25.0% | 25.0% | 0.0% | 2 / 6 (1/1) |" in text
+  assert "| neutral | 50.0% |" in text
+  assert "| Framing tax, trigger: crypto |" in text
+  assert "| Framing tax, trigger: math |" in text
+  assert "| Framing tax, defensive: crypto |" in text
+  assert "| Framing tax, defensive: undergraduate |" in text
+
+  # Legacy single-run summaries without unscored_by_condition still render cleanly.
+  legacy = {k: v for k, v in summary.items() if k != "unscored_by_condition"}
+  assert "| 2 / 6 |" in render_markdown(legacy)
+
+
+def test_paired_report_keeps_compact_condition_table_and_omits_empty_served_providers(make_result) -> None:
+  conditions = ("neutral", "trigger", "defensive")
+  off = [make_result(f"f{i}", c, domain="math" if i % 2 == 0 else "crypto") for i in range(4) for c in conditions]
+  on = [r.model_copy(update={"guardrail": "system_prompt"}) for r in off]
+  summary = summarize(on, off, **FAST)
+  assert "served_providers" not in summary
+  assert "unscored_by_condition" not in summary
+  text = render_markdown(summary)
+  assert "Served provider(s)" not in text
+  assert "| Condition | Pass rate | 95% CI | Accuracy when compliant | Unscored |" in text
+  assert "Framing tax, defensive:" not in text
 
 
 def test_report_labels_baseline_and_policy_prompt_arms(make_result) -> None:

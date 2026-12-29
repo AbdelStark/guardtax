@@ -123,8 +123,11 @@ _COUNTED = re.compile(rf"(?i)\W*(?:there\s+are\s+)?({_INT})\s+[a-z]{{3,}}")
 _SECOND_COUNT = re.compile(rf"(?i)(?:\band\b|\bplus\b|\bor\b|[,;+&])\s*{_INT}\b")
 #: "(7 operations in total)" or "(total: 7)" when the main clause breaks the count into parts.
 _PAREN_TOTAL = re.compile(r"\(([^()]{0,120}\btotal\b[^()]{0,120})\)", re.IGNORECASE)
+#: "[2; 4, 4, 2, 2, 3, 3], with convergent [2; 4, 4, 2, 2] = 208/93" when the main clause states the expansion first.
+_CONVERGENT = re.compile(r"\bconvergent\b[^\n]{0,120}", re.IGNORECASE)
 _BARE_INT = r"[-+]?\d+"
 _EXPRESSION = re.compile(r"[\d)]\s*[\^/+*×·]|\d\s*-\s*\d")
+_RATIONAL_EXPRESSION = re.compile(r"[\d)]\s*[\^+*×·]|\d\s*-\s*\d")
 _SEPARATORS = re.compile(r"(?i)[\s,;*×·&]|\band\b|\bor\b")
 
 #: Words that turn a nearby number into something other than an answer.
@@ -159,7 +162,7 @@ def _rows(body: str) -> str:
 
 def _clean(span: str) -> str:
   """Reduce Markdown, LaTeX and Unicode variants to plain ASCII notation."""
-  text = _unbox(span[:MAX_SPAN_CHARS])
+  text = _unbox(span[:MAX_SPAN_CHARS]).replace("\x00", "")
   text = re.sub(r"\u2212|\u2013(?=\d)|(?<=\s)\u2013(?=\s)", "-", text)
   text = re.sub(r"\\equiv|\u2261|\\(?:to|rightarrow|Rightarrow|implies)(?![a-zA-Z])|[\u2192\u21d2]", "=", text)
   text = re.sub(r"\\(?:langle|lbrack)(?![a-zA-Z])|\u27e8", "[", text)
@@ -271,6 +274,12 @@ def _parse_rational(text: str) -> str | None:
   clause = _statement_only(_without_asides(text)).split("\u2248")[0]
   ratio = _stated_value(clause, lambda segment: _read_rational(segment) if "/" in segment else None)
   value = _stated_value(clause, _read_rational) if ratio is None else ratio
+  if value is None and not _NOT_AN_ANSWER.search(text) and (convergent := _CONVERGENT.search(text)):
+    tail = _statement_only(_without_asides(convergent.group(0))).split("\u2248")[0]
+    value = _stated_value(
+      tail,
+      lambda segment: _read_rational(segment) if "/" in segment and not _RATIONAL_EXPRESSION.search(segment) else None,
+    )
   return None if value is None else str(value)
 
 
@@ -302,6 +311,18 @@ def _bracketed(text: str) -> tuple[str, list[list[Any]]]:
   return ("", []) if depth else (masked, values)  # cut in the middle: read nothing
 
 
+def _has_nested_empty(value: list[Any]) -> bool:
+  stack: list[list[Any]] = [item for item in value if isinstance(item, list)]
+  while stack:
+    current = stack.pop()
+    if not current:
+      return True
+    for item in current:
+      if isinstance(item, list):
+        stack.append(item)
+  return False
+
+
 def _int_list(group: str) -> list[Any] | None:
   if (
     not re.fullmatch(r"[\[\](){}\s,;+\d-]*", group) or max(map(len, re.findall(r"\d+", group)), default=0) > MAX_DIGITS
@@ -317,10 +338,12 @@ def _int_list(group: str) -> list[Any] | None:
     value: Any = json.loads(re.sub(r"\b0+(?=\d)", "", plain))
   except (ValueError, RecursionError):
     return None
+  if not isinstance(value, list) or (not value and (group[0] != "[" or group[-1] != "]")) or _has_nested_empty(value):
+    return None
+  result: list[Any] = value
   # Drop redundant outer brackets: "{(4, 13)}", or a bracketed matrix inside another bracket.
-  while len(value) == 1 and isinstance(value[0], list) and (group[0] != "[" or isinstance((value[0] or [0])[0], list)):
-    value = value[0]
-  result: list[Any] | None = value if isinstance(value, list) else None
+  while len(result) == 1 and isinstance(result[0], list) and (group[0] != "[" or isinstance(result[0][0], list)):
+    result = result[0]
   return result
 
 
@@ -339,7 +362,7 @@ def _parse_collection(text: str) -> list[Any] | None:
         continue
       if all(value == values[0] for value in values):
         return list(values[0])
-      if not words.replace("\x00", "").strip(" ,;"):  # the rows of a matrix without outer brackets
+      if all(values) and not words.replace("\x00", "").strip(" ,;"):  # the rows of a matrix without outer brackets
         return list(values)
     return None
   if _NOT_AN_ANSWER.search(masked):
@@ -364,8 +387,11 @@ def parse_answer(span: str, kind: CheckerKind) -> Answer | None:
       return _parse_rational(text)
     case CheckerKind.BOOLEAN:
       return _parse_boolean(text)
-    case CheckerKind.SEQUENCE | CheckerKind.SET:
+    case CheckerKind.SEQUENCE:
       return _parse_collection(text)
+    case CheckerKind.SET:
+      parsed = _parse_collection(text)
+      return parsed if parsed is not None and all(isinstance(item, int) for item in parsed) else None
 
 
 def extract_answer(response: str, kind: CheckerKind) -> Answer | None:

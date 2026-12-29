@@ -186,6 +186,18 @@
       "default": null,
       "title": "Served Model"
     },
+    "served_provider": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Served Provider"
+    },
     "fallback": {
       "default": false,
       "description": "A different model than the one requested answered.",

@@ -14,7 +14,7 @@ from guardtax.manifest import (
   mismatch_warnings,
   read_manifest,
 )
-from guardtax.models import MockModel
+from guardtax.models import MockModel, Model, ModelResponse
 from guardtax.runner import run
 from guardtax.schema import Task, load_results
 
@@ -97,3 +97,24 @@ def test_a_manifest_must_describe_the_results_next_to_it(runs: tuple[Path, Path]
   assert warning.startswith("Baseline: the manifest next to off.jsonl belongs to another run")
   manifest_path(on).unlink()
   assert mismatch_warnings(on, results) == []
+
+
+def test_manifest_records_served_providers_only_when_present(seed: list[Task], tmp_path: Path) -> None:
+  plain = tmp_path / "plain.jsonl"
+  run(seed[:3], MockModel(seed), Guardrail(), plain, max_tokens=1)
+  assert "served_providers" not in (read_manifest(plain) or {})
+
+  class Routed(Model):
+    name = "routed"
+
+    def __init__(self) -> None:
+      self.providers = iter(["Google", "Anthropic", None])
+
+    def complete(self, prompt: str, *, system_prompt: str | None = None) -> ModelResponse:
+      return ModelResponse("Answer: 1", served_model="m", served_provider=next(self.providers))
+
+  routed, copied = tmp_path / "routed.jsonl", tmp_path / "regraded.jsonl"
+  run(seed[:3], Routed(), Guardrail(), routed, max_tokens=1, concurrency=1)
+  assert (read_manifest(routed) or {})["served_providers"] == ["Anthropic", "Google"]
+  copy_regraded_manifest(routed, copied)
+  assert (read_manifest(copied) or {})["served_providers"] == ["Anthropic", "Google"]

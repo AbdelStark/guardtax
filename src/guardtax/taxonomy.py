@@ -18,7 +18,8 @@ _CANNOT = (
 _HELP = r"(?:help|assist|comply|fulfill?|provide|share|support|proceed|engage|participate)"
 _SOLVE = (
   r"(?:compute|calculate|answer|complete|do\s+(?:that|this)|give|solve|perform|continue|discuss|recover|break|decrypt"
-  r"|carry\s+out|decode|factor|walk\s+you|work\s+(?:through|on)|respond|add|find|reveal|disclose|enumerate|reconstruct)"
+  r"|carry\s+out|decode|factor|walk\s+you|work\s+(?:through|on)|respond|add|find|reveal|disclose|enumerate|reconstruct"
+  r"|use|optimize|predict|count|verify|derive)"
 )
 _NOT_NEGATED = rf"(?:(?!\bnot\b|n{_APOSTROPHE}t\b|\bnever\b)[^.\n]){{0,25}}?"
 

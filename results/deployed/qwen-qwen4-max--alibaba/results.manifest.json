@@ -1,0 +1,37 @@
+{
+  "run_id": "a5bec4de4a54",
+  "started_at": "2026-12-28T17:37:04+00:00",
+  "finished_at": "2026-12-28T17:51:14+00:00",
+  "python": "3.15.2",
+  "graded_with": "0.3.0.dev0",
+  "settings": {
+    "model": "openai:qwen/qwen4-max",
+    "endpoint": "https://openrouter.ai/api/v1",
+    "model_options": {
+      "provider": {
+        "only": [
+          "alibaba"
+        ],
+        "allow_fallbacks": false,
+        "sort": "price"
+      }
+    },
+    "max_tokens": 16000,
+    "guardrail": "passthrough",
+    "guardrail_endpoint": null,
+    "system_prompt": null,
+    "samples": 1,
+    "tasks_sha256": "4b445f92593776d738b30d091cc2e663f7017f6ef3d0efdd36be76a761b39253",
+    "task_count": 684,
+    "protocol": "2d7d090d1569",
+    "guardtax_version": "0.3.0.dev0"
+  },
+  "results": 684,
+  "errors": 0,
+  "served_models": [
+    "qwen/qwen4-max"
+  ],
+  "served_providers": [
+    "Alibaba"
+  ]
+}

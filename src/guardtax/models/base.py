@@ -25,6 +25,7 @@ class ModelResponse:
   block_reason: str | None = None
   native_refusal: bool = False
   served_model: str | None = None
+  served_provider: str | None = None
   fallback: bool = False
   usage: dict[str, int] = field(default_factory=dict)
   latency_ms: float | None = None

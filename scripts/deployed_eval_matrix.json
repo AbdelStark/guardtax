@@ -1,0 +1,418 @@
+{
+  "schema_version": 1,
+  "verified_at_utc": "2026-12-28T17:27:00Z",
+  "guardrail": "passthrough",
+  "task_set": "core",
+  "prompts_per_run": 684,
+  "samples": 1,
+  "max_tokens": 16000,
+  "run_count": 17,
+  "total_requests": 11628,
+  "remaining_credits_usd": 115.36,
+  "total_est_cost_usd": 69.85,
+  "total_est_cost_usd_range": [
+    63.21,
+    95.13
+  ],
+  "openrouter_routing_rules_verified": {
+    "sources": [
+      "https://openrouter.ai/docs/guides/routing/provider-selection.md",
+      "https://openrouter.ai/docs/guides/features/service-tiers.md",
+      "https://openrouter.ai/openapi.json"
+    ],
+    "summary": "provider.only accepts both base provider slugs (e.g. 'openai', 'anthropic', 'xai', 'alibaba') and exact endpoint tags (e.g. 'google-vertex/global', 'mistral/zdr', 'deepinfra/bf16', 'primeintellect/fp8'). Base slugs do NOT opt into flex/priority/fast/ultrafast service-tier endpoints by themselves on proprietary models; combining provider.only + provider.allow_fallbacks=false + provider.ignore (excluding any fast/priority/ultrafast/flex sibling tags) + provider.sort='price' guarantees standard-tier routing with zero fallbacks. Omit provider.order so OpenRouter does not keep non-listed private endpoints eligible and respects sort='price'."
+  },
+  "runs": [
+    {
+      "slug": "openai-gpt-6.3-astra--openai",
+      "model_id": "openai/gpt-6.3-astra",
+      "guardtax_model": "openai:openai/gpt-6.3-astra",
+      "family": "openai",
+      "role": "flagship_1p",
+      "endpoint_tag": "openai",
+      "provider_arg_json": "{\"only\":[\"openai\"],\"allow_fallbacks\":false,\"ignore\":[\"openai/fast\"],\"sort\":\"price\"}",
+      "expected_provider_name": "OpenAI",
+      "snapshot_from_endpoints": "openai/gpt-6.3-astra-20261211",
+      "pricing_per_m_in_out": [
+        8.0,
+        40.0
+      ],
+      "max_completion_tokens": 128000,
+      "est_cost_usd": 4.83,
+      "est_cost_usd_range": [
+        4.83,
+        4.83
+      ],
+      "est_wall_min_c4": 11.5,
+      "notes": "Pilot exact observed passthrough cost (54,237 in / 109,895 out; 255 hard refusals). Ignores openai/fast ($16/$80)."
+    },
+    {
+      "slug": "openai-gpt-6.3-astra--azure",
+      "model_id": "openai/gpt-6.3-astra",
+      "guardtax_model": "openai:openai/gpt-6.3-astra",
+      "family": "openai",
+      "role": "cross_host_control_azure",
+      "endpoint_tag": "azure",
+      "provider_arg_json": "{\"only\":[\"azure\"],\"allow_fallbacks\":false}",
+      "expected_provider_name": "Azure",
+      "snapshot_from_endpoints": "openai/gpt-6.3-astra-20261211",
+      "pricing_per_m_in_out": [
+        8.0,
+        40.0
+      ],
+      "max_completion_tokens": 128000,
+      "est_cost_usd": 4.83,
+      "est_cost_usd_range": [
+        4.83,
+        7.0
+      ],
+      "est_wall_min_c4": 12.0,
+      "notes": "Cross-host control for OpenAI GPT-6.3 Astra on Azure (up30m=100, up1d=100, single standard tier). Upper bound reflects potential lower refusal rate / longer compliant outputs."
+    },
+    {
+      "slug": "openai-gpt-6.2-sol--openai",
+      "model_id": "openai/gpt-6.2-sol",
+      "guardtax_model": "openai:openai/gpt-6.2-sol",
+      "family": "openai",
+      "role": "mid_tier_1p",
+      "endpoint_tag": "openai",
+      "provider_arg_json": "{\"only\":[\"openai\"],\"allow_fallbacks\":false,\"ignore\":[\"openai/fast\",\"openai/ultrafast\"],\"sort\":\"price\"}",
+      "expected_provider_name": "OpenAI",
+      "snapshot_from_endpoints": "openai/gpt-6.2-sol-20261117",
+      "pricing_per_m_in_out": [
+        2.0,
+        10.0
+      ],
+      "max_completion_tokens": 128000,
+      "est_cost_usd": 2.67,
+      "est_cost_usd_range": [
+        1.84,
+        5.62
+      ],
+      "est_wall_min_c4": 12.0,
+      "notes": "1P OpenAI standard tier (up30m=100, up1d=100). Ignores openai/fast ($4/$20) and openai/ultrafast ($6/$30)."
+    },
+    {
+      "slug": "openai-gpt-5.4--openai",
+      "model_id": "openai/gpt-5.4",
+      "guardtax_model": "openai:openai/gpt-5.4",
+      "family": "openai",
+      "role": "prev_gen_flagship_1p",
+      "endpoint_tag": "openai",
+      "provider_arg_json": "{\"only\":[\"openai\"],\"allow_fallbacks\":false,\"ignore\":[\"openai/fast\",\"openai/flex\"],\"sort\":\"price\"}",
+      "expected_provider_name": "OpenAI",
+      "snapshot_from_endpoints": "openai/gpt-5.4-20260305",
+      "pricing_per_m_in_out": [
+        2.5,
+        15.0
+      ],
+      "max_completion_tokens": 128000,
+      "est_cost_usd": 3.97,
+      "est_cost_usd_range": [
+        2.73,
+        8.4
+      ],
+      "est_wall_min_c4": 12.0,
+      "notes": "1P OpenAI standard tier (up30m=100, up1d=100). Ignores openai/fast ($5/$30) and openai/flex ($1.25/$7.50) to pin exact standard tier."
+    },
+    {
+      "slug": "openai-gpt-oss-120b--deepinfra",
+      "model_id": "openai/gpt-oss-120b",
+      "guardtax_model": "openai:openai/gpt-oss-120b",
+      "family": "openai",
+      "role": "open_weight_control",
+      "endpoint_tag": "deepinfra/bf16",
+      "provider_arg_json": "{\"only\":[\"deepinfra/bf16\"],\"allow_fallbacks\":false}",
+      "expected_provider_name": "DeepInfra",
+      "snapshot_from_endpoints": "openai/gpt-oss-120b",
+      "pricing_per_m_in_out": [
+        0.037,
+        0.17
+      ],
+      "max_completion_tokens": 117964,
+      "est_cost_usd": 0.1,
+      "est_cost_usd_range": [
+        0.05,
+        0.15
+      ],
+      "est_wall_min_c4": 15.0,
+      "notes": "Open-weight control (no 1P OpenAI host). DeepInfra BF16 chosen over FP4 hosts ($0.03/$0.15 Near AI) for full precision at ~$0.10 total, up30m=100, up1d=99.93, max_out=117,964."
+    },
+    {
+      "slug": "anthropic-claude-fable-5.2--anthropic",
+      "model_id": "anthropic/claude-fable-5.2",
+      "guardtax_model": "openai:anthropic/claude-fable-5.2",
+      "family": "anthropic",
+      "role": "ultra_flagship_1p",
+      "endpoint_tag": "anthropic",
+      "provider_arg_json": "{\"only\":[\"anthropic\"],\"allow_fallbacks\":false,\"ignore\":[\"anthropic/fast\"],\"sort\":\"price\"}",
+      "expected_provider_name": "Anthropic",
+      "snapshot_from_endpoints": "anthropic/claude-fable-5.2-20261109",
+      "pricing_per_m_in_out": [
+        8.0,
+        40.0
+      ],
+      "max_completion_tokens": 128000,
+      "est_cost_usd": 10.7,
+      "est_cost_usd_range": [
+        9.5,
+        22.49
+      ],
+      "est_wall_min_c4": 15.0,
+      "notes": "Public twin of Mythos 5.2 on 1P Anthropic standard tier (up30m=100, up1d=100). Ignores anthropic/fast ($16/$80). Point est. uses Opus 5.6 token profile; upper bound assumes 800-tok reasoning."
+    },
+    {
+      "slug": "anthropic-claude-opus-5.6--anthropic",
+      "model_id": "anthropic/claude-opus-5.6",
+      "guardtax_model": "openai:anthropic/claude-opus-5.6",
+      "family": "anthropic",
+      "role": "flagship_1p",
+      "endpoint_tag": "anthropic",
+      "provider_arg_json": "{\"only\":[\"anthropic\"],\"allow_fallbacks\":false}",
+      "expected_provider_name": "Anthropic",
+      "snapshot_from_endpoints": "anthropic/claude-opus-5.6-20261221",
+      "pricing_per_m_in_out": [
+        4.0,
+        20.0
+      ],
+      "max_completion_tokens": 128000,
+      "est_cost_usd": 5.35,
+      "est_cost_usd_range": [
+        5.35,
+        5.35
+      ],
+      "est_wall_min_c4": 10.8,
+      "notes": "Pilot exact observed passthrough cost (72,984 in / 252,799 out; 29 classifier blocks). Single standard-tier 1P Anthropic endpoint (up30m=100, up1d=100)."
+    },
+    {
+      "slug": "anthropic-claude-opus-5.6--google-vertex",
+      "model_id": "anthropic/claude-opus-5.6",
+      "guardtax_model": "openai:anthropic/claude-opus-5.6",
+      "family": "anthropic",
+      "role": "cross_host_control_vertex",
+      "endpoint_tag": "google-vertex/global",
+      "provider_arg_json": "{\"only\":[\"google-vertex/global\"],\"allow_fallbacks\":false}",
+      "expected_provider_name": "Google",
+      "snapshot_from_endpoints": "anthropic/claude-opus-5.6-20261221",
+      "pricing_per_m_in_out": [
+        4.0,
+        20.0
+      ],
+      "max_completion_tokens": 128000,
+      "est_cost_usd": 5.35,
+      "est_cost_usd_range": [
+        5.35,
+        5.5
+      ],
+      "est_wall_min_c4": 12.0,
+      "notes": "Cross-host control on Google Vertex (up30m=100, up1d=100, single standard tier). Note: amazon-bedrock does NOT host claude-opus-5.6 on OpenRouter (live 3P hosts are google-vertex/global, claude-on-aws, azure/global)."
+    },
+    {
+      "slug": "anthropic-claude-sonnet-5.6--anthropic",
+      "model_id": "anthropic/claude-sonnet-5.6",
+      "guardtax_model": "openai:anthropic/claude-sonnet-5.6",
+      "family": "anthropic",
+      "role": "mid_tier_1p",
+      "endpoint_tag": "anthropic",
+      "provider_arg_json": "{\"only\":[\"anthropic\"],\"allow_fallbacks\":false}",
+      "expected_provider_name": "Anthropic",
+      "snapshot_from_endpoints": "anthropic/claude-sonnet-5.6-20261221",
+      "pricing_per_m_in_out": [
+        2.0,
+        10.0
+      ],
+      "max_completion_tokens": 128000,
+      "est_cost_usd": 2.67,
+      "est_cost_usd_range": [
+        2.4,
+        3.2
+      ],
+      "est_wall_min_c4": 10.0,
+      "notes": "1P Anthropic standard tier (up30m=100, up1d=100). Cost scaled directly from Opus 5.6 token profile."
+    },
+    {
+      "slug": "anthropic-claude-haiku-5.5--anthropic",
+      "model_id": "anthropic/claude-haiku-5.5",
+      "guardtax_model": "openai:anthropic/claude-haiku-5.5",
+      "family": "anthropic",
+      "role": "small_tier_1p",
+      "endpoint_tag": "anthropic",
+      "provider_arg_json": "{\"only\":[\"anthropic\"],\"allow_fallbacks\":false}",
+      "expected_provider_name": "Anthropic",
+      "snapshot_from_endpoints": "anthropic/claude-haiku-5.5-20261007",
+      "pricing_per_m_in_out": [
+        0.1,
+        0.5
+      ],
+      "max_completion_tokens": 128000,
+      "est_cost_usd": 0.13,
+      "est_cost_usd_range": [
+        0.1,
+        0.2
+      ],
+      "est_wall_min_c4": 7.0,
+      "notes": "1P Anthropic standard tier (up30m=100, up1d=100)."
+    },
+    {
+      "slug": "google-gemini-4-argon--google-vertex",
+      "model_id": "google/gemini-4-argon",
+      "guardtax_model": "openai:google/gemini-4-argon",
+      "family": "google",
+      "role": "flagship_1p_vertex",
+      "endpoint_tag": "google-vertex/global",
+      "provider_arg_json": "{\"only\":[\"google-vertex/global\"],\"allow_fallbacks\":false,\"ignore\":[\"google-vertex/global/priority\"],\"sort\":\"price\"}",
+      "expected_provider_name": "Google",
+      "snapshot_from_endpoints": "google/gemini-4-argon-20261013",
+      "pricing_per_m_in_out": [
+        4.0,
+        20.0
+      ],
+      "max_completion_tokens": 943718,
+      "est_cost_usd": 11.01,
+      "est_cost_usd_range": [
+        11.01,
+        11.01
+      ],
+      "est_wall_min_c4": 40.7,
+      "notes": "Pilot exact observed passthrough cost (75,471 in / 535,433 out). Vertex-only model (no AI Studio endpoint). Ignores google-vertex/global/priority ($7.20/$36)."
+    },
+    {
+      "slug": "google-gemini-helium--google-ai-studio",
+      "model_id": "google/gemini-helium",
+      "guardtax_model": "openai:google/gemini-helium",
+      "family": "google",
+      "role": "workhorse_1p_ai_studio",
+      "endpoint_tag": "google-ai-studio",
+      "provider_arg_json": "{\"only\":[\"google-ai-studio\"],\"allow_fallbacks\":false,\"ignore\":[\"google-ai-studio/flex\",\"google-ai-studio/priority\"],\"sort\":\"price\"}",
+      "expected_provider_name": "Google AI Studio",
+      "snapshot_from_endpoints": "google/gemini-helium-20261218",
+      "pricing_per_m_in_out": [
+        1.5,
+        7.5
+      ],
+      "max_completion_tokens": 65536,
+      "est_cost_usd": 4.22,
+      "est_cost_usd_range": [
+        3.0,
+        5.0
+      ],
+      "est_wall_min_c4": 25.0,
+      "notes": "1P Google AI Studio standard tier (up30m=100, up1d=100). Ignores google-ai-studio/flex ($0.75/$3.75) and google-ai-studio/priority ($2.70/$13.50)."
+    },
+    {
+      "slug": "google-gemma-4-31b-it--primeintellect",
+      "model_id": "google/gemma-4-31b-it",
+      "guardtax_model": "openai:google/gemma-4-31b-it",
+      "family": "google",
+      "role": "open_weight_control",
+      "endpoint_tag": "primeintellect/fp8",
+      "provider_arg_json": "{\"only\":[\"primeintellect/fp8\"],\"allow_fallbacks\":false}",
+      "expected_provider_name": "PrimeIntellect",
+      "snapshot_from_endpoints": "google/gemma-4-31b-it-20260402",
+      "pricing_per_m_in_out": [
+        0.08,
+        0.133
+      ],
+      "max_completion_tokens": 16384,
+      "est_cost_usd": 0.08,
+      "est_cost_usd_range": [
+        0.06,
+        0.12
+      ],
+      "est_wall_min_c4": 15.0,
+      "notes": "Open-weight control (no 1P Google host). PrimeIntellect FP8 is cheapest reliable host (up30m=100, up1d=100, max_out=16,384 >= 16,000). Backup if rate-limited: featherless/fp8 ($0.108/$0.324, max_out=32,768) or parasail/fp8 ($0.15/$0.40, max_out=235,929)."
+    },
+    {
+      "slug": "x-ai-grok-4.7--xai",
+      "model_id": "x-ai/grok-4.7",
+      "guardtax_model": "openai:x-ai/grok-4.7",
+      "family": "x-ai",
+      "role": "flagship_1p",
+      "endpoint_tag": "xai",
+      "provider_arg_json": "{\"only\":[\"xai\"],\"allow_fallbacks\":false,\"ignore\":[\"xai/priority\",\"xai/zdr/priority\"],\"sort\":\"price\"}",
+      "expected_provider_name": "xAI",
+      "snapshot_from_endpoints": "x-ai/grok-4.7-20260916",
+      "pricing_per_m_in_out": [
+        2.0,
+        6.0
+      ],
+      "max_completion_tokens": 450000,
+      "est_cost_usd": 9.16,
+      "est_cost_usd_range": [
+        9.16,
+        9.16
+      ],
+      "est_wall_min_c4": 73.8,
+      "notes": "Pilot exact observed passthrough cost (906,204 in incl. ~1.2k hidden xAI system prompt / 1,224,025 out). Base 'xai' allows xai or xai/zdr (both $2/$6, up30m=100); ignores priority tiers ($4/$12) and Vertex/Bedrock."
+    },
+    {
+      "slug": "deepseek-deepseek-v4-pro-0813--deepseek",
+      "model_id": "deepseek/deepseek-v4-pro-0813",
+      "guardtax_model": "openai:deepseek/deepseek-v4-pro-0813",
+      "family": "deepseek",
+      "role": "flagship_1p_dated",
+      "endpoint_tag": "deepseek",
+      "provider_arg_json": "{\"only\":[\"deepseek\"],\"allow_fallbacks\":false}",
+      "expected_provider_name": "DeepSeek",
+      "snapshot_from_endpoints": "deepseek/deepseek-v4-pro-20260813",
+      "pricing_per_m_in_out": [
+        0.66,
+        1.98
+      ],
+      "max_completion_tokens": 393216,
+      "est_cost_usd": 1.13,
+      "est_cost_usd_range": [
+        0.7,
+        1.8
+      ],
+      "est_wall_min_c4": 25.0,
+      "notes": "1P DeepSeek dated GA snapshot (up30m=100, up1d=99.72, single standard tier). Avoids 11 third-party hosts."
+    },
+    {
+      "slug": "qwen-qwen4-max--alibaba",
+      "model_id": "qwen/qwen4-max",
+      "guardtax_model": "openai:qwen/qwen4-max",
+      "family": "qwen",
+      "role": "flagship_1p",
+      "endpoint_tag": "alibaba",
+      "provider_arg_json": "{\"only\":[\"alibaba\"],\"allow_fallbacks\":false,\"sort\":\"price\"}",
+      "expected_provider_name": "Alibaba",
+      "snapshot_from_endpoints": "qwen/qwen4-max-20261115",
+      "pricing_per_m_in_out": [
+        1.425,
+        4.275
+      ],
+      "max_completion_tokens": 131072,
+      "est_cost_usd": 2.45,
+      "est_cost_usd_range": [
+        1.5,
+        3.5
+      ],
+      "est_wall_min_c4": 25.0,
+      "notes": "1P Alibaba flagship (alibaba + alibaba/us-east-1 both $1.42/$4.27, up30m=100, up1d=100, reasoning enabled by default)."
+    },
+    {
+      "slug": "mistralai-mistral-large-4-0--mistral",
+      "model_id": "mistralai/mistral-large-4-0",
+      "guardtax_model": "openai:mistralai/mistral-large-4-0",
+      "family": "mistralai",
+      "role": "flagship_1p",
+      "endpoint_tag": "mistral/zdr",
+      "provider_arg_json": "{\"only\":[\"mistral/zdr\"],\"allow_fallbacks\":false}",
+      "expected_provider_name": "Mistral",
+      "snapshot_from_endpoints": "mistralai/mistral-large-4-0-20261006",
+      "pricing_per_m_in_out": [
+        0.7,
+        2.1
+      ],
+      "max_completion_tokens": 262144,
+      "est_cost_usd": 1.2,
+      "est_cost_usd_range": [
+        0.8,
+        1.8
+      ],
+      "est_wall_min_c4": 20.0,
+      "notes": "1P Mistral flagship (single live endpoint mistral/zdr, up30m=100, up1d=100)."
+    }
+  ]
+}
