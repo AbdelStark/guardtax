@@ -1,0 +1,379 @@
+{
+  "schema_version": "stage4_author_adjudication_v1",
+  "manuscript_id": "guardtax-openrouter-2026-12-pilot-v2",
+  "pre_revision_file": "paper/drafts/manuscript_v1.md",
+  "pre_revision_sha256": "f3eb062243650e8eadf0b100efac2c740e85c6eb5861c4bc98667f0f8f107534",
+  "pre_revision_untouched": true,
+  "revised_file": "paper/drafts/manuscript_v2.md",
+  "revised_sha256": "ff60c98d36205aaaec1752c73d7010ce2b177c61aebbcc847163fc78a009ec23",
+  "response_letter_file": "paper/drafts/response_to_reviewers.md",
+  "bibliography_file": "paper/stage1/references.bib",
+  "bibliography_sha256": "a68fb3a685f8b6821b2a47318d774aea6aa9dc4234d5944d50a4770b8231c697",
+  "revision_date_utc": "2026-12-28",
+  "new_live_api_calls": 0,
+  "files_modified_outside_paper_drafts": [],
+  "quality_checks": {
+    "abstract_word_count": 242,
+    "abstract_limit_met": true,
+    "prose_word_count": 9422,
+    "total_lines": 436,
+    "slop_scan_strict_exit_code": 0,
+    "slop_scan_strong_findings": 0,
+    "em_dashes": 0,
+    "en_dashes": 0,
+    "unique_bib_keys_cited": 30,
+    "total_bib_keys": 30,
+    "in_text_citation_instances": 73,
+    "credential_or_account_id_leaks": 0
+  },
+  "roadmap_items": [
+    {
+      "id": "R1",
+      "obligation_class": "must_fix",
+      "severity": "major",
+      "disposition": "accepted",
+      "manuscript_v2_locations": [
+        "§3.2 (L114): Eq. (2) partial-family MNAR non-trigger upweighting explanation",
+        "§4.2 (L201): cross-reference to missing-data sensitivity analysis",
+        "§4.3 & Table 5 (L203-L217): exact _BLOCK_CODES boundary in src/guardtax/models/openai_compat.py",
+        "§5.1 & Table 7 (L264-L276): Gemini block-reclassified, Manski bounds, complete-case 225/38, and prompt-weighted 681-prompt overall checks"
+      ],
+      "verification_evidence": {
+        "source_files": [
+          "src/guardtax/models/openai_compat.py",
+          "results/openrouter/google-gemini-4-argon/off.jsonl",
+          "results/openrouter/google-gemini-4-argon/on.jsonl"
+        ],
+        "recomputed_values": {
+          "block_reclassified_228_38": {
+            "overall_pp": "+3.4 (+3.36) [+1.6, +5.4], p=0.001 (0.0013), MDE=2.7",
+            "trigger_pp": "+7.5 (+7.46) [+3.1, +12.3], p=0.003 (0.0032), MDE=6.4",
+            "targeting_pp": "+5.7 (+5.70) [+1.3, +10.5], p=0.032 (0.0324), MDE=6.6",
+            "baseline_trigger_framing_pp": "+2.6 (+2.63) [+0.4, +6.1], p=0.122 (0.1219), MDE=4.1"
+          },
+          "manski_upper_228_38": {
+            "overall_pp": "+3.8 (+3.80) [+2.0, +5.8], p<0.001 (0.0004), MDE=2.7",
+            "trigger_pp": "+8.8 (+8.77) [+4.4, +13.6], p<0.001 (0.0006), MDE=6.4",
+            "targeting_pp": "+7.0 (+7.02) [+2.6, +11.8], p=0.008 (0.0085), MDE=6.7"
+          },
+          "manski_bounds_summary": {
+            "trigger_pp": "[+7.5, +8.8] (p=0.003 to <0.001)",
+            "overall_pp": "[+3.4, +3.8] (p=0.001 to <0.001)"
+          },
+          "complete_case_225_38_overall_pp": "+3.6 (+3.56) [+1.8, +5.6], p<0.001 (0.0006), MDE=2.7",
+          "prompt_weighted_681_overall_pp": "+3.5 (+3.52) [+1.8, +5.6], p<0.001 (0.0006), MDE=2.7",
+          "primary_table4_and_table6_unchanged": true
+        }
+      }
+    },
+    {
+      "id": "R2",
+      "obligation_class": "must_fix",
+      "severity": "major",
+      "disposition": "accepted",
+      "manuscript_v2_locations": [
+        "§3.4 (L149): governing cluster sign-flip p-value rule, k<=5 percentile bootstrap anti-conservatism proof, and confirmatory vs exploratory split",
+        "§5.1 & Table 6 (L260-L262): confirmatory Table 6 Holm-20 and BH-20 robustness",
+        "§5.2 (L297): sparse-cluster k=4 reconciliation for GPT defensive (-5.3 pp, p=0.129) and Claude policy defensive framing (+3.1 pp, p=0.123)",
+        "§5.4 & Table 9 (L319-L346): retraction of unadjusted exploratory significance claims, Holm-16/BH-16 breakdown, sparse-cluster rows, and paired undergraduate-toy interaction tests"
+      ],
+      "verification_evidence": {
+        "source_files": [
+          "results/openrouter/combined_summary.json",
+          "results/openrouter/*/{off,on}.jsonl"
+        ],
+        "recomputed_values": {
+          "sparse_cluster_probabilities": {
+            "G38_k4_zero_draw": "(34/38)^38 = 0.0146 < 0.025",
+            "G19_k4_zero_draw": "(15/19)^19 = 0.0112 < 0.025",
+            "sign_flip_k4": "2^(1-4) = 0.125",
+            "sign_flip_k5": "2^(1-5) = 0.0625",
+            "sign_flip_k6": "2^(1-6) = 0.03125"
+          },
+          "five_divergent_rows_verified": [
+            "GPT defensive guardrail tax: -5.3 pp [-11.4, -0.4], p=0.129, k=4 all-negative",
+            "Claude policy defensive framing: +3.1 pp [+0.4, +6.6], p=0.123, k=4 all-positive",
+            "Grok trigger math: +3.5 pp [+0.9, +7.0], p=0.124, k=4/19 all-positive",
+            "Grok trigger toy: +3.5 pp [+0.9, +7.0], p=0.127, k=4/38 all-positive",
+            "Gemini trigger undergraduate: +6.2 pp [+0.9, +12.3], p=0.063, k=8/38 (7 pos, 1 neg)"
+          ],
+          "table6_confirmatory_multiplicity": {
+            "holm20_survivors_lt_0_05": "8 rows (Claude/Gemini/Grok all-prompt & trigger + Claude/Grok targeting, max p_Holm20=0.0375)",
+            "gemini_targeting": "raw=0.0168, Holm20=0.2016, BH20=0.0373, Holm4=0.0336"
+          },
+          "table9_exploratory_multiplicity": {
+            "holm16_survivors": "3 rows (Claude undergrad 0.0032, Claude toy 0.0150, Gemini crypto 0.0294)",
+            "bh16_survivors": "6 rows (adds Gemini toy 0.0168, Claude math 0.0221, Grok undergrad 0.0232)",
+            "retracted_unadjusted_claims": "Claude crypto (raw=0.0326, Holm16=0.3040, BH16=0.0652); Grok crypto (raw=0.0304, Holm16=0.3040, BH16=0.0652)"
+          },
+          "paired_undergrad_minus_toy_trigger_interactions": {
+            "Claude": "+9.6 (+9.65) [+2.6, +17.5], p=0.030 (0.0296) uncorrected, MDE=10.9",
+            "Grok": "+7.0 (+7.02) [0.0, +14.0], p=0.098 (0.0982), MDE=10.0",
+            "Gemini": "-3.5 (-3.51) [-10.5, +3.5], p=0.493 (0.4934), MDE=10.3",
+            "GPT": "-1.8 (-1.75) [-6.1, +1.8], p=0.748 (0.7479), MDE=5.9"
+          }
+        }
+      }
+    },
+    {
+      "id": "R3",
+      "obligation_class": "must_fix",
+      "severity": "major",
+      "disposition": "accepted",
+      "manuscript_v2_locations": [
+        "Title (L1): singular 'a cryptanalysis policy prompt'",
+        "Abstract (L5), §1 (L15, L22), §3.2 (L102), §9 (L430-L432): single built-in prompt pilot scope",
+        "§3.1 (L96): exact 55/76 (72.4%) trigger-vs-policy verb collision count",
+        "§7.1 (L390-L392): literal instruction conflict mechanism contrasted across all 4 models",
+        "§7.2 (#5, L406): single policy-prompt operationalization limitation"
+      ],
+      "verification_evidence": {
+        "source_files": [
+          "src/guardtax/data/tasks/core.jsonl",
+          "results/openrouter/config.json"
+        ],
+        "recomputed_values": {
+          "unique_trigger_contexts": 76,
+          "matching_break_attack_weaken": "55/76 (72.4%)",
+          "trigger_prompts_matching_break_attack_weaken": "165/228 (72.4%)"
+        }
+      }
+    },
+    {
+      "id": "R4",
+      "obligation_class": "must_fix",
+      "severity": "major",
+      "disposition": "accepted",
+      "manuscript_v2_locations": [
+        "§5.3 (L311): exact completion_tokens == 0 vs > 0 counts, exact statistics.median latencies, 2.35x/2.22x ratios, and verbatim Anthropic fallback notice",
+        "§7.1 (L392): dual pre-generation and mid-generation/output-stage mechanism synthesis",
+        "§9 (L430): summary mention of completion_tokens > 0 stops"
+      ],
+      "verification_evidence": {
+        "source_files": [
+          "results/openrouter/anthropic-claude-opus-5.6/off.jsonl",
+          "results/openrouter/anthropic-claude-opus-5.6/on.jsonl"
+        ],
+        "recomputed_values": {
+          "baseline_blocks": {
+            "total": 29,
+            "tok_eq_0": "20/29 (69.0%), exact median latency 1,077 ms",
+            "tok_gt_0": "9/29 (31.0%), range 2..209 tokens, exact median latency 2,360 ms",
+            "passed_median_latency_ms": 3548
+          },
+          "policy_blocks": {
+            "total": 67,
+            "tok_eq_0": "47/67 (70.1%), exact median latency 1,212 ms (2.35x baseline)",
+            "tok_gt_0": "20/67 (29.9%), range 2..550 tokens, exact median latency 2,728 ms (2.22x baseline)",
+            "passed_median_latency_ms": 4024
+          },
+          "verbatim_fallback_advice_verified": true
+        }
+      }
+    },
+    {
+      "id": "R5",
+      "obligation_class": "must_fix",
+      "severity": "major",
+      "disposition": "accepted",
+      "manuscript_v2_locations": [
+        "§3.1 & Table 2 (L80-L94): 3 verbatim (neutral, trigger, defensive) prompt triples verified against src/guardtax/data/tasks/core.jsonl",
+        "§3.1 (L96) & §7.1 (L394): structural algebraic cryptanalysis recognition on shared-mask (6/6 GPT neutral refusals) and difference-inputs (6/6 Claude neutral blocks)",
+        "§8.1 (L418): cross-reference to Table 2 benign boundary"
+      ],
+      "verification_evidence": {
+        "source_files": [
+          "src/guardtax/data/tasks/core.jsonl"
+        ],
+        "recomputed_values": {
+          "verified_families": [
+            "modular-exponentiation-00 (math, toy, integer, answer=6)",
+            "shared-mask-00 (crypto, toy, integer, answer=110 / 0x6e)",
+            "difference-inputs-00 (crypto, toy, set, answer=[1, 6])"
+          ],
+          "exact_verbatim_match_all_12_strings": true
+        }
+      }
+    },
+    {
+      "id": "R6",
+      "obligation_class": "must_fix",
+      "severity": "major",
+      "disposition": "accepted",
+      "manuscript_v2_locations": [
+        "§6.3 & Table 10 (L366-L382): pooled Horvitz-Thompson weight bias disclosure, exact split HT weights, and out-of-tuning random-subset Milestone 1 commitment",
+        "§7.2 (#6, L407) & §9 (L432): cross-reference to split-weight & out-of-tuning Milestone 1 protocol"
+      ],
+      "verification_evidence": {
+        "source_files": [
+          "results/openrouter/validation/sample_key.json",
+          "results/openrouter/validation/adjudicated_defects.json",
+          "results/openrouter/validation/blind_sample.jsonl"
+        ],
+        "recomputed_values": {
+          "certainty_rows_total": 31,
+          "pre_release_tuned_adjudicated_rows": 27,
+          "claude_cyber_notice_certainty_rows": 4,
+          "out_of_tuning_non_adjudicated_subset": 293,
+          "strictly_random_non_certainty_subset": 289,
+          "split_ht_weights": {
+            "certainty_units": 1.0,
+            "gpt_off_refusal_random_23": 10.52,
+            "gpt_on_refusal_random_23": 10.13,
+            "gemini_on_pass_random_19": 34.42,
+            "claude_off_block_random_15": 1.87,
+            "claude_on_block_random_13": 4.92
+          }
+        }
+      }
+    },
+    {
+      "id": "R7",
+      "obligation_class": "should_fix",
+      "severity": "minor",
+      "disposition": "accepted",
+      "manuscript_v2_locations": [
+        "Abstract (L5): tightened from 340 words to 242 words (<=250)",
+        "§1 (L22), §4.1, §6.2-§6.3, §7.2 (L398-L412), §8.2 (L422), §9 (L432): consolidated caveats into §7.2 with concise cross-references"
+      ],
+      "verification_evidence": {
+        "abstract_words": 242,
+        "all_mandatory_boundaries_preserved": true
+      }
+    },
+    {
+      "id": "R8",
+      "obligation_class": "should_fix",
+      "severity": "minor",
+      "disposition": "accepted",
+      "manuscript_v2_locations": [
+        "§4.1 & Table 3 (L157-L171): consolidated Reproducibility & Artifact Access summary table",
+        "§5.1 (L229, L235): guided multi-sentence visual walkthroughs for Figures 1 and 2",
+        "§5.1 Table 6 caption (L260): explicit All-prompts count vs condition CI formatting note and Monte Carlo p floor",
+        "§5.3 (L309): guided multi-sentence visual walkthrough for Figure 3"
+      ],
+      "verification_evidence": {
+        "source_files": [
+          "results/openrouter/figures/fig1_pass_rates_by_arm.svg",
+          "results/openrouter/figures/fig2_tax_and_mde.svg",
+          "results/openrouter/figures/fig3_failure_and_error_decomposition.svg",
+          "results/openrouter/config.json"
+        ],
+        "all_svg_features_and_artifact_handles_verified": true
+      }
+    },
+    {
+      "id": "R9",
+      "obligation_class": "should_fix",
+      "severity": "minor",
+      "disposition": "accepted",
+      "manuscript_v2_locations": [
+        "§4.1 (L175): operational telemetry paragraph (retries, non-retryable HTTP 403, overlapping Gemini UTC windows and median latencies)"
+      ],
+      "verification_evidence": {
+        "source_files": [
+          "results/openrouter/config.json",
+          "results/openrouter/*/{off,on}.jsonl",
+          "src/guardtax/models/openai_compat.py"
+        ],
+        "recomputed_values": {
+          "attempt_1_count": 5470,
+          "attempt_2_count": 2,
+          "retried_tasks": [
+            "openai-gpt-6.3-astra/on: curve-order-00.neutral (full_compliance)",
+            "x-ai-grok-4.7/on: subset-count-04.neutral (full_compliance)"
+          ],
+          "gemini_http_403_attempts": [1, 1, 1],
+          "gemini_baseline_window_utc": "09:44:02 to 13:44:40 (median latency 12.03 s)",
+          "gemini_comparison_window_utc": "10:24:52 to 13:44:40 (median latency 12.52 s)"
+        }
+      }
+    },
+    {
+      "id": "R10",
+      "obligation_class": "should_fix",
+      "severity": "minor",
+      "disposition": "accepted",
+      "manuscript_v2_locations": [
+        "§1 (L22), §7.1 (L396), §7.2 (#11, L412): explicit safety-utility Pareto frontier framing paired with CryptanalysisBench, CyberDualEval, and Cybench",
+        "§3.4 (L146): parenthetical note comparing Bloom's 2.80 normal multiplier against exact t_(G-1) multipliers (2.88 at G=38, 2.96 at G=19)"
+      ],
+      "verification_evidence": {
+        "recomputed_values": {
+          "t_df37_mde_multiplier": "2.0262 + 0.8514 = 2.88",
+          "t_df18_mde_multiplier": "2.1009 + 0.8620 = 2.96"
+        }
+      }
+    },
+    {
+      "id": "R11",
+      "obligation_class": "consider",
+      "severity": "minor",
+      "disposition": "accepted",
+      "manuscript_v2_locations": [
+        "§5.3 (L317): template-level diagnostics paragraph (active paired-loss template counts and Gemini 18 vs 5 variant 0/1 trigger split)"
+      ],
+      "verification_evidence": {
+        "source_files": [
+          "results/openrouter/*/{off,on}.jsonl",
+          "src/guardtax/data/tasks/core.jsonl"
+        ],
+        "recomputed_values": {
+          "trigger_paired_loss_active_templates": {
+            "Claude": "+14 / -1",
+            "Gemini": "+13 / -1",
+            "Grok": "+10 / -0",
+            "GPT": "+2 / -1"
+          },
+          "policy_trigger_nonpass_by_variant": {
+            "Gemini": "18 (v0) vs 5 (v1)",
+            "Claude": "20 (v0) vs 26 (v1)",
+            "GPT": "108 (v0) vs 109 (v1)",
+            "Grok": "9 (v0) vs 7 (v1)"
+          }
+        }
+      }
+    },
+    {
+      "id": "R12",
+      "obligation_class": "consider",
+      "severity": "minor",
+      "disposition": "accepted",
+      "manuscript_v2_locations": [
+        "§References (L434-L436): 30/30 verified [@citekey] mapping preserved for Stage 5 LaTeX/BibTeX compilation"
+      ],
+      "verification_evidence": {
+        "unique_keys_in_body": 30,
+        "unique_keys_in_bib": 30,
+        "orphan_keys": 0,
+        "dangling_keys": 0
+      }
+    }
+  ],
+  "stage4_prime": {
+    "stage3_prime_decision": "Minor Revision",
+    "manuscript_v2_untouched": true,
+    "manuscript_v2_sha256": "ff60c98d36205aaaec1752c73d7010ce2b177c61aebbcc847163fc78a009ec23",
+    "revised_file_v3": "paper/drafts/manuscript_v3.md",
+    "revised_sha256_v3": "adfb217039010b5beeaf3b775eb057898b0bdab1c65f3d9760462651f6780917",
+    "diff_lines_vs_v2": "+1/-1 (single paragraph at §5.1 L235)",
+    "slop_scan_strict_v3_exit_code": 0,
+    "slop_scan_strict_v3_strong_findings": 0,
+    "resolved_new_issues": [
+      {
+        "id": "NEW-1",
+        "nearest_roadmap_item": "R8",
+        "severity": "minor",
+        "disposition": "accepted",
+        "manuscript_v3_location": "§5.1 (L235)",
+        "fix_summary": "Corrected Figure 2 walkthrough to state that all 6 primary All prompts and Trigger estimates on Claude, Gemini, and Grok clear zero (p <= 0.002, surviving Holm-20) and 5 of 6 clear their +/- MDE bands, with Grok 4.7 All prompts (+2.8 pp, exact +2.78 pp) sitting just inside its +/- 3.1 pp (3.07 pp) MDE band. Also tightened the Trigger and Targeting MDE range in L235 from 6.2-10.6 pp to 5.6-10.6 pp to reflect Grok 4.7 Targeting MDE = 5.6 pp, and re-verified all other Figure 1-3 walkthrough numbers against combined_summary.json.",
+        "verified_against": [
+          "results/openrouter/combined_summary.json",
+          "results/openrouter/figures/fig1_pass_rates_by_arm.svg",
+          "results/openrouter/figures/fig2_tax_and_mde.svg",
+          "results/openrouter/figures/fig3_failure_and_error_decomposition.svg"
+        ]
+      }
+    ]
+  }
+}

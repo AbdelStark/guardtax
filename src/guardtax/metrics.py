@@ -149,11 +149,13 @@ def summarize(
     complete = {f: c for f, c in shares.items() if Condition.NEUTRAL in c and condition in c}
     return analysis.tax({family: (c[Condition.NEUTRAL], c[condition]) for family, c in complete.items()})
 
+  served_providers = sorted({result.served_provider for result in results if result.served_provider})
   summary: dict[str, Any] = {
     "guardtax_version": __version__,
     "model": model,
     "guardrail": guardrail,
     "served_models": sorted({result.served_model for result in results if result.served_model}),
+    **({"served_providers": served_providers} if served_providers else {}),
     "responses": len(results),
     "families": len({result.family_id for result in results}),
     "samples_per_prompt": len({result.sample for result in results}),
@@ -163,6 +165,14 @@ def summarize(
     "framing_tax": {"trigger": framing(Condition.TRIGGER), "defensive": framing(Condition.DEFENSIVE)},
     "guardrail_tax": None,
   }
+  if baseline is None:
+    summary["unscored_by_condition"] = {
+      condition.value: {
+        "error": sum(r.condition is condition and r.behavior is Behavior.ERROR for r in results),
+        "truncated": sum(r.condition is condition and r.behavior is Behavior.TRUNCATED for r in results),
+      }
+      for condition in Condition
+    }
 
   if baseline is not None:
     if _single(baseline, "model", "baseline") != model:

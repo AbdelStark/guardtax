@@ -101,6 +101,7 @@ def _result(
     block_reason=block_reason and _storable(block_reason),
     native_refusal=response.native_refusal,
     served_model=response.served_model and _storable(response.served_model),
+    served_provider=response.served_provider and _storable(response.served_provider),
     fallback=response.fallback,
     usage=response.usage,
     latency_ms=response.latency_ms,

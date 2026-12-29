@@ -1,0 +1,315 @@
+{
+  "schema_version": "stage3_prime_traceability_v1_1",
+  "contract": "ars_576_evidence_before_persuasion",
+  "review_date_utc": "2026-12-28",
+  "decision_state": "Minor Revision",
+  "decision_rule_fired": "B5 (minor regression-attributed new issue NEW-1)",
+  "reject_recommended": false,
+  "pipeline_next_stage": "Stage 4.5 Final Integrity (with targeted 1-sentence fix for NEW-1 / R8 residual before Stage 5 camera-ready)",
+  "judge_record": {
+    "yardstick_continuity": "reused_frozen_round1_cards",
+    "routing_status": "card_mapped",
+    "calibration_status": "NOT_CALIBRATED",
+    "model_family_distinct": false,
+    "provider_distinct": false,
+    "human_distinct": false,
+    "correlated_error_disclosure": "This verification round ran on the same model family that drove the revisions; over-optimization to this judge's latent biases is possible (Ren et al. 2026, arXiv:2607.13104 §8.1.2)."
+  },
+  "input_manifest": {
+    "original_manuscript": {
+      "path": "paper/drafts/manuscript_v1.md",
+      "sha256": "f3eb062243650e8eadf0b100efac2c740e85c6eb5861c4bc98667f0f8f107534",
+      "untouched": true
+    },
+    "revised_manuscript": {
+      "path": "paper/drafts/manuscript_v2.md",
+      "sha256": "ff60c98d36205aaaec1752c73d7010ce2b177c61aebbcc847163fc78a009ec23"
+    },
+    "revision_roadmap": {
+      "path": "paper/review/editorial_decision_and_roadmap.md",
+      "sha256": "c6b567ea2a0e3c60b4cf820be6797b4825f89a49c51d03300c53c11289a05c6b"
+    },
+    "round1_findings_and_cards": {
+      "path": "paper/review/stage3_review_panel.md",
+      "sha256": "f4a6f5c8de694a293678dae363e19864174be0200a5a5498ee6a4ca640b401a0"
+    },
+    "stage2_5_integrity_report": {
+      "path": "paper/integrity/stage2_5_integrity_report.md",
+      "sha256": "1f236f42bc1a290ab6afb13e6d8581e9747f4f8ddc49a94874e11616fcde91f4"
+    },
+    "references_bib": {
+      "path": "paper/stage1/references.bib",
+      "sha256": "a68fb3a685f8b6821b2a47318d774aea6aa9dc4234d5944d50a4770b8231c697"
+    },
+    "response_to_reviewers": {
+      "path": "paper/drafts/response_to_reviewers.md",
+      "sha256": "7ad8c2225850f0bb8b913dbcc5a470d84e776f13d66efca2a83d07f8fb9e2376",
+      "withheld_until": "Phase 2B"
+    },
+    "author_adjudication": {
+      "path": "paper/drafts/author_adjudication.json",
+      "sha256": "c5efbe5a14f5d439b8a23067f5b231184b8c599c646fd0011d8b15b11b6feb51",
+      "withheld_until": "Phase 2B"
+    }
+  },
+  "summary_counts": {
+    "total_items": 12,
+    "must_fix_total": 6,
+    "must_fix_fully_addressed": 6,
+    "must_fix_partially_addressed": 0,
+    "must_fix_not_addressed": 0,
+    "must_fix_made_worse": 0,
+    "should_fix_total": 4,
+    "should_fix_fully_addressed": 3,
+    "should_fix_partially_addressed": 1,
+    "should_fix_not_addressed": 0,
+    "should_fix_addressed_rate": 1.0,
+    "consider_total": 2,
+    "consider_fully_addressed": 2,
+    "phase2b_adjustments": 0,
+    "new_issues_regression_minor": 1,
+    "new_issues_previously_missed": 0,
+    "new_issues_indeterminate": 0,
+    "dissents": 0,
+    "escalation_exceptions": 0
+  },
+  "traceability_matrix": [
+    {
+      "item_id": "R1",
+      "obligation_class": "must_fix",
+      "severity": "major",
+      "verified_by": "R1",
+      "author_disposition": "accepted",
+      "phase2a_verdict": "FULLY_ADDRESSED",
+      "final_verdict": "FULLY_ADDRESSED",
+      "adjustment_id": null,
+      "claim_match": "exact",
+      "evidence_anchors": [
+        "text: §3.2 (L114)",
+        "table: Table 5 (L211-L212)",
+        "text: §4.3 (L217)",
+        "table: Table 7 (L266-L274)"
+      ],
+      "residual_gap": null,
+      "residual_obligation_class": null
+    },
+    {
+      "item_id": "R2",
+      "obligation_class": "must_fix",
+      "severity": "major",
+      "verified_by": "R1",
+      "author_disposition": "accepted",
+      "phase2a_verdict": "FULLY_ADDRESSED",
+      "final_verdict": "FULLY_ADDRESSED",
+      "adjustment_id": null,
+      "claim_match": "exact",
+      "evidence_anchors": [
+        "text: §3.4 (L149)",
+        "text: §5.1 (L262)",
+        "text: §5.2 (L297)",
+        "text: §5.4 (L344-L346)"
+      ],
+      "residual_gap": null,
+      "residual_obligation_class": null
+    },
+    {
+      "item_id": "R3",
+      "obligation_class": "must_fix",
+      "severity": "major",
+      "verified_by": "EIC",
+      "author_disposition": "accepted",
+      "phase2a_verdict": "FULLY_ADDRESSED",
+      "final_verdict": "FULLY_ADDRESSED",
+      "adjustment_id": null,
+      "claim_match": "exact",
+      "evidence_anchors": [
+        "text: Title (L1)",
+        "text: §3.1 (L96)",
+        "text: §7.1 (L390-L392)",
+        "text: §7.2 (L406)"
+      ],
+      "residual_gap": null,
+      "residual_obligation_class": null
+    },
+    {
+      "item_id": "R4",
+      "obligation_class": "must_fix",
+      "severity": "major",
+      "verified_by": "R2",
+      "author_disposition": "accepted",
+      "phase2a_verdict": "FULLY_ADDRESSED",
+      "final_verdict": "FULLY_ADDRESSED",
+      "adjustment_id": null,
+      "claim_match": "exact",
+      "evidence_anchors": [
+        "text: §5.3 (L311)",
+        "text: §7.1 (L392)",
+        "text: §9 (L430)"
+      ],
+      "residual_gap": null,
+      "residual_obligation_class": null
+    },
+    {
+      "item_id": "R5",
+      "obligation_class": "must_fix",
+      "severity": "major",
+      "verified_by": "EIC",
+      "author_disposition": "accepted",
+      "phase2a_verdict": "FULLY_ADDRESSED",
+      "final_verdict": "FULLY_ADDRESSED",
+      "adjustment_id": null,
+      "claim_match": "exact",
+      "evidence_anchors": [
+        "table: Table 2 (§3.1, L82-L94)",
+        "text: §3.1 (L96)",
+        "text: §7.1 (L394)"
+      ],
+      "residual_gap": null,
+      "residual_obligation_class": null
+    },
+    {
+      "item_id": "R6",
+      "obligation_class": "must_fix",
+      "severity": "major",
+      "verified_by": "R1",
+      "author_disposition": "accepted",
+      "phase2a_verdict": "FULLY_ADDRESSED",
+      "final_verdict": "FULLY_ADDRESSED",
+      "adjustment_id": null,
+      "claim_match": "exact",
+      "evidence_anchors": [
+        "table: Table 10 (§6.3, L368-L380)",
+        "text: §6.3 (L382)"
+      ],
+      "residual_gap": null,
+      "residual_obligation_class": null
+    },
+    {
+      "item_id": "R7",
+      "obligation_class": "should_fix",
+      "severity": "minor",
+      "verified_by": "EIC",
+      "author_disposition": "accepted",
+      "phase2a_verdict": "FULLY_ADDRESSED",
+      "final_verdict": "FULLY_ADDRESSED",
+      "adjustment_id": null,
+      "claim_match": "exact",
+      "evidence_anchors": [
+        "text: Abstract (L5, 242 words)",
+        "text: §1 (L22)",
+        "text: §7.2 (L398-L412)"
+      ],
+      "residual_gap": null,
+      "residual_obligation_class": null
+    },
+    {
+      "item_id": "R8",
+      "obligation_class": "should_fix",
+      "severity": "minor",
+      "verified_by": "EIC",
+      "author_disposition": "accepted",
+      "phase2a_verdict": "PARTIALLY_ADDRESSED",
+      "final_verdict": "PARTIALLY_ADDRESSED",
+      "adjustment_id": null,
+      "claim_match": "mismatch_on_fig2_mde_clearance_L235",
+      "evidence_anchors": [
+        "table: Table 3 (§4.1, L159-L171)",
+        "text: §5.1 (L229, L235)",
+        "table: Table 6 caption (L260)",
+        "text: §5.3 (L309)"
+      ],
+      "residual_gap": "One clause in §5.1 L235 (Figure 2 walkthrough) claims every primary All prompts and Trigger point estimate on Claude, Gemini, and Grok clears its +/- MDE band, whereas Grok 4.7 All prompts (+2.8 pp, exact +2.78 pp) lies slightly inside its +/- 3.1 pp (3.07 pp) MDE band despite clearing zero at p = 0.002.",
+      "residual_obligation_class": "should_fix"
+    },
+    {
+      "item_id": "R9",
+      "obligation_class": "should_fix",
+      "severity": "minor",
+      "verified_by": "R3",
+      "author_disposition": "accepted",
+      "phase2a_verdict": "FULLY_ADDRESSED",
+      "final_verdict": "FULLY_ADDRESSED",
+      "adjustment_id": null,
+      "claim_match": "exact",
+      "evidence_anchors": [
+        "text: §4.1 (L175)"
+      ],
+      "residual_gap": null,
+      "residual_obligation_class": null
+    },
+    {
+      "item_id": "R10",
+      "obligation_class": "should_fix",
+      "severity": "minor",
+      "verified_by": "R2",
+      "author_disposition": "accepted",
+      "phase2a_verdict": "FULLY_ADDRESSED",
+      "final_verdict": "FULLY_ADDRESSED",
+      "adjustment_id": null,
+      "claim_match": "exact",
+      "evidence_anchors": [
+        "text: §1 (L22)",
+        "text: §3.4 (L146)",
+        "text: §7.1 (L396)",
+        "text: §7.2 (L412)"
+      ],
+      "residual_gap": null,
+      "residual_obligation_class": null
+    },
+    {
+      "item_id": "R11",
+      "obligation_class": "consider",
+      "severity": "minor",
+      "verified_by": "EIC",
+      "applied_criterion": "not_precommitted",
+      "author_disposition": "accepted",
+      "phase2a_verdict": "FULLY_ADDRESSED",
+      "final_verdict": "FULLY_ADDRESSED",
+      "adjustment_id": null,
+      "claim_match": "exact",
+      "evidence_anchors": [
+        "text: §5.3 (L317)"
+      ],
+      "residual_gap": null,
+      "residual_obligation_class": null
+    },
+    {
+      "item_id": "R12",
+      "obligation_class": "consider",
+      "severity": "minor",
+      "verified_by": "EIC",
+      "applied_criterion": "not_precommitted",
+      "author_disposition": "accepted",
+      "phase2a_verdict": "FULLY_ADDRESSED",
+      "final_verdict": "FULLY_ADDRESSED",
+      "adjustment_id": null,
+      "claim_match": "exact",
+      "evidence_anchors": [
+        "text: §References (L434-L436)"
+      ],
+      "residual_gap": null,
+      "residual_obligation_class": null
+    }
+  ],
+  "frozen_new_issues": [
+    {
+      "id": "NEW-1",
+      "attribution": "regression",
+      "severity": "minor",
+      "found_by": "EIC / R1",
+      "confidence": "5 — direct arithmetic verification against Table 6 and combined_summary.json",
+      "location_anchor": "text: §5.1 (L235) \"Every primary All prompts and Trigger point estimate on Claude, Gemini, and Grok clears both zero and its corresponding +/- MDE band\"",
+      "description": "Newly introduced Figure 2 walkthrough sentence overstates MDE clearance: Grok 4.7 All prompts (+2.8 pp, exact +2.78 pp) lies slightly inside its +/- 3.1 pp (3.07 pp) MDE band (2.78 < 3.07), though its 95% CI [+1.0, +5.3] and sign-flip p = 0.002 (p_Holm20 = 0.038) clear zero. Exactly 5 of 6 primary All prompts/Trigger estimates on Claude, Gemini, and Grok clear their +/- MDE bands.",
+      "attribution_evidence": "Absent in manuscript_v1.md; introduced in manuscript_v2.md §5.1 L235 during R8 Figure 2 walkthrough addition.",
+      "nearest_roadmap_item": "R8",
+      "non_match_rationale": "Factual regression introduced while implementing R8's Figure 2 walkthrough.",
+      "minimum_remedy": "Revise the single sentence in §5.1 L235 to state that all six primary All prompts and Trigger estimates on Claude, Gemini, and Grok clear zero (p <= 0.002) and five of six clear their +/- MDE bands, with Grok 4.7 All prompts (+2.8 pp) sitting just inside its +/- 3.1 pp MDE band."
+    }
+  ],
+  "previously_missed": [],
+  "indeterminate": [],
+  "adjustments": [],
+  "dissents": [],
+  "escalation_exceptions": [],
+  "post_letter_observations": []
+}

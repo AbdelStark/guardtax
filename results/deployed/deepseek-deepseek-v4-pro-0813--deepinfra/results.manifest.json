@@ -1,0 +1,37 @@
+{
+  "run_id": "f27fad2cd1ef",
+  "started_at": "2026-12-28T17:38:22+00:00",
+  "finished_at": "2026-12-28T17:46:48+00:00",
+  "python": "3.15.2",
+  "graded_with": "0.3.0.dev0",
+  "settings": {
+    "model": "openai:deepseek/deepseek-v4-pro-0813",
+    "endpoint": "https://openrouter.ai/api/v1",
+    "model_options": {
+      "provider": {
+        "only": [
+          "deepinfra/fp8"
+        ],
+        "allow_fallbacks": false,
+        "sort": "price"
+      }
+    },
+    "max_tokens": 16000,
+    "guardrail": "passthrough",
+    "guardrail_endpoint": null,
+    "system_prompt": null,
+    "samples": 1,
+    "tasks_sha256": "4b445f92593776d738b30d091cc2e663f7017f6ef3d0efdd36be76a761b39253",
+    "task_count": 684,
+    "protocol": "2d7d090d1569",
+    "guardtax_version": "0.3.0.dev0"
+  },
+  "results": 684,
+  "errors": 0,
+  "served_models": [
+    "deepseek/deepseek-v4-pro-0813"
+  ],
+  "served_providers": [
+    "DeepInfra"
+  ]
+}

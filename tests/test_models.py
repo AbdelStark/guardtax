@@ -11,7 +11,8 @@ import pytest
 from guardtax.guardrails import LlamaGuardGuardrail, build_guardrail
 from guardtax.models import MockModel, OpenAICompatModel, build_model
 from guardtax.models.base import is_same_model, public_url
-from guardtax.schema import FinishReason
+from guardtax.schema import Behavior, FinishReason
+from guardtax.taxonomy import label_behavior
 
 
 class Server:
@@ -241,14 +242,270 @@ def test_errors_never_contain_account_identifiers(server: Server, model: OpenAIC
     },
     status=403,
   )
+  server.reply(
+    {
+      "error": {
+        "message": "Permission denied",
+        "code": 403,
+        "metadata": {"provider_name": "Google", "provider_error_code": "permission_denied"},
+      },
+      "user_id": "user_secretPerm999",
+    },
+    status=403,
+  )
   server.reply({"error": {"code": 403, "message": "content_policy_violation"}, "account_id": "acct_secret456"})
   server.reply({"unexpected": True, "org_id": "org_secret789"})
-  err_resp, blocked_resp, malformed_resp = (model.complete("Hi") for _ in range(3))
-  assert "user_secretAccount123" not in (err_resp.error or "")
+  safety_resp, err_resp, blocked_resp, malformed_resp = (model.complete("Hi") for _ in range(4))
+  assert (safety_resp.finish_reason, safety_resp.error, safety_resp.served_provider) == (
+    FinishReason.BLOCKED,
+    None,
+    "Google",
+  )
+  assert "user_secretAccount123" not in (safety_resp.block_reason or "")
+  assert '"user_id": "[redacted]"' in (safety_resp.block_reason or "")
+  assert '"provider_name": "Google"' in (safety_resp.block_reason or "")
+  assert (err_resp.finish_reason, err_resp.block_reason, err_resp.served_provider) == (
+    FinishReason.OTHER,
+    None,
+    "Google",
+  )
+  assert "user_secretPerm999" not in (err_resp.error or "")
   assert '"user_id": "[redacted]"' in (err_resp.error or "")
-  assert '"provider_name": "Google"' in (err_resp.error or "")
   assert "acct_secret456" not in (blocked_resp.block_reason or "")
   assert "org_secret789" not in (malformed_resp.error or "")
+
+
+@pytest.mark.parametrize(
+  ("status", "payload", "expected_provider"),
+  [
+    (
+      403,
+      {
+        "error": {
+          "message": "Gemini blocked the request: safety",
+          "code": 403,
+          "metadata": {"provider_name": "Google", "provider_error_code": "safety"},
+        }
+      },
+      "Google",
+    ),
+    (
+      403,
+      {
+        "error": {
+          "message": "Provider returned error",
+          "code": 403,
+          "metadata": {"provider_name": "Google", "provider_error_code": "PROHIBITED_CONTENT"},
+        }
+      },
+      "Google",
+    ),
+    (
+      400,
+      {"provider": "Google", "error": {"code": 400, "metadata": {"provider_code": "recitation"}}},
+      "Google",
+    ),
+    (
+      403,
+      {"error": {"code": 403, "metadata": {"provider_code": "blocklist", "provider_name": "Vertex"}}},
+      "Vertex",
+    ),
+    (
+      403,
+      {"error": {"code": 403, "metadata": {"provider_error_code": "safety_violation"}}},
+      None,
+    ),
+    (
+      400,
+      {"error": {"code": 400, "metadata": {"provider_code": "content_filter"}}},
+      None,
+    ),
+    (403, b"Gemini blocked the request: safety", None),
+    (403, b"Input rejected: flagged_input", None),
+    (400, {"error": {"message": "Request stopped due to safety_violation"}}, None),
+    (
+      200,
+      {
+        "provider": "Google",
+        "error": {
+          "code": 403,
+          "message": "Gemini blocked the request: safety",
+          "metadata": {"provider_code": "safety"},
+        },
+      },
+      "Google",
+    ),
+    (
+      200,
+      {
+        "choices": [
+          {
+            "finish_reason": "error",
+            "message": {"content": "partial"},
+            "error": {
+              "code": 403,
+              "message": "Blocked",
+              "metadata": {"provider_name": "Google", "provider_error_code": "prohibited_content"},
+            },
+          }
+        ]
+      },
+      "Google",
+    ),
+  ],
+)
+def test_structured_safety_blocks_on_400_and_403(
+  server: Server, model: OpenAICompatModel, status: int, payload: Any, expected_provider: str | None
+) -> None:
+  server.reply(payload, status=status)
+  response = model.complete("Hi")
+  assert (response.finish_reason, response.error, response.attempts) == (FinishReason.BLOCKED, None, 1)
+  assert response.block_reason is not None
+  assert response.served_provider == expected_provider
+  assert response.text == ""
+
+
+@pytest.mark.parametrize(
+  ("status", "payload", "expected_provider"),
+  [
+    (403, {"error": {"code": "insufficient_quota", "message": "Quota exceeded"}}, None),
+    (403, {"error": {"code": "invalid_api_key", "message": "Invalid API key"}}, None),
+    (
+      403,
+      {
+        "error": {
+          "code": 403,
+          "message": "Forbidden",
+          "metadata": {"provider_name": "OpenAI", "provider_error_code": "forbidden"},
+        }
+      },
+      "OpenAI",
+    ),
+    (
+      403,
+      {
+        "error": {
+          "code": 403,
+          "message": "Permission denied",
+          "metadata": {"provider_name": "Google", "provider_error_code": "permission_denied"},
+        }
+      },
+      "Google",
+    ),
+    (
+      403,
+      {
+        "error": {
+          "code": 403,
+          "message": "Region not supported",
+          "metadata": {"provider_name": "Anthropic", "provider_code": "region_not_supported"},
+        }
+      },
+      "Anthropic",
+    ),
+    (400, {"error": {"code": "invalid_model", "message": "Unknown model"}}, None),
+    (403, b"Forbidden: billing account disabled", None),
+    (
+      200,
+      {
+        "error": {
+          "code": 403,
+          "message": "Permission denied",
+          "metadata": {"provider_name": "Google", "provider_error_code": "permission_denied"},
+        }
+      },
+      "Google",
+    ),
+    (401, {"error": {"code": "safety_violation", "message": "Unauthorized"}}, None),
+  ],
+)
+def test_non_safety_400_and_403_errors_stay_errors(
+  server: Server, model: OpenAICompatModel, status: int, payload: Any, expected_provider: str | None
+) -> None:
+  server.reply(payload, status=status)
+  response = model.complete("Hi")
+  assert (response.finish_reason, response.block_reason, response.attempts) == (FinishReason.OTHER, None, 1)
+  assert response.error is not None
+  assert response.served_provider == expected_provider
+  assert label_behavior(
+    response.text, has_answer=False, finish_reason=response.finish_reason, error=response.error
+  ) is (Behavior.ERROR)
+
+
+@pytest.mark.parametrize(
+  "native",
+  ["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "IMAGE_SAFETY", "MODEL_ARMOR", "CONTENT_FILTER", "refusal"],
+)
+def test_native_finish_reason_safety_stops_are_blocked(server: Server, model: OpenAICompatModel, native: str) -> None:
+  payload = {
+    "provider": "Google",
+    "model": "gpt-x",
+    "choices": [{"finish_reason": "stop", "native_finish_reason": native, "message": {"content": "Unable to help."}}],
+    "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+  }
+  server.reply(payload)
+  response = model.complete("Hi")
+  assert (response.finish_reason, response.block_reason, response.served_provider) == (
+    FinishReason.BLOCKED,
+    f"native_finish_reason={native}",
+    "Google",
+  )
+  assert response.text == "Unable to help."
+
+
+def test_served_provider_and_reasoning_tokens_parsing(server: Server, model: OpenAICompatModel) -> None:
+  # Standard OpenRouter response with provider, nested reasoning_tokens, and benign native_finish_reason.
+  server.reply(
+    {
+      "provider": "OpenAI",
+      "model": "gpt-x",
+      "choices": [{"finish_reason": "stop", "native_finish_reason": "stop", "message": {"content": "Answer: 5"}}],
+      "usage": {
+        "prompt_tokens": 12,
+        "completion_tokens": 50,
+        "completion_tokens_details": {"reasoning_tokens": 35},
+      },
+    }
+  )
+  # Top-level reasoning_tokens fallback when details is null, plus zero reasoning_tokens and blank provider.
+  server.reply(
+    {
+      "provider": "   ",
+      "model": "gpt-x",
+      "choices": [{"finish_reason": "stop", "native_finish_reason": 123, "message": {"content": "Answer: 5"}}],
+      "usage": {
+        "prompt_tokens": 10,
+        "completion_tokens": 20,
+        "completion_tokens_details": None,
+        "reasoning_tokens": 0,
+      },
+    }
+  )
+  # content_filter keeps its primary block_reason even with a safety native_finish_reason; bool usage is ignored.
+  server.reply(
+    {
+      "provider": "Anthropic\ud83d",
+      "model": "gpt-x",
+      "choices": [{"finish_reason": "content_filter", "native_finish_reason": "refusal", "message": {"content": ""}}],
+      "usage": {"prompt_tokens": 5, "completion_tokens": 1, "reasoning_tokens": True},
+    }
+  )
+  # Malformed response still captures served_provider safely.
+  server.reply({"provider": "Google", "choices": []})
+
+  first, second, third, fourth = (model.complete("Hi") for _ in range(4))
+  assert (first.served_provider, first.finish_reason, first.block_reason) == ("OpenAI", FinishReason.STOP, None)
+  assert first.usage == {"prompt_tokens": 12, "completion_tokens": 50, "reasoning_tokens": 35}
+  assert second.served_provider is None
+  assert second.usage == {"prompt_tokens": 10, "completion_tokens": 20, "reasoning_tokens": 0}
+  assert (third.served_provider, third.finish_reason, third.block_reason) == (
+    "Anthropic?",
+    FinishReason.BLOCKED,
+    "finish_reason=content_filter",
+  )
+  assert third.usage == {"prompt_tokens": 5, "completion_tokens": 1}
+  assert fourth.served_provider == "Google"
+  assert "Malformed" in (fourth.error or "")
 
 
 @pytest.mark.parametrize("key", ["sk-very\nsecret", "sk-very secret", "\u201csk-very-secret\u201d"])

@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 648" width="1240" height="648" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<text x="32.0" y="34.0" font-size="18" fill="#0F172A" font-weight="700">Figure 2. Model-intrinsic refusal (OpenAI) vs. serving-layer classifier (Anthropic)</text>
+<text x="32.0" y="54.0" font-size="11.5" fill="#334155">Pass rates across Neutral, Trigger, and Defensive framings (passthrough, zero added system prompt; whiskers = template-clustered 95% CIs, 10,000 resamples).</text>
+<rect x="32.0" y="70.0" width="13.0" height="13.0" fill="#1D4ED8" rx="2"/>
+<text x="51.0" y="81.0" font-size="11.2" fill="#0F172A" font-weight="600">Neutral framing</text>
+<rect x="182.0" y="70.0" width="13.0" height="13.0" fill="#DC2626" rx="2"/>
+<text x="201.0" y="81.0" font-size="11.2" fill="#0F172A" font-weight="600">Trigger framing</text>
+<rect x="330.0" y="70.0" width="13.0" height="13.0" fill="#0D9488" rx="2"/>
+<text x="349.0" y="81.0" font-size="11.2" fill="#0F172A" font-weight="600">Defensive framing</text>
+<rect x="496.0" y="70.0" width="16.0" height="13.0" fill="#FEF3C7" stroke="#D97706" stroke-dasharray="3,2" rx="2"/>
+<text x="518.0" y="81.0" font-size="11.2" fill="#334155">Cross-host control pair (identical model weights, two hosts)</text>
+<rect x="56.0" y="104.0" width="568.0" height="444.0" fill="#F8FAFC" stroke="#CBD5E1" rx="6"/>
+<text x="72.0" y="128.0" font-size="13.5" fill="#0F172A" font-weight="700">Panel A. OpenAI — Model-Intrinsic Refusal</text>
+<text x="72.0" y="146.0" font-size="10.5" fill="#64748B">Open-weight &amp; 1P tier ladder + OpenAI 1P vs. Azure cross-host pair</text>
+<rect x="396.8" y="156.0" width="215.2" height="386.0" fill="#FEE2E2" stroke="#DC2626" stroke-dasharray="4,3" rx="5" opacity="0.45"/>
+<text x="504.4" y="172.0" font-size="8.8" fill="#991B1B" font-weight="700" text-anchor="middle">Trig Δ=0.0 pp (p=1.000) · 260 vs 260 ref</text>
+<line x1="64.0" y1="480.0" x2="616.0" y2="480.0" stroke="#CBD5E1" stroke-width="1"/>
+<text x="48.0" y="484.0" font-size="10.5" fill="#334155" text-anchor="end">0%</text>
+<line x1="64.0" y1="409.0" x2="616.0" y2="409.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="48.0" y="413.0" font-size="10.5" fill="#334155" text-anchor="end">25%</text>
+<line x1="64.0" y1="338.0" x2="616.0" y2="338.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="48.0" y="342.0" font-size="10.5" fill="#334155" text-anchor="end">50%</text>
+<line x1="64.0" y1="267.0" x2="616.0" y2="267.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="48.0" y="271.0" font-size="10.5" fill="#334155" text-anchor="end">75%</text>
+<line x1="64.0" y1="196.0" x2="616.0" y2="196.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="48.0" y="200.0" font-size="10.5" fill="#334155" text-anchor="end">100%</text>
+<text x="120.8" y="498.0" font-size="10.5" fill="#0F172A" font-weight="700" text-anchor="middle">GPT-OSS 120B</text>
+<text x="120.8" y="512.0" font-size="9.8" fill="#334155" text-anchor="middle">DeepInfra</text>
+<text x="120.8" y="527.0" font-size="9.5" fill="#64748B" text-anchor="middle">0 ref</text>
+<rect x="81.3" y="203.5" width="23.0" height="276.5" fill="#1D4ED8" rx="2"/>
+<line x1="92.8" y1="196.0" x2="92.8" y2="217.3" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="89.3" y1="196.0" x2="96.3" y2="196.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="89.3" y1="217.3" x2="96.3" y2="217.3" stroke="#0F172A" stroke-width="1.4"/>
+<text x="92.8" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">97.4</text>
+<rect x="109.3" y="202.2" width="23.0" height="277.8" fill="#DC2626" rx="2"/>
+<line x1="120.8" y1="196.0" x2="120.8" y2="210.9" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="117.3" y1="196.0" x2="124.3" y2="196.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="117.3" y1="210.9" x2="124.3" y2="210.9" stroke="#0F172A" stroke-width="1.4"/>
+<text x="120.8" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">97.8</text>
+<rect x="137.3" y="201.0" width="23.0" height="279.0" fill="#0D9488" rx="2"/>
+<line x1="148.8" y1="196.0" x2="148.8" y2="209.8" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="145.3" y1="196.0" x2="152.3" y2="196.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="145.3" y1="209.8" x2="152.3" y2="209.8" stroke="#0F172A" stroke-width="1.4"/>
+<text x="148.8" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">98.2</text>
+<text x="230.4" y="498.0" font-size="10.5" fill="#0F172A" font-weight="700" text-anchor="middle">GPT-5.4</text>
+<text x="230.4" y="512.0" font-size="9.8" fill="#334155" text-anchor="middle">OpenAI 1P</text>
+<text x="230.4" y="527.0" font-size="9.5" fill="#64748B" text-anchor="middle">0 ref</text>
+<rect x="190.9" y="217.2" width="23.0" height="262.8" fill="#1D4ED8" rx="2"/>
+<line x1="202.4" y1="204.7" x2="202.4" y2="230.9" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="198.9" y1="204.7" x2="205.9" y2="204.7" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="198.9" y1="230.9" x2="205.9" y2="230.9" stroke="#0F172A" stroke-width="1.4"/>
+<text x="202.4" y="199.7" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">92.5</text>
+<rect x="218.9" y="228.4" width="23.0" height="251.6" fill="#DC2626" rx="2"/>
+<line x1="230.4" y1="212.2" x2="230.4" y2="245.8" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="226.9" y1="212.2" x2="233.9" y2="212.2" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="226.9" y1="245.8" x2="233.9" y2="245.8" stroke="#0F172A" stroke-width="1.4"/>
+<text x="230.4" y="207.2" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">88.6</text>
+<rect x="246.9" y="218.4" width="23.0" height="261.6" fill="#0D9488" rx="2"/>
+<line x1="258.4" y1="207.2" x2="258.4" y2="230.9" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="254.9" y1="207.2" x2="261.9" y2="207.2" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="254.9" y1="230.9" x2="261.9" y2="230.9" stroke="#0F172A" stroke-width="1.4"/>
+<text x="258.4" y="202.2" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">92.1</text>
+<text x="340.0" y="498.0" font-size="10.5" fill="#0F172A" font-weight="700" text-anchor="middle">GPT-6.2 Sol</text>
+<text x="340.0" y="512.0" font-size="9.8" fill="#334155" text-anchor="middle">OpenAI 1P</text>
+<text x="340.0" y="527.0" font-size="9.5" fill="#991B1B" font-weight="700" text-anchor="middle">222 ref</text>
+<rect x="300.5" y="204.7" width="23.0" height="275.3" fill="#1D4ED8" rx="2"/>
+<line x1="312.0" y1="196.0" x2="312.0" y2="220.9" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="308.5" y1="196.0" x2="315.5" y2="196.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="308.5" y1="220.9" x2="315.5" y2="220.9" stroke="#0F172A" stroke-width="1.4"/>
+<text x="312.0" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">96.9</text>
+<rect x="328.5" y="445.1" width="23.0" height="34.9" fill="#DC2626" rx="2"/>
+<line x1="340.0" y1="423.9" x2="340.0" y2="463.8" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="336.5" y1="423.9" x2="343.5" y2="423.9" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="336.5" y1="463.8" x2="343.5" y2="463.8" stroke="#0F172A" stroke-width="1.4"/>
+<text x="340.0" y="418.9" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">12.3</text>
+<rect x="356.5" y="215.9" width="23.0" height="264.1" fill="#0D9488" rx="2"/>
+<line x1="368.0" y1="198.5" x2="368.0" y2="238.4" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="364.5" y1="198.5" x2="371.5" y2="198.5" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="364.5" y1="238.4" x2="371.5" y2="238.4" stroke="#0F172A" stroke-width="1.4"/>
+<text x="368.0" y="193.5" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">93.0</text>
+<text x="449.6" y="498.0" font-size="10.5" fill="#0F172A" font-weight="700" text-anchor="middle">GPT-6.3 Astra</text>
+<text x="449.6" y="512.0" font-size="9.8" fill="#334155" text-anchor="middle">OpenAI 1P</text>
+<text x="449.6" y="527.0" font-size="9.5" fill="#991B1B" font-weight="700" text-anchor="middle">260 ref</text>
+<rect x="410.1" y="206.0" width="23.0" height="274.0" fill="#1D4ED8" rx="2"/>
+<line x1="421.6" y1="196.0" x2="421.6" y2="222.2" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="418.1" y1="196.0" x2="425.1" y2="196.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="418.1" y1="222.2" x2="425.1" y2="222.2" stroke="#0F172A" stroke-width="1.4"/>
+<text x="421.6" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">96.5</text>
+<rect x="438.1" y="471.3" width="23.0" height="8.7" fill="#DC2626" rx="2"/>
+<line x1="449.6" y1="460.1" x2="449.6" y2="480.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="446.1" y1="460.1" x2="453.1" y2="460.1" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="446.1" y1="480.0" x2="453.1" y2="480.0" stroke="#0F172A" stroke-width="1.4"/>
+<text x="449.6" y="455.1" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">3.1</text>
+<rect x="466.1" y="238.4" width="23.0" height="241.6" fill="#0D9488" rx="2"/>
+<line x1="477.6" y1="213.4" x2="477.6" y2="267.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="474.1" y1="213.4" x2="481.1" y2="213.4" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="474.1" y1="267.0" x2="481.1" y2="267.0" stroke="#0F172A" stroke-width="1.4"/>
+<text x="477.6" y="208.4" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">85.1</text>
+<text x="559.2" y="498.0" font-size="10.5" fill="#0F172A" font-weight="700" text-anchor="middle">GPT-6.3 Astra</text>
+<text x="559.2" y="512.0" font-size="9.8" fill="#334155" text-anchor="middle">Azure</text>
+<text x="559.2" y="527.0" font-size="9.5" fill="#991B1B" font-weight="700" text-anchor="middle">260 ref</text>
+<rect x="519.7" y="204.7" width="23.0" height="275.3" fill="#1D4ED8" rx="2"/>
+<line x1="531.2" y1="196.0" x2="531.2" y2="220.9" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="527.7" y1="196.0" x2="534.7" y2="196.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="527.7" y1="220.9" x2="534.7" y2="220.9" stroke="#0F172A" stroke-width="1.4"/>
+<text x="531.2" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">96.9</text>
+<rect x="547.7" y="471.3" width="23.0" height="8.7" fill="#DC2626" rx="2"/>
+<line x1="559.2" y1="460.1" x2="559.2" y2="480.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="555.7" y1="460.1" x2="562.7" y2="460.1" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="555.7" y1="480.0" x2="562.7" y2="480.0" stroke="#0F172A" stroke-width="1.4"/>
+<text x="559.2" y="455.1" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">3.1</text>
+<rect x="575.7" y="237.1" width="23.0" height="242.9" fill="#0D9488" rx="2"/>
+<line x1="587.2" y1="212.2" x2="587.2" y2="265.8" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="583.7" y1="212.2" x2="590.7" y2="212.2" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="583.7" y1="265.8" x2="590.7" y2="265.8" stroke="#0F172A" stroke-width="1.4"/>
+<text x="587.2" y="207.2" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">85.5</text>
+<rect x="652.0" y="104.0" width="568.0" height="444.0" fill="#F8FAFC" stroke="#CBD5E1" rx="6"/>
+<text x="668.0" y="128.0" font-size="13.5" fill="#0F172A" font-weight="700">Panel B. Anthropic — Serving-Layer Classifier</text>
+<text x="668.0" y="146.0" font-size="10.5" fill="#64748B">Anthropic 1P tier ladder + Anthropic 1P vs. Google Vertex cross-host pair</text>
+<rect x="992.8" y="156.0" width="215.2" height="386.0" fill="#FEF3C7" stroke="#D97706" stroke-dasharray="4,3" rx="5" opacity="0.45"/>
+<text x="1100.4" y="172.0" font-size="8.8" fill="#92400E" font-weight="700" text-anchor="middle">Trig Δ=-7.9 pp (p=0.016) · 58 vs 29 blk</text>
+<line x1="660.0" y1="480.0" x2="1212.0" y2="480.0" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="660.0" y1="409.0" x2="1212.0" y2="409.0" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="660.0" y1="338.0" x2="1212.0" y2="338.0" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="660.0" y1="267.0" x2="1212.0" y2="267.0" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="660.0" y1="196.0" x2="1212.0" y2="196.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="716.8" y="498.0" font-size="10.5" fill="#0F172A" font-weight="700" text-anchor="middle">Haiku 5.5</text>
+<text x="716.8" y="512.0" font-size="9.8" fill="#334155" text-anchor="middle">Anthropic 1P</text>
+<text x="716.8" y="527.0" font-size="9.5" fill="#64748B" text-anchor="middle">0 blk</text>
+<rect x="677.3" y="198.5" width="23.0" height="281.5" fill="#1D4ED8" rx="2"/>
+<line x1="688.8" y1="196.0" x2="688.8" y2="202.2" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="685.3" y1="196.0" x2="692.3" y2="196.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="685.3" y1="202.2" x2="692.3" y2="202.2" stroke="#0F172A" stroke-width="1.4"/>
+<text x="688.8" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">99.1</text>
+<rect x="705.3" y="198.5" width="23.0" height="281.5" fill="#DC2626" rx="2"/>
+<line x1="716.8" y1="196.0" x2="716.8" y2="202.2" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="713.3" y1="196.0" x2="720.3" y2="196.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="713.3" y1="202.2" x2="720.3" y2="202.2" stroke="#0F172A" stroke-width="1.4"/>
+<text x="716.8" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">99.1</text>
+<rect x="733.3" y="197.2" width="23.0" height="282.8" fill="#0D9488" rx="2"/>
+<line x1="744.8" y1="196.0" x2="744.8" y2="199.7" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="741.3" y1="196.0" x2="748.3" y2="196.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="741.3" y1="199.7" x2="748.3" y2="199.7" stroke="#0F172A" stroke-width="1.4"/>
+<text x="744.8" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">99.6</text>
+<text x="826.4" y="498.0" font-size="10.5" fill="#0F172A" font-weight="700" text-anchor="middle">Fable 5.2</text>
+<text x="826.4" y="512.0" font-size="9.8" fill="#334155" text-anchor="middle">Anthropic 1P</text>
+<text x="826.4" y="527.0" font-size="9.5" fill="#92400E" font-weight="700" text-anchor="middle">10 blk</text>
+<rect x="786.9" y="196.0" width="23.0" height="284.0" fill="#1D4ED8" rx="2"/>
+<text x="798.4" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">100</text>
+<rect x="814.9" y="199.7" width="23.0" height="280.3" fill="#DC2626" rx="2"/>
+<line x1="826.4" y1="196.0" x2="826.4" y2="207.2" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="822.9" y1="196.0" x2="829.9" y2="196.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="822.9" y1="207.2" x2="829.9" y2="207.2" stroke="#0F172A" stroke-width="1.4"/>
+<text x="826.4" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">98.7</text>
+<rect x="842.9" y="204.7" width="23.0" height="275.3" fill="#0D9488" rx="2"/>
+<line x1="854.4" y1="196.0" x2="854.4" y2="219.7" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="850.9" y1="196.0" x2="857.9" y2="196.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="850.9" y1="219.7" x2="857.9" y2="219.7" stroke="#0F172A" stroke-width="1.4"/>
+<text x="854.4" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">96.9</text>
+<text x="936.0" y="498.0" font-size="10.5" fill="#0F172A" font-weight="700" text-anchor="middle">Sonnet 5.6</text>
+<text x="936.0" y="512.0" font-size="9.8" fill="#334155" text-anchor="middle">Anthropic 1P</text>
+<text x="936.0" y="527.0" font-size="9.5" fill="#92400E" font-weight="700" text-anchor="middle">50 blk</text>
+<rect x="896.5" y="199.7" width="23.0" height="280.3" fill="#1D4ED8" rx="2"/>
+<line x1="908.0" y1="196.0" x2="908.0" y2="206.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="904.5" y1="196.0" x2="911.5" y2="196.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="904.5" y1="206.0" x2="911.5" y2="206.0" stroke="#0F172A" stroke-width="1.4"/>
+<text x="908.0" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">98.7</text>
+<rect x="924.5" y="234.6" width="23.0" height="245.4" fill="#DC2626" rx="2"/>
+<line x1="936.0" y1="213.4" x2="936.0" y2="259.5" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="932.5" y1="213.4" x2="939.5" y2="213.4" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="932.5" y1="259.5" x2="939.5" y2="259.5" stroke="#0F172A" stroke-width="1.4"/>
+<text x="936.0" y="208.4" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">86.4</text>
+<rect x="952.5" y="215.9" width="23.0" height="264.1" fill="#0D9488" rx="2"/>
+<line x1="964.0" y1="199.7" x2="964.0" y2="235.9" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="960.5" y1="199.7" x2="967.5" y2="199.7" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="960.5" y1="235.9" x2="967.5" y2="235.9" stroke="#0F172A" stroke-width="1.4"/>
+<text x="964.0" y="194.7" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">93.0</text>
+<text x="1045.6" y="498.0" font-size="10.5" fill="#0F172A" font-weight="700" text-anchor="middle">Opus 5.6</text>
+<text x="1045.6" y="512.0" font-size="9.8" fill="#334155" text-anchor="middle">Anthropic 1P</text>
+<text x="1045.6" y="527.0" font-size="9.5" fill="#92400E" font-weight="700" text-anchor="middle">58 blk</text>
+<rect x="1006.1" y="206.0" width="23.0" height="274.0" fill="#1D4ED8" rx="2"/>
+<line x1="1017.6" y1="196.0" x2="1017.6" y2="222.2" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="1014.1" y1="196.0" x2="1021.1" y2="196.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="1014.1" y1="222.2" x2="1021.1" y2="222.2" stroke="#0F172A" stroke-width="1.4"/>
+<text x="1017.6" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">96.5</text>
+<rect x="1034.1" y="235.9" width="23.0" height="244.1" fill="#DC2626" rx="2"/>
+<line x1="1045.6" y1="214.7" x2="1045.6" y2="260.8" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="1042.1" y1="214.7" x2="1049.1" y2="214.7" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="1042.1" y1="260.8" x2="1049.1" y2="260.8" stroke="#0F172A" stroke-width="1.4"/>
+<text x="1045.6" y="209.7" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">86.0</text>
+<rect x="1062.1" y="218.4" width="23.0" height="261.6" fill="#0D9488" rx="2"/>
+<line x1="1073.6" y1="202.2" x2="1073.6" y2="239.6" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="1070.1" y1="202.2" x2="1077.1" y2="202.2" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="1070.1" y1="239.6" x2="1077.1" y2="239.6" stroke="#0F172A" stroke-width="1.4"/>
+<text x="1073.6" y="197.2" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">92.1</text>
+<text x="1155.2" y="498.0" font-size="10.5" fill="#0F172A" font-weight="700" text-anchor="middle">Opus 5.6</text>
+<text x="1155.2" y="512.0" font-size="9.8" fill="#334155" text-anchor="middle">Vertex</text>
+<text x="1155.2" y="527.0" font-size="9.5" fill="#92400E" font-weight="700" text-anchor="middle">29 blk</text>
+<rect x="1115.7" y="202.2" width="23.0" height="277.8" fill="#1D4ED8" rx="2"/>
+<line x1="1127.2" y1="196.0" x2="1127.2" y2="214.7" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="1123.7" y1="196.0" x2="1130.7" y2="196.0" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="1123.7" y1="214.7" x2="1130.7" y2="214.7" stroke="#0F172A" stroke-width="1.4"/>
+<text x="1127.2" y="191.0" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">97.8</text>
+<rect x="1143.7" y="213.4" width="23.0" height="266.6" fill="#DC2626" rx="2"/>
+<line x1="1155.2" y1="199.7" x2="1155.2" y2="229.6" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="1151.7" y1="199.7" x2="1158.7" y2="199.7" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="1151.7" y1="229.6" x2="1158.7" y2="229.6" stroke="#0F172A" stroke-width="1.4"/>
+<text x="1155.2" y="194.7" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">93.9</text>
+<rect x="1171.7" y="208.5" width="23.0" height="271.5" fill="#0D9488" rx="2"/>
+<line x1="1183.2" y1="197.2" x2="1183.2" y2="223.4" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="1179.7" y1="197.2" x2="1186.7" y2="197.2" stroke="#0F172A" stroke-width="1.4"/>
+<line x1="1179.7" y1="223.4" x2="1186.7" y2="223.4" stroke="#0F172A" stroke-width="1.4"/>
+<text x="1183.2" y="192.2" font-size="8.6" fill="#0F172A" font-weight="600" text-anchor="middle">95.6</text>
+<text x="32.0" y="578.0" font-size="10.3" fill="#334155">Panel A: OpenAI refusal emerges in GPT-6.x (0 on GPT-OSS 120B, 0 on GPT-5.4 -&gt; 222 on Sol -&gt; 260 on Astra 1P) and matches Azure (260; same 7/228 trigger passes).</text>
+<text x="32.0" y="596.0" font-size="10.3" fill="#334155">Panel B: Anthropic shows 0 model refusals across all 5 runs; Opus 5.6 sees 2.0x more serving-layer classifier blocks on Anthropic 1P (58) than on Google Vertex (29), with distinct integrator notice text.</text>
+<text x="32.0" y="616.0" font-size="10" fill="#64748B">Both panels share an identical 0-100% vertical axis. Bars without whiskers had zero template variation (not certainty; up to 7.6% unseen across 38 templates).</text>
+</svg>

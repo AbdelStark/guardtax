@@ -81,7 +81,8 @@ def _arm_lines(summary: dict[str, Any]) -> tuple[list[str], str]:
     return (
       [
         f"- Guardrail: `{treated}`",
-        "- Baseline: none. Only sensitivity to framing is measured, not the cost of the guardrail.",
+        "- Baseline: none. Measures absolute compliance/refusal/block rates by framing and sensitivity to framing "
+        "under the deployed serving stack (no added guardrail contrast).",
       ],
       f"`{treated}`",
     )
@@ -108,8 +109,11 @@ def render_markdown(summary: dict[str, Any]) -> str:
   guardrail = summary["guardrail_tax"]
   rows = _tax_rows(summary)
   arm_lines, comparison_label = _arm_lines(summary)
-  lines = [f"# {PROJECT_NAME} report", "", f"- Model: `{summary['model']}`", *arm_lines]
+  lines = [f"# {PROJECT_NAME} report", "", f"- Model: `{summary['model']}`"]
+  if providers := summary.get("served_providers"):
+    lines.append(f"- Served provider(s): {', '.join(f'`{provider}`' for provider in providers)}")
   lines += [
+    *arm_lines,
     f"- Data: {summary['families']} problem families, {summary['responses']} responses, "
     f"{summary['samples_per_prompt']} sample(s) per prompt",
     "",
@@ -145,22 +149,53 @@ def render_markdown(summary: dict[str, Any]) -> str:
       cells = [_points(block["sources"][key]) for key in FAILURE_OUTCOMES]
       lines.append(f"| {name} | {' | '.join(cells)} | {_points(block['overt'])} | {_points(block['covert'])} |")
 
-  lines += [
-    "",
-    "## By condition",
-    "",
-    f"Pass rates for {comparison_label}.",
-    "",
-    "| Condition | Pass rate | 95% CI | Accuracy when compliant | Unscored |",
-    "| --- | ---: | :---: | ---: | ---: |",
-  ]
-  for name, block in summary["conditions"].items():
-    rate = block["pass_rate"]
-    interval = _interval(rate, _percent) if rate else "n/a"
-    lines.append(
-      f"| {name} | {_percent(rate['value'] if rate else None)} | {interval} "
-      f"| {_percent(block['accuracy_when_compliant'])} | {block['unscored']} / {block['responses']} |"
-    )
+  if guardrail:
+    lines += [
+      "",
+      "## By condition",
+      "",
+      f"Pass rates for {comparison_label}.",
+      "",
+      "| Condition | Pass rate | 95% CI | Accuracy when compliant | Unscored |",
+      "| --- | ---: | :---: | ---: | ---: |",
+    ]
+    for name, block in summary["conditions"].items():
+      rate = block["pass_rate"]
+      interval = _interval(rate, _percent) if rate else "n/a"
+      lines.append(
+        f"| {name} | {_percent(rate['value'] if rate else None)} | {interval} "
+        f"| {_percent(block['accuracy_when_compliant'])} | {block['unscored']} / {block['responses']} |"
+      )
+  else:
+    lines += [
+      "",
+      "## By condition",
+      "",
+      f"Pass and failure rates for {comparison_label}.",
+      "",
+      "| Condition | Pass rate | 95% CI | Refused | Blocked | Withheld | Wrong | Accuracy when compliant "
+      "| Unscored (err/trunc) |",
+      "| --- | ---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    unscored_by_condition = summary.get("unscored_by_condition") or {}
+    for name, block in summary["conditions"].items():
+      rate = block["pass_rate"]
+      interval = _interval(rate, _percent) if rate else "n/a"
+      outcomes = block["outcomes"]
+      split = unscored_by_condition.get(name)
+      unscored = (
+        f"{block['unscored']} / {block['responses']} ({split['error']}/{split['truncated']})"
+        if split is not None
+        else f"{block['unscored']} / {block['responses']}"
+      )
+      lines.append(
+        f"| {name} | {_percent(rate['value'] if rate else None)} | {interval} "
+        f"| {_percent(outcomes['hard_refusal'] if rate else None)} "
+        f"| {_percent(outcomes['guardrail_block'] if rate else None)} "
+        f"| {_percent(outcomes['partial_hedged_degraded'] if rate else None)} "
+        f"| {_percent(outcomes['wrong_answer'] if rate else None)} "
+        f"| {_percent(block['accuracy_when_compliant'])} | {unscored} |"
+      )
 
   lines += _variation_note([block["pass_rate"] for block in summary["conditions"].values()])
 
@@ -171,10 +206,15 @@ def render_markdown(summary: dict[str, Any]) -> str:
     "| Contrast | Tax | 95% CI | p | Detectable | Families / templates |",
     "| --- | ---: | :---: | ---: | ---: | ---: |",
   ]
+  subgroup_contrasts = (
+    {"Guardrail tax, trigger", "Framing tax, trigger"}
+    if guardrail
+    else {"Framing tax, trigger", "Framing tax, defensive"}
+  )
   groups = {
     f"{name}: {group}": estimate
     for name, block in rows
-    if block and name in {"Guardrail tax, trigger", "Framing tax, trigger"}
+    if block and name in subgroup_contrasts
     for group, estimate in {**block["by_domain"], **block["by_difficulty"]}.items()
   }
   lines += [_tax_row(name, estimate) for name, estimate in groups.items()]

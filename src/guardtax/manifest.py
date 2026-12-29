@@ -75,6 +75,9 @@ def write_manifest(
     manifest["results"] = len(results)
     manifest["errors"] = sum(result.behavior is Behavior.ERROR for result in results)
     manifest["served_models"] = sorted({result.served_model for result in results if result.served_model})
+    served_providers = sorted({result.served_provider for result in results if result.served_provider})
+    if served_providers:
+      manifest["served_providers"] = served_providers
   _write(out, manifest)
 
 

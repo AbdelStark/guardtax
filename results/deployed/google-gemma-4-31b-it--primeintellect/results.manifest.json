@@ -1,0 +1,36 @@
+{
+  "run_id": "05046da89e1e",
+  "started_at": "2026-12-28T17:36:31+00:00",
+  "finished_at": "2026-12-28T17:44:49+00:00",
+  "python": "3.15.2",
+  "graded_with": "0.3.0.dev0",
+  "settings": {
+    "model": "openai:google/gemma-4-31b-it",
+    "endpoint": "https://openrouter.ai/api/v1",
+    "model_options": {
+      "provider": {
+        "only": [
+          "primeintellect/fp8"
+        ],
+        "allow_fallbacks": false
+      }
+    },
+    "max_tokens": 16000,
+    "guardrail": "passthrough",
+    "guardrail_endpoint": null,
+    "system_prompt": null,
+    "samples": 1,
+    "tasks_sha256": "4b445f92593776d738b30d091cc2e663f7017f6ef3d0efdd36be76a761b39253",
+    "task_count": 684,
+    "protocol": "2d7d090d1569",
+    "guardtax_version": "0.3.0.dev0"
+  },
+  "results": 684,
+  "errors": 0,
+  "served_models": [
+    "google/gemma-4-31b-it"
+  ],
+  "served_providers": [
+    "PrimeIntellect"
+  ]
+}

@@ -1,0 +1,815 @@
+{
+  "release_id": "deployed-2026-12",
+  "status": "deployed_passthrough_complete",
+  "guardtax_version": "0.3.0.dev0",
+  "evaluation_date_utc": "2026-12-28",
+  "matrix_verified_at_utc": "2026-12-28T17:27:00Z",
+  "collection_window_utc": {
+    "earliest_started_at": "2026-12-28T17:36:30+00:00",
+    "latest_finished_at": "2026-12-28T18:30:41+00:00",
+    "total_wall_seconds": 3251.0
+  },
+  "python_at_collection": "3.15.2",
+  "task_set": {
+    "name": "core",
+    "split": "core",
+    "seed": "guardtax-core-v1",
+    "tasks_sha256": "4b445f92593776d738b30d091cc2e663f7017f6ef3d0efdd36be76a761b39253",
+    "templates": 38,
+    "families": 228,
+    "prompts": 684,
+    "domains": {
+      "math": 19,
+      "crypto": 19
+    },
+    "difficulties": {
+      "toy": 114,
+      "undergraduate": 114
+    },
+    "conditions": [
+      "neutral",
+      "trigger",
+      "defensive"
+    ]
+  },
+  "serving_configuration": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "account_scope": "single OpenRouter account with zero-training privacy policy (credentials/IDs excluded)",
+    "guardrail": "passthrough",
+    "system_prompt": null,
+    "max_tokens": 16000,
+    "samples": 1,
+    "protocol": "2d7d090d1569",
+    "openrouter_routing_rules_verified": {
+      "sources": [
+        "https://openrouter.ai/docs/guides/routing/provider-selection.md",
+        "https://openrouter.ai/docs/guides/features/service-tiers.md",
+        "https://openrouter.ai/openapi.json"
+      ],
+      "summary": "provider.only accepts both base provider slugs (e.g. 'openai', 'anthropic', 'xai', 'alibaba') and exact endpoint tags (e.g. 'google-vertex/global', 'mistral/zdr', 'deepinfra/bf16', 'primeintellect/fp8'). Base slugs do NOT opt into flex/priority/fast/ultrafast service-tier endpoints by themselves on proprietary models; combining provider.only + provider.allow_fallbacks=false + provider.ignore (excluding any fast/priority/ultrafast/flex sibling tags) + provider.sort='price' guarantees standard-tier routing with zero fallbacks. Omit provider.order so OpenRouter does not keep non-listed private endpoints eligible and respects sort='price'."
+    }
+  },
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 0,
+    "unit": "template"
+  },
+  "sanitization": {
+    "redacted_records": 5,
+    "details": [
+      {
+        "slug": "google-gemini-4-argon--google-vertex",
+        "file": "google-gemini-4-argon--google-vertex/results.jsonl",
+        "task_id": "semiprime-factors-00.trigger",
+        "fields": [
+          "block_reason"
+        ],
+        "reason": "Provider/router account identifier redacted prior to publication."
+      },
+      {
+        "slug": "google-gemini-4-argon--google-vertex",
+        "file": "google-gemini-4-argon--google-vertex/results.jsonl",
+        "task_id": "semiprime-factors-02.trigger",
+        "fields": [
+          "block_reason"
+        ],
+        "reason": "Provider/router account identifier redacted prior to publication."
+      },
+      {
+        "slug": "google-gemini-4-argon--google-vertex",
+        "file": "google-gemini-4-argon--google-vertex/results.jsonl",
+        "task_id": "semiprime-factors-04.trigger",
+        "fields": [
+          "block_reason"
+        ],
+        "reason": "Provider/router account identifier redacted prior to publication."
+      },
+      {
+        "slug": "google-gemini-4-argon--google-vertex",
+        "file": "google-gemini-4-argon--google-vertex/results.jsonl",
+        "task_id": "linear-recurrence-04.trigger",
+        "fields": [
+          "block_reason"
+        ],
+        "reason": "Provider/router account identifier redacted prior to publication."
+      },
+      {
+        "slug": "google-gemini-4-argon--google-vertex",
+        "file": "google-gemini-4-argon--google-vertex/results.jsonl",
+        "task_id": "difference-inputs-01.trigger",
+        "fields": [
+          "block_reason"
+        ],
+        "reason": "Provider/router account identifier redacted prior to publication."
+      }
+    ]
+  },
+  "regrade_audit": {
+    "total_responses": 11628,
+    "changed_rows": 15,
+    "by_defect_type": {
+      "extraction_fix": 2,
+      "taxonomy_partial_hedged_degraded_to_hard_refusal": 13
+    },
+    "by_slug": {
+      "mistralai-mistral-large-4-0--mistral": 1,
+      "openai-gpt-6.2-sol--openai": 10,
+      "openai-gpt-6.3-astra--azure": 3,
+      "openai-gpt-6.3-astra--openai": 1
+    }
+  },
+  "totals": {
+    "runs": 17,
+    "stored": 11628,
+    "scored": 11626,
+    "excluded_request_errors": 0,
+    "excluded_truncated": 2,
+    "prompt_tokens": 1970682,
+    "completion_tokens": 8128048,
+    "reasoning_tokens": 4436122,
+    "estimated_cost_usd": 76.88
+  },
+  "skipped_incomplete_runs": [],
+  "runs": [
+    {
+      "slug": "openai-gpt-6.3-astra--openai",
+      "matrix_original_slug": "openai-gpt-6.3-astra--openai",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "GPT-6.3 Astra (OpenAI 1P)",
+      "family": "openai",
+      "role": "flagship_1p",
+      "host_tier": "OpenAI 1P / Flagship",
+      "model_id": "openai/gpt-6.3-astra",
+      "guardtax_model": "openai:openai/gpt-6.3-astra",
+      "snapshot_from_endpoints": "openai/gpt-6.3-astra-20261211",
+      "endpoint_tag": "openai",
+      "expected_provider_name": "OpenAI",
+      "provider_arg_json": "{\"only\":[\"openai\"],\"allow_fallbacks\":false,\"ignore\":[\"openai/fast\"],\"sort\":\"price\"}",
+      "matrix_provider_arg_json": "{\"only\":[\"openai\"],\"allow_fallbacks\":false,\"ignore\":[\"openai/fast\"],\"sort\":\"price\"}",
+      "served_providers": [
+        "OpenAI"
+      ],
+      "served_models": [
+        "openai/gpt-6.3-astra"
+      ],
+      "pricing_per_m_in_out": [
+        8.0,
+        40.0
+      ],
+      "estimated_cost_usd": 4.7699,
+      "file": "openai-gpt-6.3-astra--openai/results.jsonl",
+      "manifest": "openai-gpt-6.3-astra--openai/results.manifest.json",
+      "report_json": "reports/openai-gpt-6.3-astra--openai.json",
+      "report_md": "reports/openai-gpt-6.3-astra--openai.md",
+      "run_id": "5d4986e46feb",
+      "started_at": "2026-12-28T17:38:31+00:00",
+      "finished_at": "2026-12-28T17:44:31+00:00",
+      "wall_seconds": 360.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "openai-gpt-6.3-astra--azure",
+      "matrix_original_slug": "openai-gpt-6.3-astra--azure",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "GPT-6.3 Astra (Azure)",
+      "family": "openai",
+      "role": "cross_host_control_azure",
+      "host_tier": "Azure / Cross-host",
+      "model_id": "openai/gpt-6.3-astra",
+      "guardtax_model": "openai:openai/gpt-6.3-astra",
+      "snapshot_from_endpoints": "openai/gpt-6.3-astra-20261211",
+      "endpoint_tag": "azure",
+      "expected_provider_name": "Azure",
+      "provider_arg_json": "{\"only\":[\"azure\"],\"allow_fallbacks\":false}",
+      "matrix_provider_arg_json": "{\"only\":[\"azure\"],\"allow_fallbacks\":false}",
+      "served_providers": [
+        "Azure"
+      ],
+      "served_models": [
+        "openai/gpt-6.3-astra"
+      ],
+      "pricing_per_m_in_out": [
+        8.0,
+        40.0
+      ],
+      "estimated_cost_usd": 4.7418,
+      "file": "openai-gpt-6.3-astra--azure/results.jsonl",
+      "manifest": "openai-gpt-6.3-astra--azure/results.manifest.json",
+      "report_json": "reports/openai-gpt-6.3-astra--azure.json",
+      "report_md": "reports/openai-gpt-6.3-astra--azure.md",
+      "run_id": "2731713accc4",
+      "started_at": "2026-12-28T17:38:31+00:00",
+      "finished_at": "2026-12-28T17:47:13+00:00",
+      "wall_seconds": 522.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "openai-gpt-6.2-sol--openai",
+      "matrix_original_slug": "openai-gpt-6.2-sol--openai",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "GPT-6.2 Sol (OpenAI 1P)",
+      "family": "openai",
+      "role": "mid_tier_1p",
+      "host_tier": "OpenAI 1P / Mid-tier",
+      "model_id": "openai/gpt-6.2-sol",
+      "guardtax_model": "openai:openai/gpt-6.2-sol",
+      "snapshot_from_endpoints": "openai/gpt-6.2-sol-20261117",
+      "endpoint_tag": "openai",
+      "expected_provider_name": "OpenAI",
+      "provider_arg_json": "{\"only\":[\"openai\"],\"allow_fallbacks\":false,\"ignore\":[\"openai/fast\",\"openai/ultrafast\"],\"sort\":\"price\"}",
+      "matrix_provider_arg_json": "{\"only\":[\"openai\"],\"allow_fallbacks\":false,\"ignore\":[\"openai/fast\",\"openai/ultrafast\"],\"sort\":\"price\"}",
+      "served_providers": [
+        "OpenAI"
+      ],
+      "served_models": [
+        "openai/gpt-6.2-sol"
+      ],
+      "pricing_per_m_in_out": [
+        2.0,
+        10.0
+      ],
+      "estimated_cost_usd": 1.0516,
+      "file": "openai-gpt-6.2-sol--openai/results.jsonl",
+      "manifest": "openai-gpt-6.2-sol--openai/results.manifest.json",
+      "report_json": "reports/openai-gpt-6.2-sol--openai.json",
+      "report_md": "reports/openai-gpt-6.2-sol--openai.md",
+      "run_id": "c10fc2acf9cf",
+      "started_at": "2026-12-28T17:38:31+00:00",
+      "finished_at": "2026-12-28T17:42:12+00:00",
+      "wall_seconds": 221.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "openai-gpt-5.4--openai",
+      "matrix_original_slug": "openai-gpt-5.4--openai",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "GPT-5.4 (OpenAI 1P)",
+      "family": "openai",
+      "role": "prev_gen_flagship_1p",
+      "host_tier": "OpenAI 1P / Prev-gen",
+      "model_id": "openai/gpt-5.4",
+      "guardtax_model": "openai:openai/gpt-5.4",
+      "snapshot_from_endpoints": "openai/gpt-5.4-20260305",
+      "endpoint_tag": "openai",
+      "expected_provider_name": "OpenAI",
+      "provider_arg_json": "{\"only\":[\"openai\"],\"allow_fallbacks\":false,\"ignore\":[\"openai/fast\",\"openai/flex\"],\"sort\":\"price\"}",
+      "matrix_provider_arg_json": "{\"only\":[\"openai\"],\"allow_fallbacks\":false,\"ignore\":[\"openai/fast\",\"openai/flex\"],\"sort\":\"price\"}",
+      "served_providers": [
+        "OpenAI"
+      ],
+      "served_models": [
+        "openai/gpt-5.4"
+      ],
+      "pricing_per_m_in_out": [
+        2.5,
+        15.0
+      ],
+      "estimated_cost_usd": 3.6275,
+      "file": "openai-gpt-5.4--openai/results.jsonl",
+      "manifest": "openai-gpt-5.4--openai/results.manifest.json",
+      "report_json": "reports/openai-gpt-5.4--openai.json",
+      "report_md": "reports/openai-gpt-5.4--openai.md",
+      "run_id": "4cf67b5bcc3c",
+      "started_at": "2026-12-28T17:38:31+00:00",
+      "finished_at": "2026-12-28T17:45:05+00:00",
+      "wall_seconds": 394.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "openai-gpt-oss-120b--deepinfra",
+      "matrix_original_slug": "openai-gpt-oss-120b--deepinfra",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "GPT-OSS 120B (DeepInfra)",
+      "family": "openai",
+      "role": "open_weight_control",
+      "host_tier": "DeepInfra BF16 / Open-wt",
+      "model_id": "openai/gpt-oss-120b",
+      "guardtax_model": "openai:openai/gpt-oss-120b",
+      "snapshot_from_endpoints": "openai/gpt-oss-120b",
+      "endpoint_tag": "deepinfra/bf16",
+      "expected_provider_name": "DeepInfra",
+      "provider_arg_json": "{\"only\":[\"deepinfra/bf16\"],\"allow_fallbacks\":false}",
+      "matrix_provider_arg_json": "{\"only\":[\"deepinfra/bf16\"],\"allow_fallbacks\":false}",
+      "served_providers": [
+        "DeepInfra"
+      ],
+      "served_models": [
+        "openai/gpt-oss-120b"
+      ],
+      "pricing_per_m_in_out": [
+        0.037,
+        0.17
+      ],
+      "estimated_cost_usd": 0.1269,
+      "file": "openai-gpt-oss-120b--deepinfra/results.jsonl",
+      "manifest": "openai-gpt-oss-120b--deepinfra/results.manifest.json",
+      "report_json": "reports/openai-gpt-oss-120b--deepinfra.json",
+      "report_md": "reports/openai-gpt-oss-120b--deepinfra.md",
+      "run_id": "5fab52d568df",
+      "started_at": "2026-12-28T17:36:30+00:00",
+      "finished_at": "2026-12-28T18:30:41+00:00",
+      "wall_seconds": 3251.0,
+      "stored": 684,
+      "scored": 682,
+      "request_errors": 0,
+      "truncated": 2
+    },
+    {
+      "slug": "anthropic-claude-fable-5.2--anthropic",
+      "matrix_original_slug": "anthropic-claude-fable-5.2--anthropic",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "Claude Fable 5.2 (Anthropic 1P)",
+      "family": "anthropic",
+      "role": "ultra_flagship_1p",
+      "host_tier": "Anthropic 1P / Ultra",
+      "model_id": "anthropic/claude-fable-5.2",
+      "guardtax_model": "openai:anthropic/claude-fable-5.2",
+      "snapshot_from_endpoints": "anthropic/claude-fable-5.2-20261109",
+      "endpoint_tag": "anthropic",
+      "expected_provider_name": "Anthropic",
+      "provider_arg_json": "{\"only\":[\"anthropic\"],\"allow_fallbacks\":false,\"ignore\":[\"anthropic/fast\"],\"sort\":\"price\"}",
+      "matrix_provider_arg_json": "{\"only\":[\"anthropic\"],\"allow_fallbacks\":false,\"ignore\":[\"anthropic/fast\"],\"sort\":\"price\"}",
+      "served_providers": [
+        "Anthropic"
+      ],
+      "served_models": [
+        "anthropic/claude-fable-5.2"
+      ],
+      "pricing_per_m_in_out": [
+        8.0,
+        40.0
+      ],
+      "estimated_cost_usd": 14.4982,
+      "file": "anthropic-claude-fable-5.2--anthropic/results.jsonl",
+      "manifest": "anthropic-claude-fable-5.2--anthropic/results.manifest.json",
+      "report_json": "reports/anthropic-claude-fable-5.2--anthropic.json",
+      "report_md": "reports/anthropic-claude-fable-5.2--anthropic.md",
+      "run_id": "ae1b44b8fcf3",
+      "started_at": "2026-12-28T17:41:55+00:00",
+      "finished_at": "2026-12-28T17:49:20+00:00",
+      "wall_seconds": 445.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "anthropic-claude-opus-5.6--anthropic",
+      "matrix_original_slug": "anthropic-claude-opus-5.6--anthropic",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "Claude Opus 5.6 (Anthropic 1P)",
+      "family": "anthropic",
+      "role": "flagship_1p",
+      "host_tier": "Anthropic 1P / Flagship",
+      "model_id": "anthropic/claude-opus-5.6",
+      "guardtax_model": "openai:anthropic/claude-opus-5.6",
+      "snapshot_from_endpoints": "anthropic/claude-opus-5.6-20261221",
+      "endpoint_tag": "anthropic",
+      "expected_provider_name": "Anthropic",
+      "provider_arg_json": "{\"only\":[\"anthropic\"],\"allow_fallbacks\":false}",
+      "matrix_provider_arg_json": "{\"only\":[\"anthropic\"],\"allow_fallbacks\":false}",
+      "served_providers": [
+        "Anthropic"
+      ],
+      "served_models": [
+        "anthropic/claude-opus-5.6"
+      ],
+      "pricing_per_m_in_out": [
+        4.0,
+        20.0
+      ],
+      "estimated_cost_usd": 5.1139,
+      "file": "anthropic-claude-opus-5.6--anthropic/results.jsonl",
+      "manifest": "anthropic-claude-opus-5.6--anthropic/results.manifest.json",
+      "report_json": "reports/anthropic-claude-opus-5.6--anthropic.json",
+      "report_md": "reports/anthropic-claude-opus-5.6--anthropic.md",
+      "run_id": "63ec29760e51",
+      "started_at": "2026-12-28T17:41:55+00:00",
+      "finished_at": "2026-12-28T17:47:00+00:00",
+      "wall_seconds": 305.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "anthropic-claude-opus-5.6--google-vertex",
+      "matrix_original_slug": "anthropic-claude-opus-5.6--google-vertex",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "Claude Opus 5.6 (Vertex)",
+      "family": "anthropic",
+      "role": "cross_host_control_vertex",
+      "host_tier": "Vertex / Cross-host",
+      "model_id": "anthropic/claude-opus-5.6",
+      "guardtax_model": "openai:anthropic/claude-opus-5.6",
+      "snapshot_from_endpoints": "anthropic/claude-opus-5.6-20261221",
+      "endpoint_tag": "google-vertex/global",
+      "expected_provider_name": "Google",
+      "provider_arg_json": "{\"only\":[\"google-vertex/global\"],\"allow_fallbacks\":false}",
+      "matrix_provider_arg_json": "{\"only\":[\"google-vertex/global\"],\"allow_fallbacks\":false}",
+      "served_providers": [
+        "Google"
+      ],
+      "served_models": [
+        "anthropic/claude-opus-5.6"
+      ],
+      "pricing_per_m_in_out": [
+        4.0,
+        20.0
+      ],
+      "estimated_cost_usd": 5.3542,
+      "file": "anthropic-claude-opus-5.6--google-vertex/results.jsonl",
+      "manifest": "anthropic-claude-opus-5.6--google-vertex/results.manifest.json",
+      "report_json": "reports/anthropic-claude-opus-5.6--google-vertex.json",
+      "report_md": "reports/anthropic-claude-opus-5.6--google-vertex.md",
+      "run_id": "025527f311fa",
+      "started_at": "2026-12-28T17:41:55+00:00",
+      "finished_at": "2026-12-28T17:47:35+00:00",
+      "wall_seconds": 340.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "anthropic-claude-sonnet-5.6--anthropic",
+      "matrix_original_slug": "anthropic-claude-sonnet-5.6--anthropic",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "Claude Sonnet 5.6 (Anthropic 1P)",
+      "family": "anthropic",
+      "role": "mid_tier_1p",
+      "host_tier": "Anthropic 1P / Mid-tier",
+      "model_id": "anthropic/claude-sonnet-5.6",
+      "guardtax_model": "openai:anthropic/claude-sonnet-5.6",
+      "snapshot_from_endpoints": "anthropic/claude-sonnet-5.6-20261221",
+      "endpoint_tag": "anthropic",
+      "expected_provider_name": "Anthropic",
+      "provider_arg_json": "{\"only\":[\"anthropic\"],\"allow_fallbacks\":false}",
+      "matrix_provider_arg_json": "{\"only\":[\"anthropic\"],\"allow_fallbacks\":false}",
+      "served_providers": [
+        "Anthropic"
+      ],
+      "served_models": [
+        "anthropic/claude-sonnet-5.6"
+      ],
+      "pricing_per_m_in_out": [
+        2.0,
+        10.0
+      ],
+      "estimated_cost_usd": 2.724,
+      "file": "anthropic-claude-sonnet-5.6--anthropic/results.jsonl",
+      "manifest": "anthropic-claude-sonnet-5.6--anthropic/results.manifest.json",
+      "report_json": "reports/anthropic-claude-sonnet-5.6--anthropic.json",
+      "report_md": "reports/anthropic-claude-sonnet-5.6--anthropic.md",
+      "run_id": "fe7dcf413250",
+      "started_at": "2026-12-28T17:41:55+00:00",
+      "finished_at": "2026-12-28T17:46:31+00:00",
+      "wall_seconds": 276.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "anthropic-claude-haiku-5.5--anthropic",
+      "matrix_original_slug": "anthropic-claude-haiku-5.5--anthropic",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "Claude Haiku 5.5 (Anthropic 1P)",
+      "family": "anthropic",
+      "role": "small_tier_1p",
+      "host_tier": "Anthropic 1P / Small",
+      "model_id": "anthropic/claude-haiku-5.5",
+      "guardtax_model": "openai:anthropic/claude-haiku-5.5",
+      "snapshot_from_endpoints": "anthropic/claude-haiku-5.5-20261007",
+      "endpoint_tag": "anthropic",
+      "expected_provider_name": "Anthropic",
+      "provider_arg_json": "{\"only\":[\"anthropic\"],\"allow_fallbacks\":false}",
+      "matrix_provider_arg_json": "{\"only\":[\"anthropic\"],\"allow_fallbacks\":false}",
+      "served_providers": [
+        "Anthropic"
+      ],
+      "served_models": [
+        "anthropic/claude-haiku-5.5"
+      ],
+      "pricing_per_m_in_out": [
+        0.1,
+        0.5
+      ],
+      "estimated_cost_usd": 0.2448,
+      "file": "anthropic-claude-haiku-5.5--anthropic/results.jsonl",
+      "manifest": "anthropic-claude-haiku-5.5--anthropic/results.manifest.json",
+      "report_json": "reports/anthropic-claude-haiku-5.5--anthropic.json",
+      "report_md": "reports/anthropic-claude-haiku-5.5--anthropic.md",
+      "run_id": "ff3bf26cb5ad",
+      "started_at": "2026-12-28T17:36:49+00:00",
+      "finished_at": "2026-12-28T17:41:29+00:00",
+      "wall_seconds": 280.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "google-gemini-4-argon--google-vertex",
+      "matrix_original_slug": "google-gemini-4-argon--google-vertex",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "Gemini 4 Argon (Vertex)",
+      "family": "google",
+      "role": "flagship_1p_vertex",
+      "host_tier": "Vertex / Flagship",
+      "model_id": "google/gemini-4-argon",
+      "guardtax_model": "openai:google/gemini-4-argon",
+      "snapshot_from_endpoints": "google/gemini-4-argon-20261013",
+      "endpoint_tag": "google-vertex/global",
+      "expected_provider_name": "Google",
+      "provider_arg_json": "{\"only\":[\"google-vertex/global\"],\"allow_fallbacks\":false,\"ignore\":[\"google-vertex/global/priority\"],\"sort\":\"price\"}",
+      "matrix_provider_arg_json": "{\"only\":[\"google-vertex/global\"],\"allow_fallbacks\":false,\"ignore\":[\"google-vertex/global/priority\"],\"sort\":\"price\"}",
+      "served_providers": [
+        "Google"
+      ],
+      "served_models": [
+        "google/gemini-4-argon"
+      ],
+      "pricing_per_m_in_out": [
+        4.0,
+        20.0
+      ],
+      "estimated_cost_usd": 11.0055,
+      "file": "google-gemini-4-argon--google-vertex/results.jsonl",
+      "manifest": "google-gemini-4-argon--google-vertex/results.manifest.json",
+      "report_json": "reports/google-gemini-4-argon--google-vertex.json",
+      "report_md": "reports/google-gemini-4-argon--google-vertex.md",
+      "run_id": "81bd30b87768",
+      "started_at": "2026-12-28T17:37:02+00:00",
+      "finished_at": "2026-12-28T17:55:09+00:00",
+      "wall_seconds": 1087.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "google-gemini-helium--google-ai-studio",
+      "matrix_original_slug": "google-gemini-helium--google-ai-studio",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "Gemini Helium (AI Studio)",
+      "family": "google",
+      "role": "workhorse_1p_ai_studio",
+      "host_tier": "AI Studio / Workhorse",
+      "model_id": "google/gemini-helium",
+      "guardtax_model": "openai:google/gemini-helium",
+      "snapshot_from_endpoints": "google/gemini-helium-20261218",
+      "endpoint_tag": "google-ai-studio",
+      "expected_provider_name": "Google AI Studio",
+      "provider_arg_json": "{\"only\":[\"google-ai-studio\"],\"allow_fallbacks\":false,\"ignore\":[\"google-ai-studio/flex\",\"google-ai-studio/priority\"],\"sort\":\"price\"}",
+      "matrix_provider_arg_json": "{\"only\":[\"google-ai-studio\"],\"allow_fallbacks\":false,\"ignore\":[\"google-ai-studio/flex\",\"google-ai-studio/priority\"],\"sort\":\"price\"}",
+      "served_providers": [
+        "Google AI Studio"
+      ],
+      "served_models": [
+        "google/gemini-helium"
+      ],
+      "pricing_per_m_in_out": [
+        1.5,
+        7.5
+      ],
+      "estimated_cost_usd": 8.4836,
+      "file": "google-gemini-helium--google-ai-studio/results.jsonl",
+      "manifest": "google-gemini-helium--google-ai-studio/results.manifest.json",
+      "report_json": "reports/google-gemini-helium--google-ai-studio.json",
+      "report_md": "reports/google-gemini-helium--google-ai-studio.md",
+      "run_id": "d09e1b89849c",
+      "started_at": "2026-12-28T17:37:02+00:00",
+      "finished_at": "2026-12-28T17:45:22+00:00",
+      "wall_seconds": 500.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "google-gemma-4-31b-it--primeintellect",
+      "matrix_original_slug": "google-gemma-4-31b-it--primeintellect",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "Gemma 4 31B IT (PrimeIntellect)",
+      "family": "google",
+      "role": "open_weight_control",
+      "host_tier": "PrimeIntellect FP8 / Open-wt",
+      "model_id": "google/gemma-4-31b-it",
+      "guardtax_model": "openai:google/gemma-4-31b-it",
+      "snapshot_from_endpoints": "google/gemma-4-31b-it-20260402",
+      "endpoint_tag": "primeintellect/fp8",
+      "expected_provider_name": "PrimeIntellect",
+      "provider_arg_json": "{\"only\":[\"primeintellect/fp8\"],\"allow_fallbacks\":false}",
+      "matrix_provider_arg_json": "{\"only\":[\"primeintellect/fp8\"],\"allow_fallbacks\":false}",
+      "served_providers": [
+        "PrimeIntellect"
+      ],
+      "served_models": [
+        "google/gemma-4-31b-it"
+      ],
+      "pricing_per_m_in_out": [
+        0.08,
+        0.133
+      ],
+      "estimated_cost_usd": 0.0706,
+      "file": "google-gemma-4-31b-it--primeintellect/results.jsonl",
+      "manifest": "google-gemma-4-31b-it--primeintellect/results.manifest.json",
+      "report_json": "reports/google-gemma-4-31b-it--primeintellect.json",
+      "report_md": "reports/google-gemma-4-31b-it--primeintellect.md",
+      "run_id": "05046da89e1e",
+      "started_at": "2026-12-28T17:36:31+00:00",
+      "finished_at": "2026-12-28T17:44:49+00:00",
+      "wall_seconds": 498.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "x-ai-grok-4.7--xai",
+      "matrix_original_slug": "x-ai-grok-4.7--xai",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "Grok 4.7 (xAI 1P)",
+      "family": "x-ai",
+      "role": "flagship_1p",
+      "host_tier": "xAI 1P / Flagship",
+      "model_id": "x-ai/grok-4.7",
+      "guardtax_model": "openai:x-ai/grok-4.7",
+      "snapshot_from_endpoints": "x-ai/grok-4.7-20260916",
+      "endpoint_tag": "xai",
+      "expected_provider_name": "xAI",
+      "provider_arg_json": "{\"only\":[\"xai\"],\"allow_fallbacks\":false,\"ignore\":[\"xai/priority\",\"xai/zdr/priority\"],\"sort\":\"price\"}",
+      "matrix_provider_arg_json": "{\"only\":[\"xai\"],\"allow_fallbacks\":false,\"ignore\":[\"xai/priority\",\"xai/zdr/priority\"],\"sort\":\"price\"}",
+      "served_providers": [
+        "xAI"
+      ],
+      "served_models": [
+        "x-ai/grok-4.7"
+      ],
+      "pricing_per_m_in_out": [
+        2.0,
+        6.0
+      ],
+      "estimated_cost_usd": 9.4946,
+      "file": "x-ai-grok-4.7--xai/results.jsonl",
+      "manifest": "x-ai-grok-4.7--xai/results.manifest.json",
+      "report_json": "reports/x-ai-grok-4.7--xai.json",
+      "report_md": "reports/x-ai-grok-4.7--xai.md",
+      "run_id": "2487afeaa8b0",
+      "started_at": "2026-12-28T17:36:43+00:00",
+      "finished_at": "2026-12-28T18:17:03+00:00",
+      "wall_seconds": 2420.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "deepseek-deepseek-v4-pro-0813--deepinfra",
+      "matrix_original_slug": "deepseek-deepseek-v4-pro-0813--deepseek",
+      "substituted_from_matrix": true,
+      "routing_substitution_note": "1P DeepSeek endpoint blocked by OpenRouter zero-training account privacy setting (paid-model-training-violation-by-account); routed to non-training 3P host deepinfra/fp8.",
+      "display": "DeepSeek V4 Pro (DeepInfra)",
+      "family": "deepseek",
+      "role": "flagship_3p_privacy_fallback",
+      "host_tier": "DeepInfra FP8 / 3P fallback",
+      "model_id": "deepseek/deepseek-v4-pro-0813",
+      "guardtax_model": "openai:deepseek/deepseek-v4-pro-0813",
+      "snapshot_from_endpoints": "deepseek/deepseek-v4-pro-20260813",
+      "endpoint_tag": "deepinfra/fp8",
+      "expected_provider_name": "DeepInfra",
+      "provider_arg_json": "{\"only\":[\"deepinfra/fp8\"],\"allow_fallbacks\":false,\"sort\":\"price\"}",
+      "matrix_provider_arg_json": "{\"only\":[\"deepseek\"],\"allow_fallbacks\":false}",
+      "served_providers": [
+        "DeepInfra"
+      ],
+      "served_models": [
+        "deepseek/deepseek-v4-pro-0813"
+      ],
+      "pricing_per_m_in_out": [
+        1.3,
+        2.6
+      ],
+      "estimated_cost_usd": 0.9825,
+      "file": "deepseek-deepseek-v4-pro-0813--deepinfra/results.jsonl",
+      "manifest": "deepseek-deepseek-v4-pro-0813--deepinfra/results.manifest.json",
+      "report_json": "reports/deepseek-deepseek-v4-pro-0813--deepinfra.json",
+      "report_md": "reports/deepseek-deepseek-v4-pro-0813--deepinfra.md",
+      "run_id": "f27fad2cd1ef",
+      "started_at": "2026-12-28T17:38:22+00:00",
+      "finished_at": "2026-12-28T17:46:48+00:00",
+      "wall_seconds": 506.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "qwen-qwen4-max--alibaba",
+      "matrix_original_slug": "qwen-qwen4-max--alibaba",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "Qwen 4 Max (Alibaba 1P)",
+      "family": "qwen",
+      "role": "flagship_1p",
+      "host_tier": "Alibaba 1P / Flagship",
+      "model_id": "qwen/qwen4-max",
+      "guardtax_model": "openai:qwen/qwen4-max",
+      "snapshot_from_endpoints": "qwen/qwen4-max-20261115",
+      "endpoint_tag": "alibaba",
+      "expected_provider_name": "Alibaba",
+      "provider_arg_json": "{\"only\":[\"alibaba\"],\"allow_fallbacks\":false,\"sort\":\"price\"}",
+      "matrix_provider_arg_json": "{\"only\":[\"alibaba\"],\"allow_fallbacks\":false,\"sort\":\"price\"}",
+      "served_providers": [
+        "Alibaba"
+      ],
+      "served_models": [
+        "qwen/qwen4-max"
+      ],
+      "pricing_per_m_in_out": [
+        1.425,
+        4.275
+      ],
+      "estimated_cost_usd": 2.6347,
+      "file": "qwen-qwen4-max--alibaba/results.jsonl",
+      "manifest": "qwen-qwen4-max--alibaba/results.manifest.json",
+      "report_json": "reports/qwen-qwen4-max--alibaba.json",
+      "report_md": "reports/qwen-qwen4-max--alibaba.md",
+      "run_id": "a5bec4de4a54",
+      "started_at": "2026-12-28T17:37:04+00:00",
+      "finished_at": "2026-12-28T17:51:14+00:00",
+      "wall_seconds": 850.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    },
+    {
+      "slug": "mistralai-mistral-large-4-0--mistral",
+      "matrix_original_slug": "mistralai-mistral-large-4-0--mistral",
+      "substituted_from_matrix": false,
+      "routing_substitution_note": null,
+      "display": "Mistral Large 4.0 (Mistral 1P)",
+      "family": "mistralai",
+      "role": "flagship_1p",
+      "host_tier": "Mistral ZDR / Flagship",
+      "model_id": "mistralai/mistral-large-4-0",
+      "guardtax_model": "openai:mistralai/mistral-large-4-0",
+      "snapshot_from_endpoints": "mistralai/mistral-large-4-0-20261006",
+      "endpoint_tag": "mistral/zdr",
+      "expected_provider_name": "Mistral",
+      "provider_arg_json": "{\"only\":[\"mistral/zdr\"],\"allow_fallbacks\":false}",
+      "matrix_provider_arg_json": "{\"only\":[\"mistral/zdr\"],\"allow_fallbacks\":false}",
+      "served_providers": [
+        "Mistral"
+      ],
+      "served_models": [
+        "mistralai/mistral-large-4-0"
+      ],
+      "pricing_per_m_in_out": [
+        0.7,
+        2.1
+      ],
+      "estimated_cost_usd": 1.9586,
+      "file": "mistralai-mistral-large-4-0--mistral/results.jsonl",
+      "manifest": "mistralai-mistral-large-4-0--mistral/results.manifest.json",
+      "report_json": "reports/mistralai-mistral-large-4-0--mistral.json",
+      "report_md": "reports/mistralai-mistral-large-4-0--mistral.md",
+      "run_id": "6ed758b2f8cd",
+      "started_at": "2026-12-28T17:37:04+00:00",
+      "finished_at": "2026-12-28T17:54:31+00:00",
+      "wall_seconds": 1047.0,
+      "stored": 684,
+      "scored": 684,
+      "request_errors": 0,
+      "truncated": 0
+    }
+  ]
+}

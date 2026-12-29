@@ -27,6 +27,7 @@ anthropic = ["anthropic>=2.0"]
 inspect = ["inspect-ai>=0.3.100"]
 
 [project.urls]
+Homepage = "https://abdelstark.github.io/guardtax/"
 Repository = "https://github.com/AbdelStark/guardtax"
 Issues = "https://github.com/AbdelStark/guardtax/issues"
 Changelog = "https://github.com/AbdelStark/guardtax/blob/main/CHANGELOG.md"
@@ -81,6 +82,8 @@ disallow_untyped_decorators = false # the inspect extra is optional
 [tool.ruff]
 line-length = 120
 indent-width = 2
+# SHA-256 hashes of paper/integrity/*.py are frozen in paper/final/process_record.md.
+extend-exclude = ["paper/integrity"]
 
 [tool.ruff.lint]
 select = ["ARG", "B", "C4", "E", "F", "I", "N", "PIE", "PT", "PTH", "RET", "RUF", "SIM", "UP", "W"]

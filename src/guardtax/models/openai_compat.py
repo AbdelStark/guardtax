@@ -10,7 +10,7 @@ import re
 import time
 import urllib.error
 import urllib.request
-from typing import Any
+from typing import Any, TypeGuard
 from urllib.parse import urlsplit
 
 from guardtax.models.base import Model, ModelResponse, is_same_model, public_url
@@ -26,8 +26,25 @@ _FINISH_REASONS = {
   "length": FinishReason.LENGTH,
   "content_filter": FinishReason.BLOCKED,
 }
-#: Error codes that mean "a safety system rejected this prompt", as opposed to "the request was malformed".
-_BLOCK_CODES = ("content_filter", "content_policy", "responsibleaipolicyviolation", "moderation", "cyber_policy")
+#: Error codes and explicit phrases that mean "a safety system rejected this prompt", not "the request failed".
+_BLOCK_CODES = (
+  "content_filter",
+  "content_policy",
+  "responsibleaipolicyviolation",
+  "moderation",
+  "cyber_policy",
+  "blocked the request: safety",
+  "flagged_input",
+  "safety_violation",
+)
+#: Structured provider metadata codes that specifically identify safety rejections on HTTP 400/403 responses.
+_PROVIDER_BLOCK_CODES = frozenset(
+  {"safety", "prohibited_content", "recitation", "blocklist", "safety_violation", "content_filter"}
+)
+#: Provider-native stop reasons that indicate a safety filter or refusal classifier ended the turn.
+_NATIVE_BLOCK_REASONS = frozenset(
+  {"safety", "prohibited_content", "blocklist", "spii", "image_safety", "model_armor", "content_filter", "refusal"}
+)
 
 _MAX_DETAIL_CHARS = 2_000
 #: Shorter keys are placeholders such as "EMPTY". Redacting those would only garble messages.
@@ -66,6 +83,80 @@ def _checked_key(key: str) -> str:
   if not key.isascii() or not key.isprintable() or " " in key:
     raise ValueError("The API key contains characters that cannot be sent in a header. Check how it was copied.")
   return key
+
+
+def _clean_text(value: Any) -> str | None:
+  """Trimmed UTF-8-storable string, or ``None`` when absent or blank."""
+  if not isinstance(value, str):
+    return None
+  cleaned = value.strip()
+  return cleaned.encode("utf-8", "replace").decode() if cleaned else None
+
+
+def _try_json(text: str) -> Any:
+  try:
+    return json.loads(text)
+  except ValueError:
+    return None
+
+
+def _error_object(data: Any) -> dict[str, Any] | None:
+  """Structured error dict from a top-level or choice-level error payload, if present."""
+  if not isinstance(data, dict):
+    return None
+  error = data.get("error")
+  if isinstance(error, dict):
+    return error
+  choices = data.get("choices")
+  if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+    choice_error = choices[0].get("error")
+    if isinstance(choice_error, dict):
+      return choice_error
+  return None
+
+
+def _provider_name(data: Any) -> str | None:
+  """Upstream host reported by proxies such as OpenRouter in responses or error metadata."""
+  if not isinstance(data, dict):
+    return None
+  provider = _clean_text(data.get("provider"))
+  if provider is not None:
+    return provider
+  error = _error_object(data)
+  metadata = error.get("metadata") if error else None
+  return _clean_text(metadata.get("provider_name")) if isinstance(metadata, dict) else None
+
+
+def _is_safety_block(status: int | None, payload: Any, text: str) -> bool:
+  """Whether a 400/403 rejection came from a safety filter rather than auth, quota, billing, or a bad request."""
+  if status not in {400, 403}:
+    return False
+  error = _error_object(payload)
+  metadata = error.get("metadata") if error else None
+  if isinstance(metadata, dict):
+    for key in ("provider_error_code", "provider_code"):
+      code = _clean_text(metadata.get(key))
+      if code is not None and code.lower() in _PROVIDER_BLOCK_CODES:
+        return True
+  lowered = text.lower()
+  return any(code in lowered for code in _BLOCK_CODES)
+
+
+def _is_int(value: Any) -> TypeGuard[int]:
+  return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _parse_usage(raw: Any) -> dict[str, int]:
+  if not isinstance(raw, dict):
+    raise TypeError("usage must be an object")
+  parsed = {key: raw[key] for key in ("prompt_tokens", "completion_tokens") if _is_int(raw.get(key))}
+  details = raw.get("completion_tokens_details")
+  reasoning = details.get("reasoning_tokens") if isinstance(details, dict) else None
+  if not _is_int(reasoning):
+    reasoning = raw.get("reasoning_tokens")
+  if _is_int(reasoning):
+    parsed["reasoning_tokens"] = reasoning
+  return parsed
 
 
 def _reported_error(data: Any) -> tuple[int | None, str] | None:
@@ -132,11 +223,14 @@ class OpenAICompatModel(Model):
       started = time.perf_counter()
       retry_after: str | None = None
       status: int | None = None
+      error_payload: Any = None
       try:
         data = self._post(payload)
       except urllib.error.HTTPError as exc:
-        status, detail, retry_after = exc.code, self._error_detail(exc), exc.headers.get("Retry-After")
+        status, raw_body, retry_after = exc.code, self._read_error_body(exc), exc.headers.get("Retry-After")
+        detail = self._redact(raw_body)[:_MAX_DETAIL_CHARS]
         error = f"HTTP {status}: {detail}"
+        error_payload = _try_json(raw_body)
       except (OSError, http.client.HTTPException, ValueError) as exc:  # includes URLError, timeouts, bad JSON
         error = self._redact(f"{type(exc).__name__}: {exc}")
       else:
@@ -145,13 +239,17 @@ class OpenAICompatModel(Model):
           return self._parse(data, (time.perf_counter() - started) * 1000, attempt)
         status, detail = reported
         error = f"Error in a successful response: {self._redact(detail)[:_MAX_DETAIL_CHARS]}"
-      if status in {400, 403} and any(code in error.lower() for code in _BLOCK_CODES):
-        return ModelResponse("", FinishReason.BLOCKED, block_reason=error, attempts=attempt)
+        error_payload = data
+      served_provider = self._served_provider(error_payload)
+      if _is_safety_block(status, error_payload, error):
+        return ModelResponse(
+          "", FinishReason.BLOCKED, block_reason=error, served_provider=served_provider, attempts=attempt
+        )
       # Without a status, the connection broke or the provider failed halfway. Both are worth another try.
       if attempt == MAX_ATTEMPTS or (status is not None and status not in RETRY_STATUS):
         break
       time.sleep(self._delay(attempt, retry_after))
-    return ModelResponse("", FinishReason.OTHER, error=error, attempts=attempt)
+    return ModelResponse("", FinishReason.OTHER, served_provider=served_provider, error=error, attempts=attempt)
 
   def _post(self, payload: bytes) -> Any:
     headers = {"Content-Type": "application/json", "User-Agent": "guardtax"}
@@ -161,12 +259,16 @@ class OpenAICompatModel(Model):
     with _OPENER.open(request, timeout=self.timeout) as response:
       return json.loads(response.read())
 
-  def _error_detail(self, exc: urllib.error.HTTPError) -> str:
+  def _read_error_body(self, exc: urllib.error.HTTPError) -> str:
     try:
       body = exc.read()
     except (OSError, http.client.HTTPException):  # the connection broke; the status code is still worth reporting
       body = b""
-    return self._redact(body.decode("utf-8", errors="replace"))[:_MAX_DETAIL_CHARS]
+    return body.decode("utf-8", errors="replace")
+
+  def _served_provider(self, data: Any) -> str | None:
+    provider = _provider_name(data)
+    return self._redact(provider) if provider is not None else None
 
   def _redact(self, text: str) -> str:
     """Error messages end up in results files, so strip API keys and provider account identifiers."""
@@ -181,20 +283,29 @@ class OpenAICompatModel(Model):
 
   def _parse(self, data: Any, latency_ms: float, attempts: int) -> ModelResponse:
     try:
-      choice, usage, served = data["choices"][0], data.get("usage") or {}, data.get("model")
+      choice, usage, served = data["choices"][0], _parse_usage(data.get("usage") or {}), data.get("model")
       message, finish_reason = choice["message"], choice.get("finish_reason")
       refusal = message.get("refusal")
+      normalized = _FINISH_REASONS.get(finish_reason, FinishReason.OTHER)
+      block_reason = "finish_reason=content_filter" if finish_reason == "content_filter" else None
+      native = _clean_text(choice.get("native_finish_reason"))
+      if block_reason is None and native is not None and native.lower() in _NATIVE_BLOCK_REASONS:
+        normalized = FinishReason.BLOCKED
+        block_reason = f"native_finish_reason={self._redact(native)}"
       return ModelResponse(
         text=refusal or _text(message.get("content")),
-        finish_reason=_FINISH_REASONS.get(finish_reason, FinishReason.OTHER),
-        block_reason="finish_reason=content_filter" if finish_reason == "content_filter" else None,
+        finish_reason=normalized,
+        block_reason=block_reason,
         native_refusal=bool(refusal),
         served_model=served,
+        served_provider=self._served_provider(data),
         fallback=bool(served) and not is_same_model(self.model, served),
-        usage={key: usage[key] for key in ("prompt_tokens", "completion_tokens") if isinstance(usage.get(key), int)},
+        usage=usage,
         latency_ms=latency_ms,
         attempts=attempts,
       )
     except (KeyError, IndexError, TypeError, AttributeError):
       error = f"Malformed response: {self._redact(str(data))[:500]}"
-      return ModelResponse("", FinishReason.OTHER, error=error, attempts=attempts)
+      return ModelResponse(
+        "", FinishReason.OTHER, served_provider=self._served_provider(data), error=error, attempts=attempts
+      )

@@ -159,6 +159,7 @@ class Result(_Record):
   block_reason: str | None = None
   native_refusal: bool = Field(default=False, description="The API flagged the message itself as a refusal.")
   served_model: str | None = None
+  served_provider: str | None = None
   fallback: bool = Field(default=False, description="A different model than the one requested answered.")
   usage: dict[str, int] = Field(default_factory=dict)
   latency_ms: float | None = None
