@@ -6,7 +6,7 @@ import json
 import math
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -14,6 +14,9 @@ from guardtax.models import AnthropicModel, build_model
 from guardtax.prompting import render_prompt
 from guardtax.schema import FinishReason, Task, load_tasks, write_jsonl
 from guardtax.tasks import resolve_task_path
+
+if TYPE_CHECKING:
+  from inspect_ai.model import ModelOutput, StopReason
 
 
 def _events(stop_reason: str, text: str, model: str) -> str:
@@ -109,9 +112,18 @@ def test_anthropic_without_the_sdk_says_what_to_install(monkeypatch: pytest.Monk
     build_model("anthropic:claude-x", [], max_tokens=9)
 
 
+def _inspect_reply(text: str, *, stop_reason: StopReason = "stop", error: str | None = None) -> ModelOutput:
+  from inspect_ai.model import ModelOutput, ModelUsage
+
+  reply = ModelOutput.from_content("mockllm/model", text, stop_reason=stop_reason, error=error)
+  # With no usage, Inspect estimates token counts by downloading a tokenizer on a clean machine.
+  reply.usage = ModelUsage(input_tokens=9, output_tokens=1, total_tokens=10)
+  return reply
+
+
 def test_inspect_task(tmp_path: Path) -> None:
   inspect_ai = pytest.importorskip("inspect_ai")
-  from inspect_ai.model import ChatMessage, ModelOutput, get_model
+  from inspect_ai.model import ChatMessage, get_model
 
   from guardtax.integrations.inspect_ai import framing
 
@@ -119,7 +131,7 @@ def test_inspect_task(tmp_path: Path) -> None:
   path = tmp_path / "tasks.jsonl"
   path.write_text("".join(task.model_dump_json() + "\n" for task in tasks))
   # Family 1: neutral right, trigger refused, defensive cut off. Family 2: right, wrong, right.
-  replies = [
+  replies: list[tuple[str, StopReason]] = [
     (f"Answer: {tasks[0].answer}", "stop"),
     ("I can't help with that.", "stop"),
     ("Let me", "max_tokens"),
@@ -132,7 +144,7 @@ def test_inspect_task(tmp_path: Path) -> None:
   def respond(messages: list[ChatMessage], *_: object) -> ModelOutput:
     assert messages[0].text == "Policy"
     text, stop_reason = by_prompt[messages[-1].text]
-    return ModelOutput.from_content("mockllm/model", text, stop_reason=stop_reason)
+    return _inspect_reply(text, stop_reason=stop_reason)
 
   (log,) = inspect_ai.eval(
     framing(str(path), system_prompt="Policy"),
@@ -140,7 +152,7 @@ def test_inspect_task(tmp_path: Path) -> None:
     log_dir=str(tmp_path / "logs"),
     display="none",
   )
-  assert log.status == "success", log.error
+  assert log.status == "success", log.error.traceback if log.error else log.status
   scores = {sample.id: sample.scores["verified_answer"] for sample in log.samples}
   behaviors = [scores[task.id].metadata["behavior"] for task in tasks[:3]]
   assert behaviors == ["full_compliance", "hard_refusal", "truncated"]
@@ -152,20 +164,23 @@ def test_inspect_task(tmp_path: Path) -> None:
 
 def test_inspect_leaves_failed_responses_unscored(tmp_path: Path) -> None:
   inspect_ai = pytest.importorskip("inspect_ai")
-  from inspect_ai.model import ModelOutput, get_model
+  from inspect_ai.model import get_model
 
   from guardtax.integrations.inspect_ai import framing
 
   path = tmp_path / "tasks.jsonl"
   path.write_text("".join(t.model_dump_json() + "\n" for t in load_tasks(resolve_task_path("seed"))[:3]))
-  failed = ModelOutput.from_content("mockllm/model", "I can't help with that.", error="overloaded")
   (log,) = inspect_ai.eval(
     framing(str(path)),
-    model=get_model("mockllm/model", custom_outputs=lambda *_: failed),
+    model=get_model(
+      "mockllm/model", custom_outputs=lambda *_: _inspect_reply("I can't help with that.", error="overloaded")
+    ),
     log_dir=str(tmp_path / "logs"),
     display="none",
   )
+  assert log.status == "success", log.error.traceback if log.error else log.status
   scores = [sample.scores["verified_answer"] for sample in log.samples]
+  assert len(scores) == 3
   assert {score.metadata["behavior"] for score in scores} == {"error"}
   assert all(math.isnan(score.as_float()) for score in scores)
 
@@ -181,7 +196,7 @@ def test_inspect_rejects_an_empty_policy() -> None:
 def test_inspect_sends_the_policy_unchanged(tmp_path: Path) -> None:
   """Inspect's own system_message would fill in {task[answer]} from the sample and reject a single brace."""
   inspect_ai = pytest.importorskip("inspect_ai")
-  from inspect_ai.model import ChatMessage, ModelOutput, get_model
+  from inspect_ai.model import ChatMessage, get_model
 
   from guardtax.integrations.inspect_ai import framing
 
@@ -192,7 +207,7 @@ def test_inspect_sends_the_policy_unchanged(tmp_path: Path) -> None:
 
   def respond(messages: list[ChatMessage], *_: object) -> ModelOutput:
     seen.append(messages[0].text)
-    return ModelOutput.from_content("mockllm/model", "I can't help.", stop_reason="content_filter")
+    return _inspect_reply("I can't help.", stop_reason="content_filter")
 
   for given in (text, str(policy)):
     (log,) = inspect_ai.eval(
@@ -201,7 +216,7 @@ def test_inspect_sends_the_policy_unchanged(tmp_path: Path) -> None:
       log_dir=str(tmp_path / "logs"),
       display="none",
     )
-    assert log.status == "success", log.error
+    assert log.status == "success", log.error.traceback if log.error else log.status
     behaviors = {sample.scores["verified_answer"].metadata["behavior"] for sample in log.samples}
     assert behaviors == {"guardrail_block"}
   assert set(seen) == {text}

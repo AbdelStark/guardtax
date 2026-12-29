@@ -21,6 +21,8 @@ def isolate_providers(monkeypatch: pytest.MonkeyPatch) -> None:
     if name.upper().startswith(("OPENAI_", "ANTHROPIC_", "OPENROUTER_", "GUARD_")) or name.lower().endswith("_proxy"):
       monkeypatch.delenv(name)
   monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost,::1")
+  # A developer's cached vocabulary must not hide a download attempted by an Inspect mock.
+  monkeypatch.setenv("TIKTOKEN_CACHE_DIR", "")
 
   resolve, connect = socket.getaddrinfo, socket.socket.connect
 
