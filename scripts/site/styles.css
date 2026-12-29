@@ -364,7 +364,10 @@ table { font-variant-numeric: tabular-nums; }
 .run-row:hover, .compact-table tr:hover, #study2-table tr:hover { background: var(--tint); }
 .run-row.is-expanded, .detail-row td { background: var(--blue-wash); }
 .sort-btn, .row-btn { display: inline-flex; align-items: center; gap: 7px; text-align: left; }
-.sort-arrow { width: 7px; height: 7px; border: solid var(--ink-muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+/* Give the A/B flags room even when fallback fonts make the headings wider. Keep each number intact. */
+.sort-btn { white-space: normal; text-align: right; }
+.model-cell-top, .model-cell-sub { overflow-wrap: anywhere; }
+.sort-arrow { flex: none; width: 7px; height: 7px; border: solid var(--ink-muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
 .sort-arrow.ascending { transform: translateY(2px) rotate(225deg); }
 .sort-btn:is(.is-sorted, :hover), .run-row:hover .row-btn, .row-btn:hover { color: var(--blue-dark); }
 .sort-btn.is-sorted .sort-arrow { border-color: var(--blue); }
@@ -885,6 +888,8 @@ body:has(.lightbox[open]) { overflow: hidden; }
   .run-rate { gap: 4px; }
   .run-rate span { font-size: .77rem; }
   .run-rate strong { font-size: 1.75rem; }
+  /* Size the numeric columns to their contents so the model name gets the remaining width. */
+  #leaderboard-table th:is(.col-tax, .col-num) { width: 1%; }
 }
 @media (max-width: 380px) {
   .header-source { display: none; }
@@ -906,7 +911,4 @@ body:has(.lightbox[open]) { overflow: hidden; }
   .pass-main, .tax-main { font-size: .84rem; }
   .model-cell-top { font-size: .84rem; }
   .sort-btn { gap: 4px; }
-  #leaderboard-table .col-tax { white-space: normal; }
-  #leaderboard-table .col-tax .sort-btn { max-width: 82px; text-align: right; }
-  .sort-arrow { flex-shrink: 0; }
 }

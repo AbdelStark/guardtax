@@ -237,10 +237,6 @@ def test_policy_comparison_fits_phone_and_desktop(page: Any, generated_site: dic
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     for selector in ("#policy-summary", "#leaderboard-table"):
       assert page.locator(selector).evaluate("el => el.scrollWidth <= el.parentElement.clientWidth"), (selector, width)
-  page.set_viewport_size({"width": 320, "height": 800})
-  page.select_option("#framing-toggle", "defensive")
-  page.select_option("#compare-a", label="DeepSeek V4 Pro (DeepInfra)")
-  assert page.locator("#leaderboard-table").evaluate("el => el.scrollWidth <= el.parentElement.clientWidth")
   page.set_viewport_size({"width": 390, "height": 800})
   page.select_option("#compare-a", label="Grok 4.7 (xAI 1P)")
   assert page.locator(".run-rate strong").evaluate_all(
@@ -251,6 +247,17 @@ def test_policy_comparison_fits_phone_and_desktop(page: Any, generated_site: dic
   page.click('#study2-model-pills [data-id*="gemini"]')
   assert summary.locator("tbody tr").count() == 1
   assert page.locator("#study2-tbody tr:visible").count() == 5
+
+
+def test_selected_deployment_fits_narrow_leaderboard(page: Any) -> None:
+  """The A badge and longest tax heading must fit together even with wider font metrics."""
+  page.set_viewport_size({"width": 320, "height": 800})
+  page.select_option("#framing-toggle", "defensive")
+  page.select_option("#compare-a", label="DeepSeek V4 Pro (DeepInfra)")
+  page.evaluate("document.fonts.ready")
+  for size in ("100%", "112.5%"):
+    page.evaluate("size => document.documentElement.style.fontSize = size", size)
+    assert page.locator("#leaderboard-table").evaluate("el => el.scrollWidth <= el.parentElement.clientWidth"), size
 
 
 def test_link_to_late_section_survives_slow_results(page: Any) -> None:

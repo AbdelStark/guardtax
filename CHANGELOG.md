@@ -39,7 +39,8 @@ identified separately. The development version is `0.3.0.dev1`. Continue existin
 
 - The [benchmark site](https://abdelstark.github.io/guardtax/) opens with a side-by-side deployment comparison.
   Choose two runs and a framing, trace an outcome to its counts, or copy a link to the comparison. The policy
-  study shows paired estimates separately. Both views use the same archived data as before.
+  study shows paired estimates separately. Both views use the same archived data as before. On narrow screens
+  the deployment table wraps headings and names to keep rates and tax estimates in view.
 - The documentation and Markdown reports distinguish **baseline** (`passthrough`) from **baseline + policy prompt** (`system_prompt`), state that the comparison estimates the incremental effect of the added instruction under the serving configuration, and explain which safety controls can apply in both arms.
 - `generate` and `regrade` refuse to replace an existing file. Pass `--overwrite` to allow it.
 - A base URL that contains a password, a query or no `http(s)://` is rejected at startup.
